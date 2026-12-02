@@ -40,9 +40,15 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 
 | Milestone | Status | Next action |
 |---|---|---|
-| M0 | pending | Inspect clean/dirty checkout, remotes, PRs and baseline; create audit and compatibility plan. |
+| M0 | in_progress | Integrate the UniLens product branding after post-change tests and the synthetic upgrade rehearsal. |
 | M1–M9 | pending | Select slices after verified dependencies. |
 
 ## Durable session ledger (append/update every checkpoint)
 
 Record date, milestone/slice, status (pending/in_progress/blocked/review/passed), branch/worktree and commit SHA, dependencies, changes, commands with actual exit/result counts, outstanding tests, blockers/authorization needed, next runnable task, and remaining review. Never store personal records, tokens or secrets. On restart compare ledger to git and test evidence; correct stale entries rather than treating the ledger as ground truth.
+
+### 2026-12-02 · M0 baseline and compatibility audit
+
+- **Passed baseline.** Lead ran the pre-change synthetic checkout at `0dbf707` in `/tmp/unilens-baseline`. `master` matched the local tracking ref and `gh pr list --state open` returned zero pull requests. The [roadmap audit](docs/ROADMAP_AUDIT.md) inventories entry points, existing features, persistent identifiers, test results and risk gates.
+- **Linux checks.** Node 24.13.0 and pnpm 11.25.0. Frozen offline install, all ten local migrations, `pnpm test` (85 passed, 2 Windows-only skips), `pnpm build`, and Chromium (37 passed) succeeded. Sandbox-denied native execution and loopback access required approved retries. No academic records or original local secrets were used.
+- **Rebrand in progress.** The branding agent owns `codex/unilens-m0` in `/tmp/unilens-m0`. Preserve application origin, PWA identity, local and hosted runtime identifiers, and record formats. Lead owns the ledger, final review and a browser/SQLite upgrade with pre-change records. The next dependent slice is Linux runner and folder/backup validation in M1.
