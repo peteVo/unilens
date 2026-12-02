@@ -206,6 +206,22 @@ describe("private PDF library", () => {
         { id: upload.revision_id, name: start.name, source_url: start.source_url },
       ],
     }]);
+    const separateBytes = readFileSync("tests/fixtures/blank-page.pdf");
+    const separate = await (await request("/library/uploads", "POST", {
+      ...start,
+      name: "Separate handout.pdf",
+      sha256: createHash("sha256").update(separateBytes).digest("hex"),
+      byte_length: separateBytes.length,
+      page_count: 2,
+    }, owner)).json() as LibraryUpload;
+    const separateUpload = `/library/uploads/${separate.revision_id}`;
+    expect((await request(`${separateUpload}/parts/0`, "PUT", separateBytes, owner)).status).toBe(200);
+    expect((await request(`${separateUpload}/finish`, "POST", undefined, owner)).status).toBe(200);
+    const targetConflict = await request("/library/uploads", "POST", {
+      ...start, document_id: separate.document_id,
+    }, owner);
+    expect(targetConflict.status).toBe(409);
+    expect((await request(`/library/documents/${separate.document_id}`, "DELETE", undefined, owner)).status).toBe(200);
     const doc = `/library/documents/${upload.document_id}`;
     expect((await request(doc, "DELETE", undefined, other)).status).toBe(404);
     expect((await request(doc, "DELETE", undefined, owner)).status).toBe(200);

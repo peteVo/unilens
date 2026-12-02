@@ -179,12 +179,15 @@ library.post("/uploads", async (c) => {
      WHERE user_id=? AND course_id=? AND sha256=? AND (state='ready' OR created_at>=?)`,
   ).bind(user, input.course_id, input.sha256, cutoff)
     .first<LibraryUpload & Pick<LibraryRevision, "byte_length">>();
-  const existing = await findDuplicate();
-  if (existing) {
+  function existingUpload(existing: LibraryUpload & Pick<LibraryRevision, "byte_length">) {
+    if (input.document_id && input.document_id !== existing.document_id)
+      return c.json({ error: "This PDF belongs to another document in this module." }, 409);
     if (existing.byte_length !== input.byte_length)
       return c.json({ error: "PDF length does not match the existing upload." }, 409);
     return c.json(uploadStatus(existing));
   }
+  const existing = await findDuplicate();
+  if (existing) return existingUpload(existing);
 
   const document = input.document_id ?? crypto.randomUUID();
   const revision = crypto.randomUUID();
@@ -210,11 +213,7 @@ library.post("/uploads", async (c) => {
     await db.batch(changes);
   } catch (error) {
     const duplicate = await findDuplicate();
-    if (duplicate) {
-      if (duplicate.byte_length !== input.byte_length)
-        return c.json({ error: "PDF length does not match the existing upload." }, 409);
-      return c.json(uploadStatus(duplicate));
-    }
+    if (duplicate) return existingUpload(duplicate);
     if (error instanceof Error && error.message.includes("library_capacity"))
       return c.json({ error: "The PDF library or pending upload queue is full." }, 409);
     throw error;
