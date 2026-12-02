@@ -7,6 +7,8 @@ export const libraryAccountBytes = 100_000_000;
 
 export type LibraryRevision = {
   id: string;
+  name: string;
+  source_url: string;
   sha256: string;
   byte_length: number;
   page_count: number;
