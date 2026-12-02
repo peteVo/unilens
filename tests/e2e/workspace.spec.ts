@@ -145,17 +145,19 @@ test("personal workspace persists tasks, imports, completion and preferences", a
     .getByRole("navigation")
     .getByRole("button", { name: "Settings", exact: true })
     .click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export my records" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("unilens-export.json");
   const restore = page.getByRole("region", {
     name: "Restore records",
     exact: true,
   });
-  await restore
-    .getByLabel("Gobbler export file")
-    .setInputFiles({
-      name: "saved-export.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(exported)),
-    });
+  await restore.getByLabel("Workspace export file").setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: "application/json",
+    buffer: readFileSync(await download.path()),
+  });
   await restore
     .getByRole("button", { name: "Restore missing records", exact: true })
     .click();

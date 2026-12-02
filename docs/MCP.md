@@ -3,17 +3,19 @@
 The MCP adapter uses the official TypeScript SDK v1 maintenance line over stdio. It reads the same `/api/data` snapshot as the dashboard. It cannot write, submit homework, or fetch university systems independently.
 
 1. Run the backend or use your authorized HTTPS deployment.
-2. Sign in to gobbler, open **Settings → Generate read-only token**, and copy the one-time token into a private environment variable `GOBBLER_TOKEN`. It expires after 30 days; **Revoke all tokens** invalidates it immediately. Do not commit it.
+2. Sign in to UniLens, open **Settings → Generate read-only token**, and copy the one-time token into a private environment variable `GOBBLER_TOKEN`. It expires after 30 days; **Revoke all tokens** invalidates it immediately. Do not commit it.
 3. Set `GOBBLER_URL` to `http://127.0.0.1:8787` locally or your HTTPS application origin remotely.
 4. Configure your MCP client to launch the installed `tsx` executable with `apps/mcp/index.ts`, from the repository root, inheriting those environment variables. `pnpm mcp` also runs the adapter from a terminal, but clients should invoke `tsx` directly to keep package-manager log output off the stdio protocol.
 
-Example client launch values:
+Example client launch values for an existing checkout
 
 ```text
 command: E:\Programs\htwr-gobbler\node_modules\.bin\tsx.cmd
 arguments: E:\Programs\htwr-gobbler\apps\mcp\index.ts
 environment: GOBBLER_URL and GOBBLER_TOKEN, supplied privately by the client
 ```
+
+The server advertises `gobbler-mcp-server` and reads the two `GOBBLER_*` environment variables shown above.
 
 For clients that require an executable rather than a Windows command shim, use your Node executable as command and the absolute paths to `node_modules/tsx/dist/cli.mjs` and `apps/mcp/index.ts` as the two arguments. On Linux use the installed `node_modules/.bin/tsx`. No remote MCP OAuth endpoint is implemented.
 

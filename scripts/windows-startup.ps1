@@ -5,7 +5,7 @@ $gobblerLocal = Join-Path $gobblerRoot '.wrangler\local'
 $gobblerShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Gobbler.lnk'
 if ($Remove) {
     if (Test-Path -LiteralPath $gobblerShortcut) { Remove-Item -LiteralPath $gobblerShortcut }
-    Write-Output 'Gobbler sign-in startup removed. The current runner is unchanged.'
+    Write-Output 'UniLens sign-in startup removed. The current runner is unchanged.'
     exit
 }
 if ($UserId) {
@@ -35,6 +35,6 @@ $gobblerLink = $gobblerShell.CreateShortcut($gobblerShortcut)
 $gobblerLink.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
 $gobblerLink.Arguments = '"' + $gobblerVbs + '"'
 $gobblerLink.WorkingDirectory = $gobblerRoot
-$gobblerLink.Description = 'Start local Gobbler, calendar checks and verified daily backups at Windows sign-in'
+$gobblerLink.Description = 'Start local UniLens, calendar checks and verified daily backups at Windows sign-in'
 $gobblerLink.Save()
-Write-Output 'Gobbler will start quietly at Windows sign-in. Backups are restricted to this Windows user and SYSTEM.'
+Write-Output 'UniLens will start quietly at Windows sign-in. Backups are restricted to this Windows user and SYSTEM.'

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-10-23T06:29:33.3293260Z",
-  "title": "Design System: Gobbler",
+  "title": "UniLens design system",
   "extensions": {
     "colorMeta": {
       "paper": { "role": "neutral", "displayName": "Warm Paper", "canonical": "#f6f4ef", "tonalRamp": ["#292823", "#45443e", "#626059", "#807e76", "#9e9c94", "#bdbbb3", "#dcdbd3", "#f6f4ef"] },
@@ -87,7 +87,7 @@
   ],
   "narrative": {
     "northStar": "The Academic Reading Desk",
-    "overview": "Gobbler gives coursework a calm, practical place to be read and acted on. A deep navy rail anchors a warm paper workspace; clear headings, generous body text and visible source evidence keep attention on the next useful action. Its academic character comes from disciplined typography and quiet surfaces, not decorative school imagery.\n\nThe same reading discipline carries through Today, tasks, calendar, courses, sources, assistant and settings. The existing Gobbler mark remains the identity anchor. The interface supports light, dark and system themes, localized controls, keyboard use and reduced motion.",
+    "overview": "UniLens gives coursework a calm, practical place to be read and acted on. A deep navy rail anchors a warm paper workspace; clear headings, generous body text and visible source evidence keep attention on the next useful action. Its academic character comes from disciplined typography and quiet surfaces, not decorative school imagery.\n\nThe same reading discipline carries through Today, tasks, calendar, courses, sources, assistant and settings. The book mark appears beside the UniLens wordmark. The interface supports light, dark and system themes, localized controls, keyboard use and reduced motion.",
     "keyCharacteristics": [
       "Warm paper work surfaces framed by a deep navy navigation rail.",
       "Readable, spacious working text with serif page titles.",

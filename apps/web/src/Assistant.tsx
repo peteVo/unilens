@@ -443,7 +443,7 @@ export function Assistant({
                   {f.issue === "ocr_unavailable" && (
                     <p>
                       {tx(
-                        "Local OCR is unavailable. Start Ollama and install glm-ocr:latest, then let Gobbler retry.",
+                        "Local OCR is unavailable. Start Ollama and install glm-ocr:latest, then let UniLens retry.",
                       )}
                     </p>
                   )}
@@ -457,7 +457,7 @@ export function Assistant({
                   {f.issue === "ocr_incomplete" && (
                     <p>
                       {tx(
-                        "Local OCR could not finish this page. Partial text was rejected; the original is retained and Gobbler will retry.",
+                        "Local OCR could not finish this page. Partial text was rejected; the original is retained and UniLens will retry.",
                       )}
                     </p>
                   )}
@@ -478,7 +478,7 @@ export function Assistant({
                   {f.issue === "timeout" && (
                     <p>
                       {tx(
-                        "This PDF took too long to process. Gobbler will retry; check local OCR availability.",
+                        "This PDF took too long to process. UniLens will retry; check local OCR availability.",
                       )}
                     </p>
                   )}
@@ -487,7 +487,7 @@ export function Assistant({
             </ul>
             <p>
               {tx(
-                "Missing file: run Sync-my-L2P to download it again. Scanned pages use local OCR automatically. If processing fails, Gobbler retries later and keeps the original file untouched.",
+                "Missing file: run Sync-my-L2P to download it again. Scanned pages use local OCR automatically. If processing fails, UniLens retries later and keeps the original file untouched.",
               )}
             </p>
             <button className="text-button" onClick={showSources}>

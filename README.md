@@ -1,9 +1,10 @@
 # UniLens
 
-Formerly **htwr-gobbler**. UniLens is the next evolution of this existing academic workspace. See [product goal](GOAL.md), [implementation roadmap](PLANS.md), [agent guide](AGENTS.md) and [Codex orchestration](docs/ORCHESTRATOR.md). The roadmap is planned work, not a claim that the features below have already been extended. Legacy operational identifiers and data formats remain unchanged pending a tested migration.
+Formerly **htwr-gobbler**. Existing accounts, app origins and record exports work with the UniLens name. The next development milestones are in the [product goal](GOAL.md) and [roadmap](PLANS.md). Development follows the [agent guide](AGENTS.md) and [orchestration protocol](docs/ORCHESTRATOR.md).
+
 A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Cloudflare Worker, D1 SQLite, and a read-only MCP server. **Working development MVP; university-wide monitoring is not complete.**
 
-![Demo academic dashboard — sample data, not a connected university account](docs/assets/dashboard.png)
+![Earlier dashboard showing synthetic demo data](docs/assets/dashboard.png)
 
 ## Run locally
 
@@ -28,7 +29,7 @@ Open **http://127.0.0.1:5173**. Use this address rather than `localhost` so the 
 
 Clone or copy the repository, install Node.js 24 and pnpm 11.25.0, then follow the setup above to create **new local** `.dev.vars` secrets and apply migrations. Do not copy `.wrangler/` or `.dev.vars` from this machine as part of a source checkout; local records, account credentials, feed encryption keys and backups are private operational data. To move an existing workspace, use the verified recovery process in [Local use](docs/LOCAL_USE.md) and [Recovery and updates](docs/RECOVERY_AND_UPDATES.md), preserving the matching database and secrets together. Reconnect local course folders on the new computer. See [Current status](docs/CURRENT_STATUS.md) for supported environments and known gaps, [Architecture](docs/ARCHITECTURE.md) for the code map, and [Decisions](docs/DECISIONS.md) for design constraints.
 
-The logged-out view is a clearly labeled, read-only sample workspace. Sign in → **Create an account** opens an empty personal workspace. This is a gobbler account, separate from RWTH SSO. Do not reuse your RWTH password.
+The logged-out view is a clearly labeled, read-only sample workspace. Sign in → **Create an account** opens an empty personal workspace. This is a UniLens account, separate from RWTH SSO. Do not reuse your RWTH password.
 
 For daily Windows use, the installed local runner serves the finished build at Windows sign-in, checks connected feeds every 30 minutes while the PC is awake, and keeps seven verified daily backups. Sources and Settings show its current status. See [local operation, backup verification and removal](docs/LOCAL_USE.md). Run `pnpm build` before installing startup. `pnpm start` serves the finished app/API manually; `pnpm dev` serves live development sources. Neither command alone starts automatic checks/backups.
 
@@ -49,13 +50,13 @@ For daily Windows use, the installed local runner serves the finished build at W
 - Today prioritizes recent earlier deadlines for open tasks and shows the module and previous/new dates. Date-only tasks remain due today throughout their Berlin calendar day; an unknown cutoff stays explicit.
 - Optional, consent-gated OpenAI extraction of pasted/extracted text. An exact source quotation is required. No live provider request was made during development.
 - English/German/Vietnamese interface, forms, help, status/error messages, search metadata, reminders and accessibility labels; light/dark/system theme with account preferences. Original course content and quotations remain unchanged. Native browser controls and third-party diagnostics can retain their original language.
-- Configurable foreground reminders (1 hour to 1 week), deadline-change alerts with old/new dates, EN/DE/VI notification text, explicit permission/failure status, immediate test alerts, Berlin quiet hours and per-browser duplicate suppression with two-tab coordination where supported. Clicking an alert opens its item. See [reminder behavior](docs/REMINDERS.md). **Keep Gobbler open; no background Web Push yet.**
+- Configurable foreground reminders (1 hour to 1 week), deadline-change alerts with old/new dates, EN/DE/VI notification text, explicit permission/failure status, immediate test alerts, Berlin quiet hours and per-browser duplicate suppression with two-tab coordination where supported. Clicking an alert opens its item. See [reminder behavior](docs/REMINDERS.md). **Keep UniLens open; no background Web Push yet.**
 - PWA manifest, PNG installation icons, service worker and offline app shell. **Private records are not cached for offline reading.**
 - Eleven official-SDK MCP tools reading the same API, including undated next actions, with revocable, expiring, read-only tokens.
 
 Completing a task here **does not submit it to Moodle**.
 
-Settings also provides a validated, previewed restore of missing records from a Gobbler JSON export. Existing records remain unchanged; calendar identities survive reconnection and new dates require review. Verified full backups and the repeatable Windows update procedure are documented in [recovery and updates](docs/RECOVERY_AND_UPDATES.md).
+Settings also provides a validated, previewed restore of missing records from a UniLens or htwr-gobbler JSON export. Existing records remain unchanged; calendar identities survive reconnection and new dates require review. Verified full backups and the repeatable Windows update procedure are documented in [recovery and updates](docs/RECOVERY_AND_UPDATES.md).
 
 ## Try the import pipeline
 
@@ -76,13 +77,13 @@ pnpm build
 pnpm exec playwright install chromium
 ```
 
-On Windows with Edge installed, run `pnpm test:e2e`. On Linux or when using the downloaded browser, set `PLAYWRIGHT_CHANNEL=chromium` before running `pnpm test:e2e`. Tests start their own local API and finished-build gateway, and refuse to reuse occupied ports. If another app uses port 5173, set `GOBBLER_TEST_PORT=5273`; the API still needs port 8787. In PowerShell, use `$env:GOBBLER_TEST_PORT='5273'` before the command. `REUSE_SERVER=1` is an explicit override for an already prepared synthetic Gobbler test environment. Browser tests create synthetic accounts and records in the local development database; use a separate checkout if you want isolated test storage. CI runs unit/API tests, build, and Chromium browser/MCP checks.
+On Windows with Edge installed, run `pnpm test:e2e`. On Linux or when using the downloaded browser, set `PLAYWRIGHT_CHANNEL=chromium` before running `pnpm test:e2e`. Tests start their own local API and finished-build gateway, and refuse to reuse occupied ports. If another app uses port 5173, set `GOBBLER_TEST_PORT=5273`; the API still needs port 8787. In PowerShell, use `$env:GOBBLER_TEST_PORT='5273'` before the command. `REUSE_SERVER=1` is an explicit override for an already prepared synthetic UniLens test environment. Browser tests create synthetic accounts and records in the local development database; use a separate checkout if you want isolated test storage. CI runs unit/API tests, build, and Chromium browser/MCP checks.
 
 See [app completion roadmap](docs/NEXT_STEPS.md), [validation](docs/VALIDATION.md), [integration research](docs/INTEGRATIONS.md), [deployment](docs/DEPLOYMENT.md), [security](docs/SECURITY.md), [MCP setup](docs/MCP.md), and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 ## Known limits and next work
 
-Calendar checks cover **published calendar entries only**. They do not establish that every exercise PDF, announcement or submission was checked. Full Moodle REST access through RWTH SSO/MFA has not been established. Gobbler’s own direct course discovery, university email, Dynexite, Google Calendar writes and background push are not implemented. The official RWTH downloader can supply local course folders automatically; see [Assistant](docs/ASSISTANT.md) for mapping and optional Windows scheduling. Ollama provides local course Q&A.
+Calendar checks cover **published calendar entries only**. They do not establish that every exercise PDF, announcement or submission was checked. Full Moodle REST access through RWTH SSO/MFA has not been established. UniLens’s own direct course discovery, university email, Dynexite, Google Calendar writes and background push are not implemented. The official RWTH downloader can supply local course folders automatically; see [Assistant](docs/ASSISTANT.md) for mapping and optional Windows scheduling. Ollama provides local course Q&A.
 
 Recurring iCalendar events and VTODO task calendars are rejected explicitly; export individual VEVENTs for now. Imports are bounded at 500 events and 2 MB. Missing entries in a rolling export are retained because absence does not reliably prove deletion; explicit cancellations are dismissed. File imports have no automatic polling. Feed freshness is considered current for one hour, so larger installations with more than 10 feeds can show stale checks until a later cron run.
 

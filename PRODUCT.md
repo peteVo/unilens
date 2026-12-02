@@ -16,7 +16,7 @@ Make the next coursework action and its evidence easy to find: dated assignments
 
 ## Positioning
 
-Gobbler combines account-scoped academic records, imported calendar changes and locally processed course PDFs with explicit source coverage and review states. A saved task is never a university submission or registration receipt.
+UniLens combines account-scoped academic records, imported calendar changes and locally processed course PDFs with explicit source coverage and review states. A saved task is never a university submission or registration receipt.
 
 ## Operating Context
 
@@ -32,7 +32,7 @@ Local Windows pilot using a React PWA, Hono API and SQLite/D1. The official down
 
 ## Brand Commitments
 
-Keep the Gobbler name and existing mark. Voice is plain, calm and practical. The user authorized a whole-app revamp with ponytail and impeccable; visual choices are delegated for this implementation, with optional priority feedback requested.
+Use the UniLens name with the existing book mark. Voice is plain, calm and practical.
 
 ## Evidence on Hand
 

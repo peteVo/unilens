@@ -19,7 +19,7 @@ export async function localRequest(
   });
   if (!response.ok)
     throw new Error(
-      "Local background request failed. Start Gobbler and check its runtime log.",
+      "Local background request failed. Start UniLens and check its runtime log.",
     );
   return response.json();
 }

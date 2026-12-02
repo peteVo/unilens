@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "htwr-gobbler",
-  "short_name": "gobbler",
+  "name": "UniLens",
+  "short_name": "UniLens",
   "description": "Your academic day, in one place.",
   "start_url": "/",
   "display": "standalone",

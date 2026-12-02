@@ -1,10 +1,10 @@
-# Local Gobbler
+# Local UniLens
 
 Open http://127.0.0.1:5173/. The Windows startup action runs the local app, calendar checks and daily backups quietly after signing in to Windows. It does not open a browser automatically. Sources and Settings show the runner's heartbeat, last automatic check and last verified backup. A stopped runner, failed check or failed backup is shown explicitly.
 
 ## Installed behavior
 
-Reminder timing and deadline-change options are in Settings → Reminders. Enable browser permission and use Send test notification to verify visible delivery. The local runner checks sources while the browser is closed, but notifications still need Gobbler open; see [reminders](REMINDERS.md). The reminder preference migration is additive and preserves existing accounts' 1-day lead time.
+Reminder timing and deadline-change options are in Settings → Reminders. Enable browser permission and use Send test notification to verify visible delivery. The local runner checks sources while the browser is closed, but notifications still need UniLens open; see [reminders](REMINDERS.md). The reminder preference migration is additive and preserves existing accounts' 1-day lead time.
 
 - The current user's Startup folder contains `Gobbler.lnk`, pointing to a hidden launcher in this checkout's ignored `.wrangler/local` folder. It runs `pnpm local`'s equivalent with the installed Node executable. It requires this checkout and its dependencies to remain in place; reinstall startup after moving the checkout or changing Node's installation path.
 - Servers bind to loopback only at ports 5173 and 8787. The runner serves the finished `dist` build through a local gateway at 5173; Wrangler's local runtime at 8787 supplies the API and built assets. Vite's development server is reserved for `pnpm dev`. Existing matching servers are reused; a development server at 5173 is rejected by the daily runner. A PID lock prevents duplicate runners; restarting the startup action does not start another copy.
@@ -22,7 +22,7 @@ Before the first automatic check, then every 24 hours of elapsed time while runn
 
 Every snapshot is opened as an independent restored copy. Integrity, foreign keys, table counts and encrypted feed decryption are verified before it becomes a completed backup. Only then are older completed backups pruned to retain seven. Failed backups preserve the previous good copies, report failure and retry after an hour. Never copy only a live SQLite file while omitting its WAL; the online snapshot handles active writes.
 
-The installer restricts `.wrangler/local` to the current Windows user and SYSTEM. Backups contain private data and secrets, are not encrypted at rest by Gobbler, and remain outside Git. They protect against accidental changes, not loss of the disk/PC or access through the same Windows account. An off-device encrypted backup is separate work.
+The installer restricts `.wrangler/local` to the current Windows user and SYSTEM. Backups contain private data and secrets, are not encrypted at rest by UniLens, and remain outside Git. They protect against accidental changes, not loss of the disk/PC or access through the same Windows account. An off-device encrypted backup is separate work.
 
 To recheck a completed backup without replacing the live database:
 

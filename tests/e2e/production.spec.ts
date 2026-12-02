@@ -12,6 +12,7 @@ test("finished build serves app assets and the service worker without exposing c
   expect(response.headers()["x-frame-options"]).toBe("DENY");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
   const html = await response.text();
+  expect(html).toContain("<title>UniLens · Your academic day</title>");
   expect(html).not.toContain("/@vite/client");
   const script = html.match(/src="(\/assets\/[^\"]+\.js)"/)?.[1];
   expect(script).toBeTruthy();
@@ -21,6 +22,14 @@ test("finished build serves app assets and the service worker without exposing c
   const worker = await request.get("/sw.js");
   expect(worker.ok()).toBe(true);
   expect(worker.headers()["cache-control"]).toBe("no-store");
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.ok()).toBe(true);
+  expect(await manifest.json()).toMatchObject({
+    id: "/",
+    start_url: "/",
+    name: "UniLens",
+    short_name: "UniLens",
+  });
   for (const file of [
     "/.dev.vars",
     "/.wrangler/local/config.json",
@@ -46,9 +55,17 @@ test("installed service worker reloads the offline shell without caching private
   );
   await page.reload();
   await expect(page.getByText("DEMO WORKSPACE", { exact: true })).toBeVisible();
+  await expect(page).toHaveTitle("UniLens · Your academic day");
+  await expect(
+    page.getByRole("link", { name: "UniLens", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".sidebar .avatar")).toHaveText("U");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(
     true,
+  );
+  expect(await page.evaluate(() => caches.keys())).toContain(
+    "gobbler-shell-v2",
   );
   const cached = await page.evaluate(async () => {
     const stores = await Promise.all(
@@ -72,6 +89,10 @@ test("installed service worker reloads the offline shell without caching private
     await expect(
       page.getByText("You’re offline.", { exact: false }),
     ).toBeVisible();
+    const manifest = await page.evaluate(async () =>
+      (await fetch("/manifest.webmanifest")).json(),
+    );
+    expect(manifest).toMatchObject({ id: "/", name: "UniLens" });
   } finally {
     await context.setOffline(false);
   }

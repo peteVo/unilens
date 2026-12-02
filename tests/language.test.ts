@@ -28,8 +28,7 @@ it("routes visible app text through the catalogue and checks literal translation
   const unlocalized: string[] = [];
   const missing: string[] = [];
   const originals = new Set([
-    "htwr",
-    "gobbler",
+    "UniLens",
     "rwth",
     "RWTH Aachen",
     "Europe / Berlin",
@@ -37,7 +36,6 @@ it("routes visible app text through the catalogue and checks literal translation
     "English",
     "Deutsch",
     "Tiếng Việt",
-    "htwr–gobbler",
     "Europe/Berlin",
   ]);
   for (const name of [

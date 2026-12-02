@@ -42,14 +42,14 @@ test("record restore validates and previews a file, waits for confirmation, and 
     name: "Restore records",
     exact: true,
   });
-  const file = section.getByLabel("Gobbler export file");
+  const file = section.getByLabel("Workspace export file");
   await file.setInputFiles({
     name: "bad.json",
     mimeType: "application/json",
     buffer: Buffer.from("not JSON"),
   });
   await expect(section.getByRole("alert")).toContainText(
-    "No records were changed",
+    "Choose a valid workspace export file.",
   );
   expect(writes).toBe(0);
   const upload = {

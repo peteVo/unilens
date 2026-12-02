@@ -41,7 +41,7 @@ export function findDatabase(root: string) {
         db.close();
       }
     });
-  assert.equal(candidates.length, 1, "Expected one local Gobbler database");
+  assert.equal(candidates.length, 1, "Expected one local UniLens database");
   return candidates[0];
 }
 export async function verifyBackup(directory: string) {

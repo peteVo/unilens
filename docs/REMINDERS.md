@@ -21,6 +21,6 @@ The delivery helper prefers the active service worker's [`showNotification`](htt
 
 ## Limits
 
-Keep Gobbler open and the device awake. This is foreground scheduling, even when a service worker presents the alert. Browser suspension, sleep and OS settings can delay or suppress delivery. Windows startup source checks do not themselves send notifications. Background push or a native closed-browser notifier remains separate work; no push service, paid account or cloud deployment was added.
+Keep UniLens open and the device awake. This is foreground scheduling, even when a service worker presents the alert. Browser suspension, sleep and OS settings can delay or suppress delivery. Windows startup source checks do not themselves send notifications. Background push or a native closed-browser notifier remains separate work; no push service, paid account or cloud deployment was added.
 
 Browser automation simulates notification acceptance and errors; it does not verify visible device banners. On 17 October 2026, the user enabled reminders, sent the manual test and confirmed the notification was visible on this PC. Real phone and closed-browser delivery remain untested. Notifications contain the module, task title and dates; device notification privacy settings control where those details appear.

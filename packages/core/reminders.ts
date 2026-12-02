@@ -109,7 +109,7 @@ export function reminderText(
       now.getTime() - Date.parse(source.last_success) >= 3600000);
   return {
     title:
-      "htwr-gobbler · " +
+      "UniLens · " +
       (change
         ? change.kind === "deadline_earlier"
           ? words.earlier

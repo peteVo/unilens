@@ -4,7 +4,7 @@
 
 In **Settings → Your data**, use **Export my records** to download your account's JSON records. Keep the file somewhere you can recover if this PC is lost. It contains private coursework and source links; it excludes passwords, recovery keys and calendar subscription credentials.
 
-Choose that file under **Restore missing records**. Gobbler validates the file locally and shows a count preview before sending anything to the server. Cancel leaves the workspace unchanged. Confirming inserts missing records in one transaction; existing records keep their current title, date, module and completion state. Repeating the same export skips existing identities. File limits are 2 MB, 200 courses, 2,000 dated items, 500 actions and 50 sources; invalid IDs, missing relationships and unsafe links are rejected.
+Choose that file or an earlier htwr-gobbler JSON export under **Restore missing records**. UniLens validates the file locally and shows a count preview before sending anything to the server. Cancel leaves the workspace unchanged. Confirming inserts missing records in one transaction; existing records keep their current title, date, module and completion state. Repeating the same export skips existing identities. File limits are 2 MB, 200 courses, 2,000 dated items, 500 actions and 50 sources; invalid IDs, missing relationships and unsafe links are rejected.
 
 New dated records retain their saved completion status but require date verification. Restored calendars appear as unchecked file sources with their event IDs intact. To resume automatic checks, use **Sources → Connect Moodle calendar → Replace file import**, selecting the restored source. This preserves identities and avoids a second calendar copy. Sources already present in the account are kept unchanged. Source history and account preferences are not restored by this feature. No university registration or submission is performed.
 
@@ -29,9 +29,9 @@ After the intended code revision is available in this checkout, run:
 ./scripts/local-update.ps1 -Action Apply
 ```
 
-Check inspects prerequisites without changing anything. Apply requires a clean checkout and installed local startup setup. It rejects unrelated listeners on Gobbler's ports and verifies the saved runner belongs to this checkout before stopping any process. Close separately started development terminals first.
+Check inspects prerequisites without changing anything. Apply requires a clean checkout and installed local startup setup. It rejects unrelated listeners on the app's ports and verifies the saved runner belongs to this checkout before stopping any process. Close separately started development terminals first.
 
-Apply creates and verifies a full backup, stops only the identified runner tree, installs locked dependencies, runs unit/API checks, builds the app, applies local migrations and starts the hidden launcher. It verifies API availability, the finished-build gateway and a fresh runner heartbeat. Open Gobbler afterward and check your records, Sources, monitoring and reminders. The app keeps the same origin at port 5173, so existing cookies and browser notification permissions remain associated with it.
+Apply creates and verifies a full backup, stops only the identified runner tree, installs locked dependencies, runs unit/API checks, builds the app, applies local migrations and starts the hidden launcher. It verifies API availability, the finished-build gateway and a fresh runner heartbeat. Open UniLens afterward and check your records, Sources, monitoring and reminders. The app keeps the same origin at port 5173, so existing cookies and browser notification permissions remain associated with it.
 
 The script does not fetch code, switch branches, reset files, merge the draft PR, change billing or deploy anything. It operates on the revision already present. If a check fails, it stops with the verified backup retained; it does not guess a rollback across schema or dependency changes. Resolve the failure before restarting. On other operating systems, the documented install/test/build/migrate steps remain manual; the Windows startup/update script is platform-specific.
 

@@ -519,9 +519,7 @@ function App() {
         >
           <a href="#today" className="brand" onClick={() => setPage("today")}>
             <img src="/icon.svg" width="35" height="35" alt="" />
-            <span>
-              htwr<span className="brand-dash">–</span>gobbler
-            </span>
+            <span>UniLens</span>
           </a>
           <button
             className="mobile-close icon-button"
@@ -568,7 +566,7 @@ function App() {
           <div className="sidebar-bottom">
             <div className="account">
               <span className="avatar">
-                {email ? email[0].toUpperCase() : "G"}
+                {email ? email[0].toUpperCase() : "U"}
               </span>
               <div>
                 <strong>{email || tx("Explore the demo")}</strong>
@@ -1498,7 +1496,7 @@ function App() {
                             setInstall(null);
                           }}
                         >
-                          {tx("Install gobbler")}
+                          {tx("Install UniLens")}
                         </button>
                       )}
                       <h2>{tx("Read-only access for AI clients")}</h2>
@@ -1565,7 +1563,7 @@ function App() {
                           );
                           const a = document.createElement("a");
                           a.href = url;
-                          a.download = "gobbler-export.json";
+                          a.download = "unilens-export.json";
                           a.click();
                           URL.revokeObjectURL(url);
                         }}
@@ -1602,7 +1600,7 @@ function App() {
             )}
             <footer>
               <span>
-                htwr–gobbler <span className="footer-dot">·</span>
+                UniLens <span className="footer-dot">·</span>
                 {tx("A little more headspace.")}
               </span>
               <span>
@@ -2142,10 +2140,10 @@ function Auth({
             )
           : action === "recover"
             ? tx(
-                "Use the recovery key you previously saved. This resets your password, consumes the key and revokes existing sessions and MCP tokens. If you never saved a key, contact your Gobbler operator.",
+                "Use the recovery key you previously saved. This resets your password, consumes the key and revokes existing sessions and MCP tokens. If you never saved a key, contact your UniLens operator.",
               )
             : tx(
-                "Sign in to your gobbler account. This is separate from RWTH SSO.",
+                "Sign in to your UniLens account. This is separate from RWTH SSO.",
               )}
       </p>
       <label>
@@ -2264,7 +2262,7 @@ function LocalStatus() {
               "Automatic calendar checks are active while this PC is awake and you are signed in to Windows. Connected feeds are checked every 30 minutes; overdue checks resume after sleep.",
             )
           : tx(
-              "Automatic local checks are not running. Use the Gobbler startup shortcut, or Check now for a manual update.",
+              "Automatic local checks are not running. Use the local startup shortcut, or Check now for a manual update.",
             )}
       </p>
       {running && status.check_failed && (
@@ -2327,7 +2325,7 @@ function Recovery() {
       <h2>{tx("Account recovery")}</h2>
       <p className="muted">
         {tx(
-          "Save a recovery key outside Gobbler. It can reset your password once. Generating a new key replaces the previous one.",
+          "Save a recovery key outside UniLens. It can reset your password once. Generating a new key replaces the previous one.",
         )}
       </p>
       <form
