@@ -4,7 +4,14 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CLOUDFLARE_CF_FETCH_ENABLED: "false"
+      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -12,15 +19,27 @@ jobs:
           node-version: 24
       - run: npm install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
+      - name: Install Linux scanned-PDF renderer if needed
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v pdftoppm >/dev/null || ! command -v prlimit >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils util-linux
+          fi
       - run: pnpm test
       - run: pnpm build
-      - run: node -e "const fs=require('fs'),c=require('crypto');fs.writeFileSync('.dev.vars','SESSION_SECRET='+c.randomBytes(32).toString('hex')+'\nFEED_SECRET='+c.randomBytes(32).toString('hex')+'\n')"
+      - name: Generate synthetic local secrets
+        shell: bash
+        run: node -e "const fs=require('fs'),c=require('crypto');fs.writeFileSync('.dev.vars','SESSION_SECRET='+c.randomBytes(32).toString('hex')+'\nFEED_SECRET='+c.randomBytes(32).toString('hex')+'\n')"
       - run: pnpm exec playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+      - run: pnpm exec playwright install chromium
+        if: runner.os == 'Windows'
       - run: pnpm test:e2e
         env:
           PLAYWRIGHT_CHANNEL: chromium
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.os }}
           path: test-results/
