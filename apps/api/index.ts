@@ -18,7 +18,9 @@ import { hash, passwordHash, equal, crypt } from "./security";
 import { acquireSource, ingest, syncFeed, checkSources } from "./sync";
 import { restoreRecords } from "./restore";
 import { answerCourse } from "./assistant";
+import { library } from "./library";
 import { berlinInstant } from "../../packages/core/deadlines";
+import { libraryPartBytes } from "../../packages/core/library";
 import { localQueries } from "./local-queries";
 import {
   scheduleKind,
@@ -46,12 +48,21 @@ type Env = {
   REGISTRATION_OPEN?: string;
 };
 export const app = new Hono<{ Bindings: Env; Variables: { user: string } }>();
+const apiBodyLimit = bodyLimit({
+  maxSize: 2_100_000,
+  onError: (c) => c.json({ error: "Request exceeds 2 MB." }, 413),
+});
+const pdfPartBodyLimit = bodyLimit({
+  maxSize: libraryPartBytes,
+  onError: (c) => c.json({ error: "PDF part exceeds the upload limit." }, 413),
+});
 app.use(
   "/api/*",
-  bodyLimit({
-    maxSize: 2_100_000,
-    onError: (c) => c.json({ error: "Request exceeds 2 MB." }, 413),
-  }),
+  (c, next) => (
+    c.req.method === "PUT" && c.req.path.startsWith("/api/library/uploads/")
+      ? pdfPartBodyLimit
+      : apiBodyLimit
+  )(c, next),
 );
 app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
@@ -266,6 +277,7 @@ app.use("/api/*", async (c, next) => {
   }
   await next();
 });
+app.route("/api/library", library);
 app.get("/api/me", async (c) =>
   c.json(
     await c.env.DB.prepare("SELECT email FROM users WHERE id=?")

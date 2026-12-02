@@ -1,10 +1,17 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { app } from "../apps/api/index";
 import { syncFeed, checkSources } from "../apps/api/sync";
 import { crypt, hash } from "../apps/api/security";
 import { berlinDay } from "../packages/core/index";
+import {
+  libraryPartBytes,
+  libraryMaxPdfBytes,
+  type LibraryDocument,
+  type LibraryUpload,
+} from "../packages/core/library";
 
 // The adapter exercises the actual migration and SQL against SQLite, without mocking query results.
 let sqlite: DatabaseSync, db: D1Database;
@@ -64,17 +71,20 @@ async function request(
   origin = "http://localhost:5173",
   token?: string,
 ) {
+  const binary = body instanceof Uint8Array;
   return app.request(
     "http://localhost:8787/api" + path,
     {
       method,
       headers: {
         Origin: origin,
-        "Content-Type": "application/json",
+        "Content-Type": binary ? "application/octet-stream" : "application/json",
         ...(cookie ? { Cookie: cookie } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: binary
+        ? new Uint8Array(body).buffer
+        : body ? JSON.stringify(body) : undefined,
     },
     env(),
   );
@@ -92,6 +102,171 @@ const item = {
   kind: "assignment",
   starts_at: "2026-10-20T14:00:00.000Z",
 };
+
+describe("private PDF library", () => {
+  async function createCourse(cookie: string, name: string) {
+    const response = await request("/courses", "POST", { name }, cookie);
+    expect(response.status).toBe(201);
+    return (await response.json() as { id: string }).id;
+  }
+
+  it("preserves immutable originals across staged retries, revisions, tenant boundaries and deletes", async () => {
+    const owner = await account();
+    const other = await account("other-reader@example.test");
+    const course = await createCourse(owner, "Proofs");
+    const otherCourse = await createCourse(other, "Other proofs");
+    const fixture = readFileSync("tests/fixtures/exercise.pdf");
+    // Include a full part and a short final part in this byte-transport fixture.
+    const bytes = new Uint8Array(libraryPartBytes + fixture.length);
+    bytes.fill(32);
+    bytes.set(fixture);
+    const start = {
+      course_id: course,
+      name: "Original exercise.pdf",
+      source_url: "https://example.test/first",
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      byte_length: bytes.length,
+      page_count: 1,
+    };
+    const catalog = async () => {
+      const response = await request(`/library?course_id=${course}`, "GET", undefined, owner);
+      expect(response.status).toBe(200);
+      return (await response.json() as { documents: LibraryDocument[] }).documents;
+    };
+    const post = () => request("/library/uploads", "POST", start, owner);
+    const opened = await post();
+    expect(opened.status).toBe(201);
+    const upload = await opened.json() as LibraryUpload;
+    expect(upload.state).toBe("uploading");
+    const uploadPath = `/library/uploads/${upload.revision_id}`;
+    const revisionPath = `/library/revisions/${upload.revision_id}`;
+    const first = bytes.subarray(0, libraryPartBytes);
+    const last = bytes.subarray(libraryPartBytes);
+    expect(await (await post()).json()).toEqual(upload);
+    expect(await catalog()).toEqual([]);
+    expect((await request(`/library?course_id=${course}`, "GET", undefined, other)).status).toBe(404);
+    expect((await request("/library/uploads", "POST", start, other)).status).toBe(404);
+    expect((await request(`${uploadPath}/parts/0`, "PUT", first, other)).status).toBe(404);
+    expect((await request(`${uploadPath}/parts/0`, "PUT", first, owner, "https://wrong.example.test")).status).toBe(403);
+    expect((await request(`${uploadPath}/parts/0`, "PUT", first, owner)).status).toBe(200);
+    expect((await request(`${uploadPath}/parts/0`, "PUT", first, owner)).status).toBe(200);
+    expect((await request(`${revisionPath}/parts/0`, "GET", undefined, owner)).status).toBe(404);
+    expect((await request(`${uploadPath}/finish`, "POST", undefined, owner)).status).toBe(409);
+    expect((await request(`${uploadPath}/parts/1`, "PUT", last.subarray(1), owner)).status).toBe(409);
+    expect((await request(`${uploadPath}/parts/2`, "PUT", last, owner)).status).toBe(404);
+    expect((await request(`${uploadPath}/parts/1`, "PUT", bytes, owner)).status).toBe(413);
+    expect((await request(`${uploadPath}/parts/1`, "PUT", last, owner)).status).toBe(200);
+    const finish = () => request(`${uploadPath}/finish`, "POST", undefined, owner);
+    const ready = { ...upload, state: "ready" };
+    expect(await (await finish()).json()).toEqual(ready);
+    expect(await (await finish()).json()).toEqual(ready);
+    expect(await (await post()).json()).toEqual(ready);
+    expect((await request(uploadPath, "DELETE", undefined, owner)).status).toBe(404);
+    expect((await request(`${revisionPath}/parts/0`, "GET", undefined, other)).status).toBe(404);
+    expect((await request(`${revisionPath}/parts/0`, "GET")).status).toBe(401);
+    const badPart = new Uint8Array(last);
+    badPart[0] = 15;
+    expect((await request(`${uploadPath}/parts/1`, "PUT", badPart, owner)).status).toBe(409);
+    expect((await request(`${uploadPath}/parts/1`, "PUT", last, owner)).status).toBe(200);
+    for (const [index, expected] of [first, last].entries()) {
+      const part = await request(`${revisionPath}/parts/${index}`, "GET", undefined, owner);
+      expect(part.status).toBe(200);
+      expect(part.headers.get("cache-control")).toBe("no-store");
+      expect(part.headers.get("content-type")).toBe("application/octet-stream");
+      expect(new Uint8Array(await part.arrayBuffer())).toEqual(expected);
+    }
+
+    const wrongDocument = await request("/library/uploads", "POST", {
+      ...start, course_id: otherCourse, document_id: upload.document_id,
+    }, other);
+    expect(wrongDocument.status).toBe(404);
+    sqlite.prepare("UPDATE library_revisions SET created_at='2026-02-01' WHERE id=?")
+      .run(upload.revision_id);
+    const revise = await request("/library/uploads", "POST", {
+      ...start,
+      document_id: upload.document_id,
+      name: "Second exercise.pdf",
+      source_url: "https://example.test/second",
+      sha256: createHash("sha256").update(fixture).digest("hex"),
+      byte_length: fixture.length,
+    }, owner);
+    expect(revise.status).toBe(201);
+    const revised = await revise.json() as LibraryUpload;
+    expect(revised.document_id).toBe(upload.document_id);
+    const revisionUpload = `/library/uploads/${revised.revision_id}`;
+    expect((await request(`${revisionUpload}/parts/0`, "PUT", fixture, owner)).status).toBe(200);
+    expect((await request(`${revisionUpload}/finish`, "POST", undefined, owner)).status).toBe(200);
+    expect(await catalog()).toMatchObject([{
+      id: upload.document_id,
+      name: start.name,
+      available: true,
+      kind: "pdf",
+      revisions: [
+        { id: revised.revision_id, name: "Second exercise.pdf", source_url: "https://example.test/second" },
+        { id: upload.revision_id, name: start.name, source_url: start.source_url },
+      ],
+    }]);
+    const doc = `/library/documents/${upload.document_id}`;
+    expect((await request(doc, "DELETE", undefined, other)).status).toBe(404);
+    expect((await request(doc, "DELETE", undefined, owner)).status).toBe(200);
+    expect((await request(`${revisionPath}/parts/0`, "GET", undefined, owner)).status).toBe(404);
+    expect(await catalog()).toEqual([]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_parts").get()?.n).toBe(0);
+  });
+
+  it("rejects a bad fingerprint, bounds pending storage and reclaims expired staging", async () => {
+    const cookie = await account();
+    const course_id = await createCourse(cookie, "Analysis");
+    const bytes = readFileSync("tests/fixtures/exercise.pdf");
+    const start = { course_id, name: "Exercise.pdf", byte_length: bytes.length, page_count: 1 };
+    const opening = await request("/library/uploads", "POST", { ...start, sha256: "a".repeat(64) }, cookie);
+    const invalid = await opening.json() as LibraryUpload;
+    const pending = `/library/uploads/${invalid.revision_id}`;
+    await request(`${pending}/parts/0`, "PUT", bytes, cookie);
+    expect((await request(`${pending}/finish`, "POST", undefined, cookie)).status).toBe(422);
+    expect((await request(pending, "DELETE", undefined, cookie)).status).toBe(200);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_documents").get()?.n).toBe(0);
+    for (let index = 0; index < 10; index++) {
+      const response = await request("/library/uploads", "POST", {
+        ...start, sha256: String(index).repeat(64), byte_length: libraryMaxPdfBytes,
+      }, cookie);
+      expect(response.status).toBe(201);
+    }
+    const next = () => request("/library/uploads", "POST", { ...start, sha256: "b".repeat(64) }, cookie);
+    expect((await next()).status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_documents").get()?.n).toBe(10);
+    sqlite.exec("UPDATE library_revisions SET created_at='2000-01-01' WHERE sha256=REPLACE(HEX(ZEROBLOB(32)),'0','1')");
+    expect((await next()).status).toBe(201);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_documents").get()?.n).toBe(10);
+  });
+
+  it("keeps legacy module material IDs and original page evidence account scoped", async () => {
+    const owner = await account();
+    const other = await account("other-reader@example.test");
+    const course_id = await createCourse(owner, "Materials");
+    const pages = [{ page: 201, text: "Größe của ma trận", ocr: true }, { page: null, text: "Saved excerpt" }];
+    const saved = await request("/materials", "POST", { course_id, name: "Local notes", pages }, owner);
+    expect(saved.status).toBe(201);
+    const { id } = await saved.json() as { id: string };
+    const route = `/library/materials/${id}/pages`;
+    expect(await (await request(`${route}?index=1`, "GET", undefined, owner)).json())
+      .toEqual({ index: 1, page_count: 2, page: pages[0] });
+    expect(await (await request(`${route}?index=2`, "GET", undefined, owner)).json())
+      .toEqual({ index: 2, page_count: 2, page: pages[1] });
+    expect((await request(`${route}?index=3`, "GET", undefined, owner)).status).toBe(404);
+    expect((await request(`${route}?index=0`, "GET", undefined, owner)).status).toBe(400);
+    expect((await request(route, "GET", undefined, other)).status).toBe(404);
+    const url = `/library?course_id=${course_id}`;
+    expect(await (await request(url, "GET", undefined, owner)).json()).toMatchObject({
+      documents: [{ id, kind: "material", available: true, revisions: [] }],
+    });
+    sqlite.prepare("UPDATE materials SET managed=1 WHERE id=?").run(id);
+    expect(await (await request(url, "GET", undefined, owner)).json()).toMatchObject({
+      documents: [{ id, kind: "material", available: false, revisions: [] }],
+    });
+  });
+});
+
 describe("account-scoped API and persistence", () => {
   it("restores missing records without overwriting newer data or crossing account boundaries, and reimports idempotently", async () => {
     const a = await account(),
