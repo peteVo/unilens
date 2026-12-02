@@ -2,7 +2,7 @@ import { test, expect, vi, afterEach } from "vitest";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   readLocalPdf,
@@ -11,7 +11,24 @@ import {
   splitMaterialPages,
 } from "../scripts/pdf-reader";
 import { selectPassages, materialInput } from "../packages/core/materials";
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const hasNativeRenderer =
+  process.platform === "win32" ||
+  (process.platform === "linux" &&
+    spawnSync("prlimit", ["--", "pdftoppm", "-v"], { stdio: "ignore" })
+      .status === 0);
+
+function extractionCache(data: Buffer) {
+  return (
+    ".wrangler/local/pdf-cache/" +
+    createHash("sha256").update("gobbler-pdf-v2:").update(data).digest("hex") +
+    ".json"
+  );
+}
 
 test.skipIf(process.platform !== "win32")(
   "native PDF renderer accepts a Unicode file path over JSON stdin",
@@ -55,10 +72,7 @@ test.skipIf(process.platform !== "win32")(
 
 test("PDF extraction resumes at the next original page and bounded parts retain OCR provenance", async () => {
   const data = await fs.readFile("tests/fixtures/batched.pdf");
-  const file =
-    ".wrangler/local/pdf-cache/" +
-    createHash("sha256").update("gobbler-pdf-v2:").update(data).digest("hex") +
-    ".json";
+  const file = extractionCache(data);
   await fs.rm(file, { force: true });
   try {
     await expect(readLocalPdf(data)).rejects.toMatchObject({
@@ -122,7 +136,7 @@ test("PDF extraction resumes at the next original page and bounded parts retain 
   }
 }, 30000);
 
-test.skipIf(process.platform !== "win32")(
+test.skipIf(!hasNativeRenderer)(
   "local OCR renders a scan, uses only loopback inference and rejects truncated output",
   async () => {
     const data = await fs.readFile("tests/fixtures/scanned.pdf");
@@ -135,9 +149,11 @@ test.skipIf(process.platform !== "win32")(
       expect(body.model).toBe("glm-ocr:latest");
       expect(body.prompt).toBe("Text Recognition:");
       expect(body.images).toHaveLength(1);
+      const png = Buffer.from(body.images[0], "base64");
+      expect(png.subarray(1, 4).toString()).toBe("PNG");
       expect(
-        Buffer.from(body.images[0], "base64").subarray(1, 4).toString(),
-      ).toBe("PNG");
+        Math.max(png.readUInt32BE(16), png.readUInt32BE(20)),
+      ).toBeLessThanOrEqual(1600);
       return Response.json({
         done: true,
         done_reason:
@@ -148,11 +164,20 @@ test.skipIf(process.platform !== "win32")(
       });
     });
     vi.stubGlobal("fetch", provider);
-    expect((await readLocalOcr(data, [1]))[0]).toMatchObject({
-      page: 1,
-      ocr: true,
-      text: expect.stringContaining("Gobbler OCR test"),
-    });
+    const cache = extractionCache(data);
+    await fs.rm(cache, { force: true });
+    try {
+      expect(await readLocalPdf(data)).toEqual([
+        {
+          page: 1,
+          ocr: true,
+          text: "Gobbler OCR test\nLocal document processing.",
+        },
+      ]);
+      expect(provider).toHaveBeenCalledTimes(1);
+    } finally {
+      await fs.rm(cache, { force: true });
+    }
     complete = false;
     fallback = true;
     const before = provider.mock.calls.length;
@@ -164,15 +189,59 @@ test.skipIf(process.platform !== "win32")(
     await expect(readLocalOcr(data, [1])).rejects.toMatchObject({
       issue: "ocr_incomplete",
     });
+    const beforeInvalid = provider.mock.calls.length;
+    await expect(
+      readLocalOcr(Buffer.from("malformed PDF"), [1]),
+    ).rejects.toMatchObject({ issue: "unreadable" });
+    await expect(readLocalOcr(data, [1, 2, 3])).rejects.toMatchObject({
+      issue: "limits",
+    });
+    expect(provider.mock.calls.length).toBe(beforeInvalid);
   },
   30000,
 );
 
 test.skipIf(process.platform === "win32")(
-  "unsupported native rendering reports a local OCR requirement",
+  "missing or unsupported native rendering reports a local OCR requirement",
   async () => {
+    vi.stubEnv("PATH", "");
+    const provider = vi.fn();
+    vi.stubGlobal("fetch", provider);
     await expect(readLocalOcr(Buffer.from("scan"), [1])).rejects.toMatchObject({
       issue: "renderer_unavailable",
     });
+    expect(provider).not.toHaveBeenCalled();
+  },
+);
+
+test.skipIf(process.platform !== "linux" || !hasNativeRenderer)(
+  "missing Poppler is reported when the Linux resource limiter is installed",
+  async () => {
+    let limiter: string | undefined;
+    for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+      const candidate = path.resolve(dir, "prlimit");
+      try {
+        await fs.access(candidate, fs.constants.X_OK);
+        limiter = candidate;
+        break;
+      } catch {
+        // Continue through the original executable search path.
+      }
+    }
+    if (!limiter) throw new Error("Cannot locate the Linux resource limiter");
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "unilens-ocr-path-"));
+    try {
+      await fs.symlink(limiter, path.join(directory, "prlimit"));
+      vi.stubEnv("PATH", directory);
+      const provider = vi.fn();
+      vi.stubGlobal("fetch", provider);
+      const data = await fs.readFile("tests/fixtures/scanned.pdf");
+      await expect(readLocalOcr(data, [1])).rejects.toMatchObject({
+        issue: "renderer_unavailable",
+      });
+      expect(provider).not.toHaveBeenCalled();
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
   },
 );
