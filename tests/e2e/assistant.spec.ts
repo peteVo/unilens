@@ -198,6 +198,12 @@ test("automatic material shows availability and reviews a suggested date without
         },
         {
           source_name: "Local files · Networks",
+          relative_path: "renderer-needed.pdf",
+          state: "unreadable",
+          issue: "renderer_unavailable",
+        },
+        {
+          source_name: "Local files · Networks",
           relative_path: "Long scan.pdf",
           state: "unreadable",
           issue: "indexing",
@@ -232,10 +238,13 @@ test("automatic material shows availability and reviews a suggested date without
   await expect(
     page.getByText("Local PDF unavailable · excluded from answers"),
   ).toBeVisible();
-  await page.getByText("PDFs needing attention (1)", { exact: true }).click();
+  await page.getByText("PDFs needing attention (2)", { exact: true }).click();
   await expect(page.getByText("scanned.pdf", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Partial text was rejected", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("On Linux, install Poppler and util-linux", { exact: false }),
   ).toBeVisible();
   await expect(
     page.getByRole("region", { name: "PDF import progress" }),

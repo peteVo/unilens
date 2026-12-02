@@ -450,7 +450,7 @@ export function Assistant({
                   {f.issue === "renderer_unavailable" && (
                     <p>
                       {tx(
-                        "Automatic scanned-PDF rendering currently requires Windows. Text-based PDFs still import locally.",
+                        "Scanned pages need a local PDF renderer. On Linux, install Poppler and util-linux, then restart the local runner. Text-based PDFs still import locally.",
                       )}
                     </p>
                   )}

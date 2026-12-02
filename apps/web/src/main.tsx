@@ -2259,10 +2259,10 @@ function LocalStatus() {
       <p>
         {running
           ? tx(
-              "Automatic calendar checks are active while this PC is awake and you are signed in to Windows. Connected feeds are checked every 30 minutes; overdue checks resume after sleep.",
+              "Automatic calendar checks are active while the local runner is running and this computer is awake. Connected feeds are checked every 30 minutes. Overdue checks resume after sleep.",
             )
           : tx(
-              "Automatic local checks are not running. Use the local startup shortcut, or Check now for a manual update.",
+              "Automatic local checks are not running. Start the local runner or use Check now for a manual update.",
             )}
       </p>
       {running && status.check_failed && (

@@ -11,9 +11,9 @@
     "de": "Verbundene Ordner werden automatisch geprüft, solange dieser Laptop aktiv ist. Gescannte Seiten können länger dauern; der Fortschritt erscheint hier. Sync-my-L2P lädt Moodle-Änderungen separat herunter.",
     "vi": "Thư mục đã kết nối được tự động kiểm tra khi máy tính đang thức. Trang quét có thể mất lâu hơn; tiến độ được hiển thị tại đây. Sync-my-L2P tải các thay đổi Moodle riêng."
   },
-  "Automatic scanned-PDF rendering currently requires Windows. Text-based PDFs still import locally.": {
-    "de": "Automatisches Rendern gescannter PDFs erfordert derzeit Windows. Text-PDFs werden weiterhin lokal importiert.",
-    "vi": "Kết xuất PDF quét tự động hiện cần Windows. PDF có văn bản vẫn được nhập cục bộ."
+  "Scanned pages need a local PDF renderer. On Linux, install Poppler and util-linux, then restart the local runner. Text-based PDFs still import locally.": {
+    "de": "Gescannte Seiten benötigen einen lokalen PDF-Renderer. Installiere unter Linux Poppler und util-linux und starte den lokalen Dienst neu. Text-PDFs werden weiterhin lokal importiert.",
+    "vi": "Trang quét cần trình kết xuất PDF cục bộ. Trên Linux, hãy cài Poppler và util-linux rồi khởi động lại trình chạy cục bộ. PDF có văn bản vẫn được nhập cục bộ."
   },
   "PDF import progress": {
     "de": "PDF-Importfortschritt",
@@ -299,13 +299,13 @@
     "de": "Automatische Sicherung fehlgeschlagen. Prüfe den freien Speicherplatz und starte den lokalen Dienst neu; die vorherige Sicherung bleibt erhalten.",
     "vi": "Sao lưu tự động thất bại. Kiểm tra dung lượng trống và khởi động lại dịch vụ cục bộ; bản sao lưu trước vẫn được giữ."
   },
-  "Automatic calendar checks are active while this PC is awake and you are signed in to Windows. Connected feeds are checked every 30 minutes; overdue checks resume after sleep.": {
-    "de": "Automatische Kalenderprüfungen laufen, solange dieser PC wach und Windows angemeldet ist. Verbundene Kalender werden alle 30 Minuten geprüft; überfällige Prüfungen werden nach dem Ruhezustand fortgesetzt.",
-    "vi": "Lịch được kiểm tra tự động khi máy đang thức và bạn đã đăng nhập Windows. Các nguồn được kiểm tra mỗi 30 phút; lần kiểm tra bị lỡ sẽ tiếp tục sau khi máy thức dậy."
+  "Automatic calendar checks are active while the local runner is running and this computer is awake. Connected feeds are checked every 30 minutes. Overdue checks resume after sleep.": {
+    "de": "Automatische Kalenderprüfungen laufen, solange der lokale Dienst aktiv und dieser Computer wach ist. Verbundene Kalender werden alle 30 Minuten geprüft. Überfällige Prüfungen werden nach dem Energiesparmodus fortgesetzt.",
+    "vi": "Lịch được kiểm tra tự động khi trình chạy cục bộ đang hoạt động và máy tính đang thức. Lịch đã kết nối được kiểm tra mỗi 30 phút. Các lượt kiểm tra quá hạn sẽ tiếp tục sau khi máy thức dậy."
   },
-  "Automatic local checks are not running. Use the local startup shortcut, or Check now for a manual update.": {
-    "de": "Automatische lokale Prüfungen laufen nicht. Starte die lokale Startverknüpfung oder nutze Jetzt prüfen für eine manuelle Aktualisierung.",
-    "vi": "Kiểm tra tự động cục bộ đang dừng. Mở lối tắt khởi động cục bộ hoặc chọn Kiểm tra ngay để cập nhật thủ công."
+  "Automatic local checks are not running. Start the local runner or use Check now for a manual update.": {
+    "de": "Automatische lokale Prüfungen laufen nicht. Starte den lokalen Dienst oder nutze Jetzt prüfen für eine manuelle Aktualisierung.",
+    "vi": "Kiểm tra tự động cục bộ đang dừng. Hãy khởi động trình chạy cục bộ hoặc chọn Kiểm tra ngay để cập nhật thủ công."
   },
   "Browser permission granted. Reminders {0}.": {
     "de": "Browserberechtigung erteilt. Erinnerungen {0}.",

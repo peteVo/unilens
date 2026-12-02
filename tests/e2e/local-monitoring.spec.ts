@@ -50,7 +50,10 @@ test("local monitoring reports backup failures and stale heartbeats; focus refre
     .getByRole("button", { name: "Sources", exact: true })
     .click();
   await expect(
-    page.getByText("Automatic calendar checks are active", { exact: false }),
+    page.getByText(
+      "Automatic calendar checks are active while the local runner is running",
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(
     page.getByText("Automatic backup failed.", { exact: false }),

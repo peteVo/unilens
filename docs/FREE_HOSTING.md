@@ -1,4 +1,28 @@
-# Free hosting research · 15 October 2026
+# Free hosting research
+
+## 2 December 2026 decision
+
+Keep the supported operating profile local on the owner's existing machine. It uses no application hosting subscription or provider billing. The laptop must be awake for routine source checks, and any network-access profile requires separate review. See the [optional cross-device design](CROSS_DEVICE.md).
+
+Cloudflare still publishes a 10 ms Free CPU limit for both HTTP requests and cron invocations. The October native staging samples exceeded that limit on sign-in and calendar import. A local benchmark informs laptop operation, while the staging samples govern the Cloudflare Free deployment decision. [Current Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), [October staging evidence](DEPLOYMENT.md#staging-result--15-october-2026).
+
+### Synthetic workload on the ThinkPad
+
+After `pnpm build` in an isolated Linux checkout, run `pnpm exec tsx scripts/measure-local-workload.ts`. On the Ryzen 5 PRO 4650U ThinkPad with Node 24.13.0 and Wrangler 4.151.0, eight sequential samples per operation produced:
+
+| Workload | Mean local process CPU | Median elapsed | Max elapsed |
+|---|---:|---:|---:|
+| Password sign-in | 23.8 ms | 24.9 ms | 31.3 ms |
+| Initial synthetic 226-event import | 77.5 ms | 53.7 ms | 82.1 ms |
+| Unchanged synthetic 226-event reimport | 42.5 ms | 39.1 ms | 42.2 ms |
+
+The script uses fresh temporary storage and secrets, runs the API on loopback and verifies import counts and deduplication. Process CPU comes from Linux accounting for Wrangler and its local runtime children, including SQLite and runtime overhead. CPU can exceed elapsed time when several processes execute together. This measurement excludes remote network and cold-start behavior. Use native hosted invocation telemetry to check any future deployment.
+
+### External alternative
+
+Netlify standard Node Functions with Turso remains an unprovisioned alternative for a future synthetic pilot. The December published caps are 300 shared Netlify Free credits per month and Turso Free limits of 5 GB storage, 500 million monthly rows read and 10 million written. A 30-second Netlify scheduler would need a single total deadline and measured headroom for remote fetch, retry and database work. The modeled use below describes a small workspace with bounded schedules. [Netlify credit rates](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/), [Netlify execution limits](https://docs.netlify.com/build/functions/configuration/), [Turso pricing](https://turso.tech/pricing).
+
+## 15 October 2026 comparison
 
 Recommendation: test **Netlify Free standard Node Functions + Turso Free** next. This is a researched candidate, not a deployed or benchmarked replacement. The student requested research rather than a paid Cloudflare upgrade. No new accounts/resources or personal-data uploads were made during this research.
 
@@ -33,7 +57,7 @@ On Free, running out of credits pauses service until the next cycle unless the o
 ## Minimum implementation and validation
 
 1. Keep React, the Hono routes, password hashing/recovery, feed encryption and MCP contract. Add standard Node function entry points, static headers and same-origin API routing. Do not use Netlify Edge Functions for this CPU-heavy workload.
-2. Adapt the currently used D1 operations (`prepare/bind/first/all/run/batch`) to Turso's official client. Its [batch API](https://tursodatabase.github.io/libsql-client-ts/interfaces/Client.html#batch) provides atomic transactions. Validate all five migrations, JSON functions, uniqueness constraints, foreign keys, conditional recovery updates and rollback behavior against the actual selected Turso database/driver; compatibility is not yet established by a benchmark.
+2. Adapt the currently used D1 operations (`prepare/bind/first/all/run/batch`) to Turso's official client. Validate every current migration, JSON functions, uniqueness constraints, foreign keys, conditional recovery updates and rollback behavior against the selected database and driver. [Turso client batch API](https://tursodatabase.github.io/libsql-client-ts/interfaces/Client.html#batch).
 3. Replace the Cloudflare-only rate-limit binding and trusted client-IP handling with a tested Netlify-supported equivalent. Keep registration closed and secrets server-side.
 4. Give each feed check a total deadline below the 30-second scheduled limit, including fetch retries, body reading, database work and failure recording. The current two 15-second fetch attempts can already exhaust that allowance; copying the existing scheduled handler unchanged is unsuitable. Start with the single-user/single-feed pilot.
 5. Run local unit/API/browser checks, then deploy sample data after review. Test native duration, repeat imports, failure retention, rate limiting, cookie/session isolation, recovery and real scheduled invocations while the PC is off. Export and restore a remote backup.

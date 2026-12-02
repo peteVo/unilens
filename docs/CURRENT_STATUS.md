@@ -1,10 +1,10 @@
 # Current status
 
-The validation and device observations below date to the October 2026 local pilot. See the [roadmap ledger](../PLANS.md) for subsequent checkpoints. Physical startup, sleep and daily backup observations apply only to the devices and checks described.
+The December 2026 roadmap checkpoints cover the UniLens rebrand and local Linux runner. The device observations below identify their respective environments. See the [roadmap ledger](../PLANS.md) for commands, results and remaining checks.
 
 ## Product
 
-UniLens is a private, local-first academic organizer for RWTH coursework. The repository contains a React/TypeScript PWA, Hono API, Wrangler/D1 SQLite runtime, Windows background runner and a read-only stdio MCP adapter. Implemented workflows include account-scoped courses and tasks, calendar import/subscriptions, local PDF/material ingestion and review, local Ollama course Q&A, foreground reminders, search, recovery and local backups.
+UniLens is a private, local-first academic organizer for RWTH coursework. The repository contains a React/TypeScript PWA, Hono API, Wrangler/D1 SQLite runtime, Linux and Windows local runner and a read-only stdio MCP adapter. Implemented workflows include account-scoped courses and tasks, calendar import/subscriptions, local PDF/material ingestion and review, local Ollama course Q&A, foreground reminders, search, recovery and local backups.
 
 This is not complete university-wide monitoring. Calendar feeds cover published events; course files arrive through the official RWTH Sync-my-L2P application and explicitly mapped local folders. UniLens does not currently discover all Moodle announcements/submissions or verify registration/submission. See [INTEGRATIONS.md](INTEGRATIONS.md), [ASSISTANT.md](ASSISTANT.md), and [README.md](../README.md#known-limits-and-next-work).
 
@@ -12,10 +12,10 @@ This is not complete university-wide monitoring. Calendar feeds cover published 
 
 - Local development uses Node.js 24, pnpm 11.25.0, Wrangler local D1 and loopback ports 5173/8787. No Cloudflare account is needed for local development.
 - `.dev.vars`, `.wrangler/`, `dist/`, and test outputs are ignored. A new checkout needs its own distinct session and feed secrets and its own local database migrations. Do not replace an existing user's secrets or storage during setup.
-- The optional local assistant uses Ollama and `qwen3:4b-instruct`; Windows scanned-PDF OCR uses local `glm-ocr:latest`. Models are not vendored and require separate local installation. See [ASSISTANT.md](ASSISTANT.md).
+- The optional local assistant uses Ollama and `qwen3:4b-instruct`. Scanned-PDF OCR uses local `glm-ocr:latest` with Windows native rendering or Poppler and util-linux on Linux. Models require separate local installation. See [Assistant setup](ASSISTANT.md).
 - During the October local pilot, the supported Qwen model was installed and enabled in the new local configuration. Three bounded authorized-PDF questions and synthetic EN/DE/VI known-fact checks passed with page evidence; a topic-matching unsupported question was declined. Real-answer semantic accuracy remains a separate review. See [validation](VALIDATION.md).
 - The supported OCR model was installed and completed a real scanned-page check, followed by a local answer with matching page/OCR evidence. Independent transcription and answer review remains outstanding.
-- The README describes the currently supported setup. [LOCAL_USE.md](LOCAL_USE.md) covers the installed Windows runner, update, backup, and recovery operations.
+- The [local use guide](LOCAL_USE.md) covers Linux foreground operation and optional user service configuration, the Windows startup shortcut, updates, backups and recovery.
 - The whole-app reading-desk UI revamp is complete and reviewed for shipping after two mobile CSS refinements. It passed strict TypeScript, production build, 86 code checks, 37 full Edge scenarios before those refinements, and 11 focused Edge scenarios afterward. Screenshot, contrast and overflow evidence is in [VALIDATION.md](VALIDATION.md); physical screen-reader and hardware checks remain separate.
 
 ## Hosting
