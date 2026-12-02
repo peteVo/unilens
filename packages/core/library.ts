@@ -11,6 +11,7 @@ export type LibraryRevision = {
   source_url: string;
   sha256: string;
   byte_length: number;
+  // The uploader reports this value. The reader counts the original PDF pages.
   page_count: number;
   created_at: string;
 };

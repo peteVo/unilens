@@ -1,0 +1,23 @@
+# Module library
+
+Sign in and open **Library**, or choose **Open module library** from a course. Select a module and search its document titles. Search ignores accents while keeping titles and page text as saved.
+
+## Import and read PDFs
+
+1. Open **Import PDF** and choose a PDF of up to 10 MB and 200 pages. You can save the optional source link with the revision.
+2. Choose **New document** or select an existing document under **Save PDF as** to keep the PDF as a new revision.
+3. Use **Previous page**, **Next page** or **Go to page** to read the selected revision. **Page text** shows selectable text when the PDF contains it. Use **Download original PDF** to retrieve the stored bytes.
+
+Importing identical bytes in the same module opens the existing PDF revision. If you explicitly select a different document as the destination, the app reports a conflict. After a temporary upload interruption, retry the same file to reuse the saved parts. Unfinished uploads stay out of the list. An account can store up to 100 MB across 500 revisions, including up to ten unfinished uploads. Starting a new upload clears unfinished uploads older than 24 hours.
+
+Each revision keeps its original bytes and provenance. The reader counts the actual pages in the selected file. Choosing an older revision opens its own pages and source link. **Remove PDF** asks for confirmation before removing the document and its revisions.
+
+## Read saved material
+
+The Library also lists saved text from Assistant and connected course folders. It shows original page numbers and identifies OCR-derived text where those fields are available. Folder entries show whether their source is available. The uploaded originals described above are independent of saved text and continue to work after moving the uploaded file on disk. Follow [Assistant setup](ASSISTANT.md) for indexing text and answering questions, and use the explicitly mapped folders to access connected originals while direct Library access is pending.
+
+## Storage and recovery
+
+Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.
+
+Full verified database backups retain stored PDF bytes and compare their fingerprints on restore. Use the full backup workflow when moving a workspace containing PDFs. The Settings record export covers academic records and has no PDF attachments. [Recovery and local updates](RECOVERY_AND_UPDATES.md).
