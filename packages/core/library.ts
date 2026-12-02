@@ -1,0 +1,37 @@
+import type { DocumentPage } from "./deadlines";
+
+export const libraryPartBytes = 512 * 1024;
+export const libraryMaxPdfBytes = 10_000_000;
+export const libraryMaxPdfPages = 200;
+export const libraryAccountBytes = 100_000_000;
+
+export type LibraryRevision = {
+  id: string;
+  sha256: string;
+  byte_length: number;
+  page_count: number;
+  created_at: string;
+};
+
+export type LibraryDocument = {
+  id: string;
+  course_id: string;
+  name: string;
+  source_url: string;
+  created_at: string;
+  kind: "pdf" | "material";
+  available: boolean;
+  revisions: LibraryRevision[];
+};
+
+export type LibraryMaterialPage = {
+  index: number;
+  page_count: number;
+  page: DocumentPage;
+};
+
+export type LibraryUpload = {
+  document_id: string;
+  revision_id: string;
+  state: "uploading" | "ready";
+};
