@@ -26,7 +26,7 @@ The development command uses Vite at `127.0.0.1:5173` and Wrangler at `127.0.0.1
 | `apps/web/` | React interface, translations, PWA shell, browser-side calendar/PDF review and notifications. `src/main.tsx` is the UI entry point. |
 | `apps/api/` | Hono routes, authentication, tenant-scoped queries, ingestion/sync, assistant retrieval, local runner operations and restore. `index.ts` builds the Worker application. |
 | `packages/core/` | Shared schemas and deterministic domain logic for dates, materials, reminders, restore and search. |
-| `apps/mcp/` | Read-only stdio adapter for an authenticated Gobbler API. |
+| `apps/mcp/` | Read-only stdio adapter for an authenticated UniLens API. |
 | `scripts/` | Windows/local runner, loopback server, backups, update/startup support, folder synchronization, PDF reading/OCR. |
 | `migrations/` | Ordered D1/SQLite schema migrations; apply all migrations for a fresh database. |
 | `tests/` | Unit/API and browser tests plus synthetic fixtures. Do not use personal records as fixtures. |

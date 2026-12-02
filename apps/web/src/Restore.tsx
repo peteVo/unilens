@@ -26,11 +26,11 @@ export function Restore({
       <h3>{tx("Restore missing records")}</h3>
       <p className="small muted">
         {tx(
-          "Choose a Gobbler JSON export. Existing records are kept unchanged. Missing dates return as needing review; disconnected calendars must be reconnected. Passwords, recovery keys and feed credentials are not restored.",
+          "Choose a JSON export from UniLens or htwr-gobbler. Existing records are kept unchanged. Missing dates return as needing review; disconnected calendars must be reconnected. Passwords, recovery keys and feed credentials are not restored.",
         )}
       </p>
       <label>
-        {tx("Gobbler export file")}
+        {tx("Workspace export file")}
         <input
           type="file"
           ref={fileInput}
@@ -49,14 +49,12 @@ export function Restore({
               if (fileInput.current?.files?.[0] !== file) return;
               const parsed = restoreInput.safeParse(JSON.parse(text));
               if (!parsed.success)
-                throw new Error(
-                  "This is not a supported Gobbler export. No records were changed.",
-                );
+                throw new Error("Choose a valid workspace export file.");
               setPreview(parsed.data);
             } catch (e) {
               setError(
                 e instanceof SyntaxError
-                  ? "This is not a supported Gobbler export. No records were changed."
+                  ? "Choose a valid workspace export file."
                   : (e as Error).message,
               );
             }

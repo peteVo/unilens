@@ -4,7 +4,12 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE)
       .then((cache) =>
-        cache.addAll(["/", "/icon.svg", "/manifest.webmanifest"]),
+        cache.addAll([
+          "/",
+          "/icon.svg",
+          // Refresh install metadata within the existing offline shell cache.
+          new Request("/manifest.webmanifest", { cache: "reload" }),
+        ]),
       ),
   );
   self.skipWaiting();

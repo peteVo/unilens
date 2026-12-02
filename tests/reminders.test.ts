@@ -131,15 +131,19 @@ it("keeps old/new Berlin dates, module context, uncertainty and stale source war
   const data = workspace();
   const reminder = pendingReminders(data, now, 0)[0];
   let text = reminderText(reminder, data, now);
-  expect(text.title).toContain("moved earlier");
+  expect(text.title).toBe("UniLens · Deadline moved earlier");
   expect(text.body).toContain("Networks");
   expect(text.body).toContain("19 Oct 2026");
   expect(text.body).toContain("18 Oct 2026");
   expect(text.body).toContain("14:00");
   data.preferences.language = "de";
-  expect(reminderText(reminder, data, now).title).toContain("vorgezogen");
+  expect(reminderText(reminder, data, now).title).toBe(
+    "UniLens · Frist vorgezogen",
+  );
   data.preferences.language = "vi";
-  expect(reminderText(reminder, data, now).title).toContain("sớm hơn");
+  expect(reminderText(reminder, data, now).title).toBe(
+    "UniLens · Hạn nộp chuyển sớm hơn",
+  );
   data.preferences.language = "en";
   data.sources = [
     {

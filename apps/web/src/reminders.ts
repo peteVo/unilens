@@ -95,7 +95,7 @@ export function useReminders(email: string, data: Snapshot) {
       } catch {
         if (active)
           setError(
-            "A reminder could not be sent or recorded. Check browser notifications and site storage; Gobbler will retry while open.",
+            "A reminder could not be sent or recorded. Check browser notifications and site storage; UniLens will retry while open.",
           );
       } finally {
         running = false;

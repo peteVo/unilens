@@ -68,7 +68,7 @@ export function createLocalServer(upstreamPort = 8787) {
       if (!res.headersSent)
         res
           .writeHead(502, { "Cache-Control": "no-store" })
-          .end("Gobbler is starting. Please retry shortly.");
+          .end("UniLens is starting. Please retry shortly.");
       else res.destroy();
     });
     upstream.setTimeout(120000, () => upstream.destroy());

@@ -133,7 +133,9 @@ test("reminder settings save lead time and alert choices; new changes deliver on
     .getByRole("button", { name: "Enable foreground reminders" })
     .click();
   await expect.poll(async () => (await sent(page)).length).toBe(1);
-  expect((await sent(page))[0].title).toContain("Deadline approaching");
+  expect((await sent(page))[0].title).toBe(
+    "UniLens · Deadline approaching",
+  );
   expect((await sent(page))[0].options.body).toContain("Networks test module");
   expect((await sent(page))[0].options.data.itemId).toBe("i");
   await page.clock.fastForward(120000);
@@ -157,6 +159,10 @@ test("reminder settings save lead time and alert choices; new changes deliver on
     section.getByText("Test accepted by the browser.", { exact: false }),
   ).toBeVisible();
   expect(await sent(page)).toHaveLength(3);
+  expect((await sent(page))[2]).toMatchObject({
+    title: "UniLens · Test notification",
+    options: { tag: "gobbler-test" },
+  });
   await section.getByLabel("Deadline-change alerts").selectOption("false");
   expect(data.preferences.deadline_changes).toBe(false);
   expect(writes.length).toBeGreaterThanOrEqual(3);

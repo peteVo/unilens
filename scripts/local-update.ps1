@@ -10,15 +10,15 @@ foreach ($gobblerRequired in @('.dev.vars','pnpm-lock.yaml','.wrangler/local/con
   if (!(Test-Path -LiteralPath (Join-Path $gobblerRoot $gobblerRequired))) { throw "Missing local setup: $gobblerRequired" }
 }
 & $gobblerNode -e "if(Number(process.versions.node.split('.')[0])<24)process.exit(1)"
-if ($LASTEXITCODE -ne 0) { throw 'Gobbler needs Node 24 or later.' }
+if ($LASTEXITCODE -ne 0) { throw 'UniLens needs Node 24 or later.' }
 function Invoke-GobblerPnpm([string[]]$Arguments) {
   & $gobblerPnpm @Arguments
   if ($LASTEXITCODE -ne 0) { throw 'An update check failed. The verified backup remains available.' }
 }
 $gobblerDirty = & git status --porcelain
-if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect this Gobbler checkout.' }
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect this UniLens checkout.' }
 if ($Action -eq 'Check') {
-  Write-Output 'Local setup and Node are available. Apply will verify a backup, stop Gobbler, install locked dependencies, test, build, migrate and restart.'
+  Write-Output 'Local setup and Node are available. Apply will verify a backup, stop UniLens, install locked dependencies, test, build, migrate and restart.'
   if ($gobblerDirty) { Write-Output 'Save or commit local code changes before applying an update.' }
   Write-Output 'No files, records, processes or remote services were changed.'
   exit 0
@@ -47,12 +47,12 @@ if ($gobblerRunnerPid) {
   } while ($gobblerAdded)
 }
 foreach ($gobblerListener in (Get-NetTCPConnection -LocalPort 5173,8787 -State Listen -ErrorAction SilentlyContinue)) {
-  if (!$gobblerOwned.Contains([int]$gobblerListener.OwningProcess)) { throw 'Close manually started Gobbler servers before applying an update.' }
+  if (!$gobblerOwned.Contains([int]$gobblerListener.OwningProcess)) { throw 'Close manually started UniLens servers before applying an update.' }
 }
 Invoke-GobblerPnpm -Arguments @('local','--backup')
 if ($gobblerRunnerPid) {
   & taskkill /PID $gobblerRunnerPid /T /F | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw 'Could not stop the identified Gobbler runner.' }
+  if ($LASTEXITCODE -ne 0) { throw 'Could not stop the identified UniLens runner.' }
 }
 try {
   Invoke-GobblerPnpm -Arguments @('install','--frozen-lockfile')
@@ -67,12 +67,12 @@ try {
       $gobblerHealth = Invoke-RestMethod 'http://127.0.0.1:8787/api/auth/options' -TimeoutSec 2
       $gobblerApp = Invoke-WebRequest 'http://127.0.0.1:5173/' -TimeoutSec 2
       if ($gobblerApp.Headers['X-Gobbler-Build'] -eq 'production' -and $gobblerStatus -and $null -ne $gobblerHealth.registration_open -and ([datetimeoffset]::UtcNow - [datetimeoffset]$gobblerStatus.heartbeat).TotalSeconds -lt 180) {
-        Write-Output 'Gobbler restarted successfully. Open the app and verify your workspace and Sources.'
+        Write-Output 'UniLens restarted successfully. Open the app and verify your workspace and Sources.'
         exit 0
       }
     } catch { }
   }
-  throw 'Gobbler did not become ready. Review the local runtime log before retrying.'
+  throw 'UniLens did not become ready. Review the local runtime log before retrying.'
 } catch {
   Write-Output 'The update stopped. Your database and verified backup remain available. Resolve the reported failure before restarting; no automatic rollback was attempted.'
   throw

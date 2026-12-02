@@ -35,7 +35,7 @@ export function ReminderSettings({
       <h2>{tx("Reminders")}</h2>
       <p className="muted">
         {tx(
-          "Keep Gobbler open for reminders. Approaching alerts cover open, confirmed assignments with a known time. Date-only deadlines stay visible in Tasks. Click an alert to open its item.",
+          "Keep UniLens open for reminders. Approaching alerts cover open, confirmed assignments with a known time. Date-only deadlines stay visible in Tasks. Click an alert to open its item.",
         )}
       </p>
       <p className="small muted" role="status">
@@ -176,9 +176,9 @@ export function ReminderSettings({
           setNotice("");
           try {
             await showNotification(
-              tx("htwr-gobbler · Test notification"),
+              tx("UniLens · Test notification"),
               tx(
-                "Your browser accepted this test. Automatic reminders require Gobbler to stay open.",
+                "Your browser accepted this test. Automatic reminders require UniLens to stay open.",
               ),
               "gobbler-test",
             );
@@ -196,7 +196,7 @@ export function ReminderSettings({
       </button>
       <p className="small muted">
         {tx(
-          "Tests are sent immediately, including during quiet hours. Device settings can silence or hide browser notifications. Closing Gobbler stops automatic reminders; scheduled source checks alone do not send alerts.",
+          "Tests are sent immediately, including during quiet hours. Device settings can silence or hide browser notifications. Closing UniLens stops automatic reminders; scheduled source checks alone do not send alerts.",
         )}
       </p>
     </section>

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $taskName = 'Gobbler Moodle downloads'
 if ($Remove) {
   Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-  Write-Output 'Automatic Moodle downloads removed. Downloaded files and Gobbler records are retained.'
+  Write-Output 'Automatic Moodle downloads removed. Downloaded files and UniLens records are retained.'
   exit 0
 }
 if (!$AppPath -or !(Test-Path -LiteralPath $AppPath -PathType Leaf) -or [IO.Path]::GetFileName($AppPath) -ine 'Sync-my-L2P.exe') {
@@ -23,5 +23,5 @@ $triggers = @(
 )
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero)
 $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Run the official RWTH downloader every 30 minutes while signed in. Gobbler reads downloaded PDFs locally.' -Force | Out-Null
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Description 'Run the official RWTH downloader every 30 minutes while signed in. UniLens reads downloaded PDFs locally.' -Force | Out-Null
 Write-Output 'Official Moodle downloads scheduled every 30 minutes while signed in. No wake-from-sleep or university freshness guarantee.'

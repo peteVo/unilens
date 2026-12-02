@@ -1,7 +1,7 @@
 {
-  "Local OCR could not finish this page. Partial text was rejected; the original is retained and Gobbler will retry.": {
-    "de": "Lokale OCR konnte diese Seite nicht abschließen. Unvollständiger Text wurde verworfen; das Original bleibt erhalten und Gobbler versucht es erneut.",
-    "vi": "OCR cục bộ chưa hoàn tất trang này. Văn bản chưa đầy đủ đã bị loại; tệp gốc được giữ lại và Gobbler sẽ thử lại."
+  "Local OCR could not finish this page. Partial text was rejected; the original is retained and UniLens will retry.": {
+    "de": "Lokale OCR konnte diese Seite nicht abschließen. Unvollständiger Text wurde verworfen; das Original bleibt erhalten und UniLens versucht es erneut.",
+    "vi": "OCR cục bộ chưa hoàn tất trang này. Văn bản chưa đầy đủ đã bị loại; tệp gốc được giữ lại và UniLens sẽ thử lại."
   },
   "Waiting for the next import pass.": {
     "de": "Wartet auf den nächsten Importdurchlauf.",
@@ -35,9 +35,9 @@
     "de": "Diese lokalen Dateien werden nicht für Antworten verwendet. Fehlende Dateien müssen erneut heruntergeladen werden. Lokale Importe unterstützen bis zu 50 MB und 2.000 Seiten pro PDF; Grenzen für Texterkennung und Bibliothek gelten weiterhin.",
     "vi": "Các tệp cục bộ này không được dùng để trả lời. Tệp bị thiếu cần tải lại. Nhập cục bộ hỗ trợ tối đa 50 MB và 2.000 trang mỗi PDF; giới hạn trích xuất và thư viện vẫn áp dụng."
   },
-  "Local OCR is unavailable. Start Ollama and install glm-ocr:latest, then let Gobbler retry.": {
-    "de": "Lokale OCR ist nicht verfügbar. Starte Ollama und installiere glm-ocr:latest; Gobbler versucht es erneut.",
-    "vi": "OCR cục bộ chưa sẵn sàng. Mở Ollama và cài glm-ocr:latest rồi để Gobbler thử lại."
+  "Local OCR is unavailable. Start Ollama and install glm-ocr:latest, then let UniLens retry.": {
+    "de": "Lokale OCR ist nicht verfügbar. Starte Ollama und installiere glm-ocr:latest; UniLens versucht es erneut.",
+    "vi": "OCR cục bộ chưa sẵn sàng. Mở Ollama và cài glm-ocr:latest rồi để UniLens thử lại."
   },
   "This PDF exceeds a local processing limit. Use a smaller copy; original files are retained.": {
     "de": "Dieses PDF überschreitet eine lokale Verarbeitungsgrenze. Verwende eine kleinere Kopie; Originaldateien bleiben erhalten.",
@@ -47,13 +47,13 @@
     "de": "Die Materialbibliothek ist voll. Schaffe Platz, bevor dieses PDF erneut importiert wird.",
     "vi": "Thư viện tài liệu đã đầy. Hãy giải phóng chỗ trước khi nhập lại PDF này."
   },
-  "This PDF took too long to process. Gobbler will retry; check local OCR availability.": {
-    "de": "Die Verarbeitung dieses PDFs dauerte zu lange. Gobbler versucht es erneut; prüfe die lokale OCR.",
-    "vi": "Xử lý PDF này mất quá lâu. Gobbler sẽ thử lại; hãy kiểm tra OCR cục bộ."
+  "This PDF took too long to process. UniLens will retry; check local OCR availability.": {
+    "de": "Die Verarbeitung dieses PDFs dauerte zu lange. UniLens versucht es erneut; prüfe die lokale OCR.",
+    "vi": "Xử lý PDF này mất quá lâu. UniLens sẽ thử lại; hãy kiểm tra OCR cục bộ."
   },
-  "Missing file: run Sync-my-L2P to download it again. Scanned pages use local OCR automatically. If processing fails, Gobbler retries later and keeps the original file untouched.": {
-    "de": "Fehlende Datei: mit Sync-my-L2P erneut herunterladen. Gescannte Seiten werden automatisch lokal erkannt. Bei Fehlern versucht Gobbler es später erneut und verändert das Original nicht.",
-    "vi": "Tệp bị thiếu: chạy Sync-my-L2P để tải lại. Trang quét được tự động OCR cục bộ. Nếu xử lý thất bại, Gobbler thử lại sau và không thay đổi tệp gốc."
+  "Missing file: run Sync-my-L2P to download it again. Scanned pages use local OCR automatically. If processing fails, UniLens retries later and keeps the original file untouched.": {
+    "de": "Fehlende Datei: mit Sync-my-L2P erneut herunterladen. Gescannte Seiten werden automatisch lokal erkannt. Bei Fehlern versucht UniLens es später erneut und verändert das Original nicht.",
+    "vi": "Tệp bị thiếu: chạy Sync-my-L2P để tải lại. Trang quét được tự động OCR cục bộ. Nếu xử lý thất bại, UniLens thử lại sau và không thay đổi tệp gốc."
   },
   "Contains OCR-derived text · verify formulas and handwriting.": {
     "de": "Enthält OCR-Text · Formeln und Handschrift prüfen.",
@@ -107,9 +107,9 @@
     "de": "Gezählt werden importierte Texte, nicht alle Moodle-Ressourcen. Bei null gibt es noch kein lesbares Material für Inhaltsfragen.",
     "vi": "Số lượng chỉ tính văn bản đã nhập, không phải mọi tài nguyên Moodle. Số 0 nghĩa là chưa có tài liệu đọc được để trả lời câu hỏi nội dung."
   },
-  "Missing file: run Sync-my-L2P to download it again. Unreadable file: check whether it opens and has selectable text; scanned pages need OCR, and large PDFs need a smaller copy. Gobbler retries changed files automatically.": {
-    "de": "Fehlende Datei: mit Sync-my-L2P erneut herunterladen. Unlesbare Datei: prüfen, ob sie sich öffnen lässt und Text auswählbar ist; Scans brauchen OCR, große PDFs eine kleinere Kopie. Gobbler prüft geänderte Dateien automatisch erneut.",
-    "vi": "Tệp bị thiếu: chạy Sync-my-L2P để tải lại. Tệp không đọc được: kiểm tra có mở được và chọn văn bản được không; bản quét cần OCR, PDF lớn cần bản nhỏ hơn. Gobbler tự thử lại khi tệp thay đổi."
+  "Missing file: run Sync-my-L2P to download it again. Unreadable file: check whether it opens and has selectable text; scanned pages need OCR, and large PDFs need a smaller copy. UniLens retries changed files automatically.": {
+    "de": "Fehlende Datei: mit Sync-my-L2P erneut herunterladen. Unlesbare Datei: prüfen, ob sie sich öffnen lässt und Text auswählbar ist; Scans brauchen OCR, große PDFs eine kleinere Kopie. UniLens prüft geänderte Dateien automatisch erneut.",
+    "vi": "Tệp bị thiếu: chạy Sync-my-L2P để tải lại. Tệp không đọc được: kiểm tra có mở được và chọn văn bản được không; bản quét cần OCR, PDF lớn cần bản nhỏ hơn. UniLens tự thử lại khi tệp thay đổi."
   },
   "Check connected sources": {
     "de": "Verbundene Quellen prüfen",
@@ -215,9 +215,9 @@
     "de": "Etwas Zeit zum Vorausplanen.",
     "vi": "Có thêm thời gian để lên kế hoạch."
   },
-  "A reminder could not be sent or recorded. Check browser notifications and site storage; Gobbler will retry while open.": {
-    "de": "Eine Erinnerung konnte nicht gesendet oder gespeichert werden. Prüfe Benachrichtigungen und Website-Speicher; Gobbler versucht es erneut, solange die App geöffnet ist.",
-    "vi": "Không thể gửi hoặc ghi nhận lời nhắc. Kiểm tra quyền thông báo và bộ nhớ trang; Gobbler sẽ thử lại khi ứng dụng còn mở."
+  "A reminder could not be sent or recorded. Check browser notifications and site storage; UniLens will retry while open.": {
+    "de": "Eine Erinnerung konnte nicht gesendet oder gespeichert werden. Prüfe Benachrichtigungen und Website-Speicher; UniLens versucht es erneut, solange die App geöffnet ist.",
+    "vi": "Không thể gửi hoặc ghi nhận lời nhắc. Kiểm tra quyền thông báo và bộ nhớ trang; UniLens sẽ thử lại khi ứng dụng còn mở."
   },
   "A successful calendar check only verifies published calendar events. Review Moodle for exercise PDFs, announcements and submission receipts.": {
     "de": "Eine erfolgreiche Kalenderprüfung bestätigt nur veröffentlichte Kalendereinträge. Prüfe Moodle auf Übungsblätter, Ankündigungen und Abgabebestätigungen.",
@@ -303,9 +303,9 @@
     "de": "Automatische Kalenderprüfungen laufen, solange dieser PC wach und Windows angemeldet ist. Verbundene Kalender werden alle 30 Minuten geprüft; überfällige Prüfungen werden nach dem Ruhezustand fortgesetzt.",
     "vi": "Lịch được kiểm tra tự động khi máy đang thức và bạn đã đăng nhập Windows. Các nguồn được kiểm tra mỗi 30 phút; lần kiểm tra bị lỡ sẽ tiếp tục sau khi máy thức dậy."
   },
-  "Automatic local checks are not running. Use the Gobbler startup shortcut, or Check now for a manual update.": {
-    "de": "Automatische lokale Prüfungen laufen nicht. Starte die Gobbler-Verknüpfung oder nutze Jetzt prüfen für eine manuelle Aktualisierung.",
-    "vi": "Kiểm tra tự động cục bộ đang dừng. Mở lối tắt khởi động Gobbler hoặc chọn Kiểm tra ngay để cập nhật thủ công."
+  "Automatic local checks are not running. Use the local startup shortcut, or Check now for a manual update.": {
+    "de": "Automatische lokale Prüfungen laufen nicht. Starte die lokale Startverknüpfung oder nutze Jetzt prüfen für eine manuelle Aktualisierung.",
+    "vi": "Kiểm tra tự động cục bộ đang dừng. Mở lối tắt khởi động cục bộ hoặc chọn Kiểm tra ngay để cập nhật thủ công."
   },
   "Browser permission granted. Reminders {0}.": {
     "de": "Browserberechtigung erteilt. Erinnerungen {0}.",
@@ -700,12 +700,12 @@
     "vi": "Đã cập nhật thông tin"
   },
   "Install from your browser menu on Windows, Linux or Android. Offline mode stores the app shell only; private records are not cached.": {
-    "de": "Installiere Gobbler über das Browsermenü auf Windows, Linux oder Android. Offline wird nur die App-Oberfläche gespeichert, keine privaten Einträge.",
-    "vi": "Cài Gobbler từ menu trình duyệt trên Windows, Linux hoặc Android. Chế độ ngoại tuyến chỉ lưu giao diện ứng dụng, không lưu dữ liệu riêng tư."
+    "de": "Installiere UniLens über das Browsermenü auf Windows, Linux oder Android. Offline wird nur die App-Oberfläche gespeichert, keine privaten Einträge.",
+    "vi": "Cài UniLens từ menu trình duyệt trên Windows, Linux hoặc Android. Chế độ ngoại tuyến chỉ lưu giao diện ứng dụng, không lưu dữ liệu riêng tư."
   },
-  "Install gobbler": {
-    "de": "Gobbler installieren",
-    "vi": "Cài đặt Gobbler"
+  "Install UniLens": {
+    "de": "UniLens installieren",
+    "vi": "Cài đặt UniLens"
   },
   "Instructions and coverage notes": {
     "de": "Anweisungen und Abdeckungshinweise",
@@ -715,9 +715,9 @@
     "de": "Eintrag gelöscht",
     "vi": "Đã xóa mục"
   },
-  "Keep Gobbler open for reminders. Approaching alerts cover open, confirmed assignments with a known time. Date-only deadlines stay visible in Tasks. Click an alert to open its item.": {
-    "de": "Lass Gobbler für Erinnerungen geöffnet. Bevorstehende Fristen werden nur für offene, bestätigte Aufgaben mit bekannter Uhrzeit gemeldet. Reine Datumsfristen bleiben unter Aufgaben sichtbar. Ein Klick öffnet den Eintrag.",
-    "vi": "Giữ Gobbler mở để nhận lời nhắc. Nhắc sắp đến hạn chỉ áp dụng cho bài tập chưa xong, đã xác nhận và có giờ rõ ràng. Hạn chỉ có ngày vẫn hiển thị trong Bài tập. Nhấp thông báo để mở mục."
+  "Keep UniLens open for reminders. Approaching alerts cover open, confirmed assignments with a known time. Date-only deadlines stay visible in Tasks. Click an alert to open its item.": {
+    "de": "Lass UniLens für Erinnerungen geöffnet. Bevorstehende Fristen werden nur für offene, bestätigte Aufgaben mit bekannter Uhrzeit gemeldet. Reine Datumsfristen bleiben unter Aufgaben sichtbar. Ein Klick öffnet den Eintrag.",
+    "vi": "Giữ UniLens mở để nhận lời nhắc. Nhắc sắp đến hạn chỉ áp dụng cho bài tập chưa xong, đã xác nhận và có giờ rõ ràng. Hạn chỉ có ngày vẫn hiển thị trong Bài tập. Nhấp thông báo để mở mục."
   },
   "Keep track here. Submit through your course system.": {
     "de": "Hier verwalten. Im Kurssystem abgeben.",
@@ -1023,9 +1023,9 @@
     "de": "Beispieldaten. Deine Hochschulkonten sind nicht verbunden.",
     "vi": "Dữ liệu mẫu. Tài khoản trường của bạn chưa được kết nối."
   },
-  "Save a recovery key outside Gobbler. It can reset your password once. Generating a new key replaces the previous one.": {
-    "de": "Speichere einen Wiederherstellungsschlüssel außerhalb von Gobbler. Er kann dein Passwort einmal zurücksetzen. Ein neuer Schlüssel ersetzt den vorherigen.",
-    "vi": "Lưu khóa khôi phục bên ngoài Gobbler. Khóa có thể đặt lại mật khẩu một lần. Tạo khóa mới sẽ thay thế khóa cũ."
+  "Save a recovery key outside UniLens. It can reset your password once. Generating a new key replaces the previous one.": {
+    "de": "Speichere einen Wiederherstellungsschlüssel außerhalb von UniLens. Er kann dein Passwort einmal zurücksetzen. Ein neuer Schlüssel ersetzt den vorherigen.",
+    "vi": "Lưu khóa khôi phục bên ngoài UniLens. Khóa có thể đặt lại mật khẩu một lần. Tạo khóa mới sẽ thay thế khóa cũ."
   },
   "Save action": {
     "de": "Aktion speichern",
@@ -1063,9 +1063,9 @@
     "de": "Anmelden",
     "vi": "Đăng nhập"
   },
-  "Sign in to your gobbler account. This is separate from RWTH SSO.": {
-    "de": "Melde dich bei Gobbler an. Dieses Konto ist getrennt von RWTH SSO.",
-    "vi": "Đăng nhập tài khoản Gobbler. Tài khoản này tách biệt với RWTH SSO."
+  "Sign in to your UniLens account. This is separate from RWTH SSO.": {
+    "de": "Melde dich bei UniLens an. Dieses Konto ist getrennt von RWTH SSO.",
+    "vi": "Đăng nhập tài khoản UniLens. Tài khoản này tách biệt với RWTH SSO."
   },
   "Signed out": {
     "de": "Abgemeldet",
@@ -1119,9 +1119,9 @@
     "de": "Test vom Browser angenommen. Prüfe den Benachrichtigungsbereich und Nicht-stören-Einstellungen deines Geräts.",
     "vi": "Trình duyệt đã chấp nhận thông báo thử. Kiểm tra khu vực thông báo và chế độ Không làm phiền của thiết bị."
   },
-  "Tests are sent immediately, including during quiet hours. Device settings can silence or hide browser notifications. Closing Gobbler stops automatic reminders; scheduled source checks alone do not send alerts.": {
-    "de": "Tests werden sofort gesendet, auch während Ruhezeiten. Geräteeinstellungen können Browsermeldungen stummschalten oder ausblenden. Beim Schließen von Gobbler enden automatische Erinnerungen; geplante Quellenprüfungen allein senden keine Meldungen.",
-    "vi": "Thông báo thử được gửi ngay, kể cả trong giờ yên lặng. Cài đặt thiết bị có thể tắt tiếng hoặc ẩn thông báo trình duyệt. Đóng Gobbler sẽ dừng lời nhắc tự động; kiểm tra nguồn theo lịch không tự gửi thông báo."
+  "Tests are sent immediately, including during quiet hours. Device settings can silence or hide browser notifications. Closing UniLens stops automatic reminders; scheduled source checks alone do not send alerts.": {
+    "de": "Tests werden sofort gesendet, auch während Ruhezeiten. Geräteeinstellungen können Browsermeldungen stummschalten oder ausblenden. Beim Schließen von UniLens enden automatische Erinnerungen; geplante Quellenprüfungen allein senden keine Meldungen.",
+    "vi": "Thông báo thử được gửi ngay, kể cả trong giờ yên lặng. Cài đặt thiết bị có thể tắt tiếng hoặc ẩn thông báo trình duyệt. Đóng UniLens sẽ dừng lời nhắc tự động; kiểm tra nguồn theo lịch không tự gửi thông báo."
   },
   "The last automatic check failed. Previous records are retained; review Sources.": {
     "de": "Die letzte automatische Prüfung ist fehlgeschlagen. Vorherige Einträge bleiben erhalten; prüfe Quellen.",
@@ -1167,9 +1167,9 @@
     "de": "Optionale KI-Extraktion nutzen",
     "vi": "Dùng trích xuất AI tùy chọn"
   },
-  "Use the recovery key you previously saved. This resets your password, consumes the key and revokes existing sessions and MCP tokens. If you never saved a key, contact your Gobbler operator.": {
-    "de": "Verwende deinen gespeicherten Wiederherstellungsschlüssel. Das setzt dein Passwort zurück, verbraucht den Schlüssel und widerruft Sitzungen und MCP-Tokens. Ohne gespeicherten Schlüssel wende dich an den Gobbler-Betreiber.",
-    "vi": "Dùng khóa khôi phục đã lưu. Thao tác này đặt lại mật khẩu, dùng hết hiệu lực của khóa và thu hồi các phiên cùng mã MCP. Nếu chưa từng lưu khóa, hãy liên hệ người vận hành Gobbler."
+  "Use the recovery key you previously saved. This resets your password, consumes the key and revokes existing sessions and MCP tokens. If you never saved a key, contact your UniLens operator.": {
+    "de": "Verwende deinen gespeicherten Wiederherstellungsschlüssel. Das setzt dein Passwort zurück, verbraucht den Schlüssel und widerruft Sitzungen und MCP-Tokens. Ohne gespeicherten Schlüssel wende dich an den UniLens-Betreiber.",
+    "vi": "Dùng khóa khôi phục đã lưu. Thao tác này đặt lại mật khẩu, dùng hết hiệu lực của khóa và thu hồi các phiên cùng mã MCP. Nếu chưa từng lưu khóa, hãy liên hệ người vận hành UniLens."
   },
   "Verification": {
     "de": "Prüfstatus",
@@ -1199,9 +1199,9 @@
     "de": "Dein Studienbereich",
     "vi": "Không gian học tập của bạn"
   },
-  "Your browser accepted this test. Automatic reminders require Gobbler to stay open.": {
-    "de": "Dein Browser hat den Test angenommen. Automatische Erinnerungen benötigen Gobbler geöffnet.",
-    "vi": "Trình duyệt đã chấp nhận thông báo thử. Lời nhắc tự động cần Gobbler luôn mở."
+  "Your browser accepted this test. Automatic reminders require UniLens to stay open.": {
+    "de": "Dein Browser hat den Test angenommen. Automatische Erinnerungen benötigen UniLens geöffnet.",
+    "vi": "Trình duyệt đã chấp nhận thông báo thử. Lời nhắc tự động cần UniLens luôn mở."
   },
   "Your data": {
     "de": "Deine Daten",
@@ -1223,9 +1223,9 @@
     "de": "Aufgaben fällig",
     "vi": "bài tập đến hạn"
   },
-  "htwr-gobbler · Test notification": {
-    "de": "htwr-gobbler · Testbenachrichtigung",
-    "vi": "htwr-gobbler · Thông báo thử"
+  "UniLens · Test notification": {
+    "de": "UniLens · Testbenachrichtigung",
+    "vi": "UniLens · Thông báo thử"
   },
   "matching record": {
     "de": "passender Eintrag",
@@ -1635,17 +1635,17 @@
     "de": "Fehlende Einträge wiederherstellen",
     "vi": "Khôi phục mục còn thiếu"
   },
-  "Choose a Gobbler JSON export. Existing records are kept unchanged. Missing dates return as needing review; disconnected calendars must be reconnected. Passwords, recovery keys and feed credentials are not restored.": {
-    "de": "Wähle einen Gobbler-JSON-Export. Vorhandene Einträge bleiben unverändert. Wiederhergestellte Daten müssen geprüft und getrennte Kalender neu verbunden werden. Passwörter, Wiederherstellungsschlüssel und Kalender-Zugangsdaten werden nicht wiederhergestellt.",
-    "vi": "Chọn tệp JSON xuất từ Gobbler. Dữ liệu hiện có được giữ nguyên. Các ngày khôi phục cần kiểm tra và lịch đã ngắt cần kết nối lại. Không khôi phục mật khẩu, khóa khôi phục hoặc thông tin truy cập lịch."
+  "Choose a JSON export from UniLens or htwr-gobbler. Existing records are kept unchanged. Missing dates return as needing review; disconnected calendars must be reconnected. Passwords, recovery keys and feed credentials are not restored.": {
+    "de": "Wähle einen JSON-Export aus UniLens oder htwr-gobbler. Vorhandene Einträge bleiben unverändert. Wiederhergestellte Daten müssen geprüft und getrennte Kalender neu verbunden werden. Passwörter, Wiederherstellungsschlüssel und Kalender-Zugangsdaten werden nicht wiederhergestellt.",
+    "vi": "Chọn tệp JSON xuất từ UniLens hoặc htwr-gobbler. Dữ liệu hiện có được giữ nguyên. Các ngày khôi phục cần kiểm tra và lịch đã ngắt cần kết nối lại. Không khôi phục mật khẩu, khóa khôi phục hoặc thông tin truy cập lịch."
   },
-  "Gobbler export file": {
-    "de": "Gobbler-Exportdatei",
-    "vi": "Tệp xuất Gobbler"
+  "Workspace export file": {
+    "de": "Exportdatei des Arbeitsbereichs",
+    "vi": "Tệp xuất không gian học tập"
   },
-  "This is not a supported Gobbler export. No records were changed.": {
-    "de": "Dies ist kein unterstützter Gobbler-Export. Es wurde nichts geändert.",
-    "vi": "Đây không phải tệp xuất Gobbler được hỗ trợ. Chưa thay đổi dữ liệu."
+  "Choose a valid workspace export file.": {
+    "de": "Wähle eine gültige Exportdatei des Arbeitsbereichs.",
+    "vi": "Chọn tệp xuất không gian học tập hợp lệ."
   },
   "Preview: {0} courses, {1} items, {2} actions and {3} calendar sources.": {
     "de": "Vorschau: {0} Kurse, {1} Einträge, {2} Aktionen und {3} Kalenderquellen.",
@@ -1759,9 +1759,9 @@
     "de": "Kursmaterial hinzufügen",
     "vi": "Thêm tài liệu môn học"
   },
-  "PDF text is read on this device and saved in your local Gobbler account. Up to 200 pages, 10 MB and 500,000 text characters per document. Scanned images need OCR, which is not included.": {
-    "de": "PDF-Text wird auf diesem Gerät gelesen und im lokalen Gobbler-Konto gespeichert. Bis zu 200 Seiten, 10 MB und 500.000 Textzeichen pro Dokument. Gescannte Bilder benötigen OCR; dies ist nicht enthalten.",
-    "vi": "PDF được đọc trên thiết bị này và lưu trong tài khoản Gobbler cục bộ. Mỗi tài liệu tối đa 200 trang, 10 MB và 500.000 ký tự. Bản quét cần OCR, hiện chưa được hỗ trợ."
+  "PDF text is read on this device and saved in your local UniLens account. Up to 200 pages, 10 MB and 500,000 text characters per document. Scanned images need OCR, which is not included.": {
+    "de": "PDF-Text wird auf diesem Gerät gelesen und im lokalen UniLens-Konto gespeichert. Bis zu 200 Seiten, 10 MB und 500.000 Textzeichen pro Dokument. Gescannte Bilder benötigen OCR; dies ist nicht enthalten.",
+    "vi": "PDF được đọc trên thiết bị này và lưu trong tài khoản UniLens cục bộ. Mỗi tài liệu tối đa 200 trang, 10 MB và 500.000 ký tự. Bản quét cần OCR, hiện chưa được hỗ trợ."
   },
   "Course PDF": {
     "de": "Kurs-PDF",
@@ -1827,9 +1827,9 @@
     "de": "Antworten verwenden Auszüge aus dem verfügbaren Material dieses Moduls. Verbundene lokale Ordner werden automatisch eingelesen. Prüfe die Zitate; die KI kann Fehler machen.",
     "vi": "Câu trả lời dựa trên các trích đoạn tài liệu hiện có của học phần. Các thư mục cục bộ đã kết nối được cập nhật tự động. Hãy kiểm tra trích dẫn; AI vẫn có thể sai."
   },
-  "Gobbler reads connected PDF folders every minute while the laptop is awake. Sync-my-L2P must download Moodle changes first; a local file check does not confirm Moodle is up to date.": {
-    "de": "Gobbler liest verbundene PDF-Ordner jede Minute ein, solange der Laptop aktiv ist. Sync-my-L2P muss Moodle-Änderungen zuerst herunterladen; eine lokale Prüfung bestätigt nicht den aktuellen Moodle-Stand.",
-    "vi": "Gobbler đọc các thư mục PDF đã kết nối mỗi phút khi máy đang thức. Sync-my-L2P phải tải thay đổi từ Moodle trước; kiểm tra tệp cục bộ không xác nhận Moodle đã cập nhật."
+  "UniLens reads connected PDF folders every minute while the laptop is awake. Sync-my-L2P must download Moodle changes first; a local file check does not confirm Moodle is up to date.": {
+    "de": "UniLens liest verbundene PDF-Ordner jede Minute ein, solange der Laptop aktiv ist. Sync-my-L2P muss Moodle-Änderungen zuerst herunterladen; eine lokale Prüfung bestätigt nicht den aktuellen Moodle-Stand.",
+    "vi": "UniLens đọc các thư mục PDF đã kết nối mỗi phút khi máy đang thức. Sync-my-L2P phải tải thay đổi từ Moodle trước; kiểm tra tệp cục bộ không xác nhận Moodle đã cập nhật."
   },
   "Refresh material library": {
     "de": "Materialbibliothek aktualisieren",

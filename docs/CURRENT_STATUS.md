@@ -1,20 +1,19 @@
 # Current status
 
-Status reflects repository evidence and fresh checkout validation through 23 October 2026. Earlier validation and user-device reports are identified separately; they do not establish that this computer passed physical startup, sleep or daily backup observations.
+The validation and device observations below date to the October 2026 local pilot. See the [roadmap ledger](../PLANS.md) for subsequent checkpoints. Physical startup, sleep and daily backup observations apply only to the devices and checks described.
 
 ## Product
 
-Gobbler is a private, local-first academic organizer for RWTH coursework. The repository contains a React/TypeScript PWA, Hono API, Wrangler/D1 SQLite runtime, Windows background runner and a read-only stdio MCP adapter. Implemented workflows include account-scoped courses and tasks, calendar import/subscriptions, local PDF/material ingestion and review, local Ollama course Q&A, foreground reminders, search, recovery and local backups.
+UniLens is a private, local-first academic organizer for RWTH coursework. The repository contains a React/TypeScript PWA, Hono API, Wrangler/D1 SQLite runtime, Windows background runner and a read-only stdio MCP adapter. Implemented workflows include account-scoped courses and tasks, calendar import/subscriptions, local PDF/material ingestion and review, local Ollama course Q&A, foreground reminders, search, recovery and local backups.
 
-This is not complete university-wide monitoring. Calendar feeds cover published events; course files arrive through the official RWTH Sync-my-L2P application and explicitly mapped local folders. Gobbler does not currently discover all Moodle announcements/submissions or verify registration/submission. See [INTEGRATIONS.md](INTEGRATIONS.md), [ASSISTANT.md](ASSISTANT.md), and [README.md](../README.md#known-limits-and-next-work).
+This is not complete university-wide monitoring. Calendar feeds cover published events; course files arrive through the official RWTH Sync-my-L2P application and explicitly mapped local folders. UniLens does not currently discover all Moodle announcements/submissions or verify registration/submission. See [INTEGRATIONS.md](INTEGRATIONS.md), [ASSISTANT.md](ASSISTANT.md), and [README.md](../README.md#known-limits-and-next-work).
 
 ## Development and personal data
 
-- The current checkout started clean on `master`. The local-roadmap follow-up contains uncommitted code, test and documentation changes.
 - Local development uses Node.js 24, pnpm 11.25.0, Wrangler local D1 and loopback ports 5173/8787. No Cloudflare account is needed for local development.
 - `.dev.vars`, `.wrangler/`, `dist/`, and test outputs are ignored. A new checkout needs its own distinct session and feed secrets and its own local database migrations. Do not replace an existing user's secrets or storage during setup.
 - The optional local assistant uses Ollama and `qwen3:4b-instruct`; Windows scanned-PDF OCR uses local `glm-ocr:latest`. Models are not vendored and require separate local installation. See [ASSISTANT.md](ASSISTANT.md).
-- On the current computer, the supported Qwen model was installed and enabled in the new local configuration. Three bounded authorized-PDF questions and synthetic EN/DE/VI known-fact checks passed with page evidence; a topic-matching unsupported question was declined. Real-answer semantic accuracy remains a separate review. See [validation](VALIDATION.md).
+- During the October local pilot, the supported Qwen model was installed and enabled in the new local configuration. Three bounded authorized-PDF questions and synthetic EN/DE/VI known-fact checks passed with page evidence; a topic-matching unsupported question was declined. Real-answer semantic accuracy remains a separate review. See [validation](VALIDATION.md).
 - The supported OCR model was installed and completed a real scanned-page check, followed by a local answer with matching page/OCR evidence. Independent transcription and answer review remains outstanding.
 - The README describes the currently supported setup. [LOCAL_USE.md](LOCAL_USE.md) covers the installed Windows runner, update, backup, and recovery operations.
 - The whole-app reading-desk UI revamp is complete and reviewed for shipping after two mobile CSS refinements. It passed strict TypeScript, production build, 86 code checks, 37 full Edge scenarios before those refinements, and 11 focused Edge scenarios afterward. Screenshot, contrast and overflow evidence is in [VALIDATION.md](VALIDATION.md); physical screen-reader and hardware checks remain separate.
@@ -30,7 +29,7 @@ On 22 October this checkout passed 86 code checks, with one non-Windows case ski
 Still unverified or limited according to the docs:
 
 - Full external security review, deployed load/security review, and public release readiness.
-- Complete Moodle coverage, Gobbler-owned university OAuth integration, recurrence expansion, and background Web Push.
+- Complete Moodle coverage, UniLens-owned university OAuth integration, recurrence expansion, and background Web Push.
 - A physical sleep spanning a scheduled check, a full 24-hour backup interval, and cross-platform hardware support beyond the recorded Windows/Linux CI evidence.
 - Semantic correctness for arbitrary course questions, OCR on all handwriting/formulas, and freshness of the upstream downloader's local files.
 

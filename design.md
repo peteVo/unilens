@@ -1,5 +1,5 @@
 ---
-name: Gobbler
+name: UniLens
 description: A calm academic reading desk for finding the next coursework action and its evidence.
 colors:
   paper: "#f6f4ef"
@@ -103,15 +103,15 @@ components:
     padding: "11px 13px"
 ---
 
-# Design System: Gobbler
+# UniLens design system
 
 ## Overview
 
 **Creative North Star: “The Academic Reading Desk”**
 
-Gobbler gives coursework a calm, practical place to be read and acted on. A deep navy rail anchors a warm paper workspace; clear headings, generous body text and visible source evidence keep attention on the next useful action. Its academic character comes from disciplined typography and quiet surfaces, not decorative school imagery.
+UniLens gives coursework a calm, practical place to be read and acted on. A deep navy rail anchors a warm paper workspace; clear headings, generous body text and visible source evidence keep attention on the next useful action. Its academic character comes from disciplined typography and quiet surfaces, not decorative school imagery.
 
-The same reading discipline carries through Today, tasks, calendar, courses, sources, assistant and settings. The existing Gobbler mark remains the identity anchor. The interface supports light, dark and system themes, localized controls, keyboard use and reduced motion.
+The same reading discipline carries through Today, tasks, calendar, courses, sources, assistant and settings. The book mark appears beside the UniLens wordmark. The interface supports light, dark and system themes, localized controls, keyboard use and reduced motion.
 
 **Key Characteristics:**
 - Warm paper work surfaces framed by a deep navy navigation rail.

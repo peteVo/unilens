@@ -89,7 +89,7 @@ if (process.argv[2] === "--verify") {
 }
 if (!fs.existsSync(path.join(root, "dist/index.html")))
   throw new Error(
-    "Build Gobbler with pnpm build before starting the local runner.",
+    "Build UniLens with pnpm build before starting the local runner.",
   );
 const { user_id } = configInput.parse(
   JSON.parse(fs.readFileSync(configPath, "utf8")),
@@ -157,7 +157,7 @@ async function ensureServer(
   children.push(child);
   child.on("error", () => {
     console.error(
-      "Gobbler could not start a local server. See the local runtime log.",
+      "UniLens could not start a local server. See the local runtime log.",
     );
     void stop(1);
   });
@@ -284,7 +284,7 @@ try {
         JSON.parse(fs.readFileSync(configPath, "utf8")),
       );
       if (config.user_id !== user_id)
-        throw new Error("Workspace changed; restart Gobbler");
+        throw new Error("Workspace changed; restart UniLens");
       for (const folder of config.material_folders) {
         const result = await syncMaterialFolder(database, user_id, folder);
         if (result?.failed) materialFailed = true;
@@ -315,7 +315,7 @@ try {
   await tick();
 } catch {
   console.error(
-    "Local Gobbler setup failed. Check the local configuration, database and runtime log.",
+    "Local UniLens setup failed. Check the local configuration, database and runtime log.",
   );
   await stop(1);
 }

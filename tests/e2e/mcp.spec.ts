@@ -62,8 +62,10 @@ test("read-only MCP queries the same persisted academic records", async ({
   const client = new Client({ name: "gobbler-test", version: "1.0" });
   try {
     await client.connect(transport);
+    expect(client.getServerVersion()?.name).toBe("gobbler-mcp-server");
     const tools = await client.listTools();
     expect(tools.tools).toHaveLength(11);
+    expect(tools.tools[0].description).toContain("UniLens");
     expect(tools.tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
     const result = await client.callTool({
       name: "get_upcoming_deadlines",
