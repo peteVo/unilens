@@ -6,7 +6,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { crypt } from "../apps/api/security";
 import { validateFeed } from "../packages/core/index";
+import { libraryPartBytes } from "../packages/core/library";
 
+const libraryTables = [
+  "library_documents",
+  "library_revisions",
+  "library_parts",
+];
+const optionalTables = ["actions", "materials", "material_files", ...libraryTables];
 const tables = [
   "users",
   "courses",
@@ -16,10 +23,44 @@ const tables = [
   "preferences",
   "sessions",
   "api_tokens",
-  "actions",
-  "materials",
-  "material_files",
+  ...optionalTables,
 ];
+
+function hasTable(db: DatabaseSync, table: string) {
+  return db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+  ).get(table) !== undefined;
+}
+
+async function checksum(file: string) {
+  const hash = createHash("sha256");
+  for await (const bytes of fs.createReadStream(file)) hash.update(bytes);
+  return hash.digest("hex");
+}
+
+function verifyLibraryOriginals(db: DatabaseSync) {
+  const parts = db.prepare(
+    "SELECT part_index,content FROM library_parts WHERE revision_id=? ORDER BY part_index",
+  );
+  const originals = db.prepare(
+    "SELECT id,sha256,byte_length FROM library_revisions WHERE state='ready'",
+  );
+  for (const original of originals.iterate()) {
+    const hash = createHash("sha256");
+    const expected = Number(original.byte_length);
+    let offset = 0;
+    for (const part of parts.iterate(String(original.id))) {
+      assert(part.content instanceof Uint8Array);
+      assert.equal(part.part_index, offset / libraryPartBytes);
+      assert.equal(part.content.length, Math.min(libraryPartBytes, expected - offset));
+      hash.update(part.content);
+      offset += part.content.length;
+    }
+    assert.equal(offset, expected);
+    assert.equal(hash.digest("hex"), original.sha256, "PDF backup fingerprint mismatch");
+  }
+}
+
 export function findDatabase(root: string) {
   const candidates = fs
     .readdirSync(root, { recursive: true, withFileTypes: true })
@@ -50,10 +91,7 @@ export async function verifyBackup(directory: string) {
     fs.readFileSync(path.join(directory, "manifest.json"), "utf8"),
   );
   const file = path.join(directory, "workspace.sqlite");
-  assert.equal(
-    createHash("sha256").update(fs.readFileSync(file)).digest("hex"),
-    manifest.sha256,
-  );
+  assert.equal(await checksum(file), manifest.sha256);
   const secrets = JSON.parse(
     fs.readFileSync(path.join(directory, "secrets.json"), "utf8"),
   );
@@ -72,16 +110,17 @@ export async function verifyBackup(directory: string) {
       );
       assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
       for (const table of tables) {
-        if (
-          ["actions", "materials", "material_files"].includes(table) &&
-          !(table in manifest.counts)
-        )
+        if (optionalTables.includes(table) && !(table in manifest.counts)) {
+          if (libraryTables.includes(table))
+            assert(!hasTable(db, table), "PDF table missing from backup manifest");
           continue;
+        }
         assert.equal(
           db.prepare("SELECT COUNT(*) AS n FROM " + table).get()!.n,
           manifest.counts[table],
         );
       }
+      if ("library_revisions" in manifest.counts) verifyLibraryOriginals(db);
       for (const row of db
         .prepare("SELECT feed_cipher FROM sources WHERE feed_cipher IS NOT NULL")
         .all()) {
@@ -122,15 +161,7 @@ export async function createBackup(
     try {
       counts = Object.fromEntries(
         tables
-          .filter(
-            (table) =>
-              !["actions", "materials", "material_files"].includes(table) ||
-              !!snapshot
-                .prepare(
-                  "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
-                )
-                .get(table),
-          )
+          .filter((table) => !optionalTables.includes(table) || hasTable(snapshot, table))
           .map((table) => [
             table,
             snapshot.prepare("SELECT COUNT(*) AS n FROM " + table).get()!.n,
@@ -142,9 +173,7 @@ export async function createBackup(
     const manifest = {
       created_at: now.toISOString(),
       counts,
-      sha256: createHash("sha256")
-        .update(fs.readFileSync(path.join(directory, "workspace.sqlite")))
-        .digest("hex"),
+      sha256: await checksum(path.join(directory, "workspace.sqlite")),
     };
     fs.writeFileSync(
       path.join(directory, "secrets.json"),

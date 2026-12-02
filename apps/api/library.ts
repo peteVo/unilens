@@ -1,0 +1,320 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { itemInput } from "../../packages/core/index";
+import type { DocumentPage } from "../../packages/core/deadlines";
+import {
+  libraryMaxPdfBytes,
+  libraryMaxPdfPages,
+  libraryPartBytes,
+  type LibraryDocument,
+  type LibraryMaterialPage,
+  type LibraryRevision,
+  type LibraryUpload,
+} from "../../packages/core/library";
+import { availableMaterial } from "../../packages/core/materials";
+
+type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
+type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
+type PartContent = Uint8Array | number[];
+type DocumentRevisionRow = DocumentSource &
+  Pick<LibraryRevision, "sha256" | "byte_length" | "page_count"> & {
+    revision_id: string;
+    revision_created_at: string;
+    revision_name: string;
+    revision_source_url: string;
+  };
+
+const resourceId = z.string().min(1).max(100);
+const partIndex = z
+  .string()
+  .regex(/^(0|[1-9]\d?)$/)
+  .transform(Number)
+  .pipe(z.number().max(Math.ceil(libraryMaxPdfBytes / libraryPartBytes) - 1));
+const materialIndex = z
+  .string()
+  .regex(/^[1-9]\d{0,2}$/)
+  .transform(Number)
+  .pipe(z.number().max(libraryMaxPdfPages));
+const uploadInput = z.object({
+  course_id: resourceId,
+  document_id: resourceId.optional(),
+  name: z.string().trim().min(1).max(250),
+  source_url: itemInput.shape.source_url.refine((value) => value.length <= 4000),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  byte_length: z.number().int().min(1).max(libraryMaxPdfBytes),
+  page_count: z.number().int().min(1).max(libraryMaxPdfPages),
+});
+
+export const library = new Hono<Environment>();
+
+function partSize(total: number, part: number) {
+  return Math.max(0, Math.min(libraryPartBytes, total - part * libraryPartBytes));
+}
+
+function uploadStatus(revision: LibraryUpload): LibraryUpload {
+  const { document_id, revision_id, state } = revision;
+  return { document_id, revision_id, state };
+}
+
+function findRevision(db: D1Database, user: string, revision: string) {
+  return db.prepare(
+    "SELECT id AS revision_id,document_id,state,byte_length,sha256 FROM library_revisions WHERE user_id=? AND id=?",
+  ).bind(user, revision).first<LibraryUpload & Pick<LibraryRevision, "byte_length" | "sha256">>();
+}
+
+function deleteEmptyDocuments(db: D1Database, user: string) {
+  return db.prepare(
+    "DELETE FROM library_documents WHERE user_id=? AND NOT EXISTS (SELECT 1 FROM library_revisions WHERE document_id=library_documents.id)",
+  ).bind(user);
+}
+
+function ownedCourse(db: D1Database, user: string, course: string) {
+  return db.prepare("SELECT id FROM courses WHERE id=? AND user_id=?")
+    .bind(course, user).first();
+}
+
+function readPart(
+  db: D1Database,
+  user: string,
+  revision: string,
+  index: number,
+  readyOnly = false,
+) {
+  return db.prepare(
+    `SELECT p.content FROM library_parts p JOIN library_revisions r ON r.id=p.revision_id
+     WHERE r.user_id=? AND r.id=? AND p.part_index=? AND (?=0 OR r.state='ready')`,
+  ).bind(user, revision, index, Number(readyOnly)).first<{ content: PartContent }>();
+}
+
+library.get("/", async (c) => {
+  const user = c.get("user");
+  const db = c.env.DB;
+  const course = resourceId.parse(c.req.query("course_id"));
+  if (!(await ownedCourse(db, user, course)))
+    return c.json({ error: "Course not found" }, 404);
+  const [pdfs, materials] = await Promise.all([
+    db.prepare(
+      `SELECT d.id,d.course_id,d.name,d.source_url,d.created_at,
+              r.id AS revision_id,r.sha256,r.byte_length,r.page_count,r.created_at AS revision_created_at,
+              r.name AS revision_name,r.source_url AS revision_source_url
+       FROM library_documents d
+       JOIN library_revisions r ON r.document_id=d.id AND r.state='ready'
+       WHERE d.user_id=? AND d.course_id=?
+       ORDER BY r.created_at DESC,r.id DESC`,
+    ).bind(user, course).all<DocumentRevisionRow>(),
+    db.prepare(
+      `SELECT id,course_id,name,source_url,created_at,${availableMaterial} AS available
+       FROM materials WHERE user_id=? AND course_id=?`,
+    ).bind(user, course).all<DocumentSource & { available: number }>(),
+  ]);
+  const documents = new Map<string, LibraryDocument>();
+  for (const pdf of pdfs.results) {
+    let document = documents.get(pdf.id);
+    if (!document) {
+      document = {
+        id: pdf.id,
+        course_id: pdf.course_id,
+        name: pdf.name,
+        source_url: pdf.source_url,
+        created_at: pdf.created_at,
+        kind: "pdf",
+        available: true,
+        revisions: [],
+      };
+      documents.set(pdf.id, document);
+    }
+    document.revisions.push({
+      id: pdf.revision_id,
+      sha256: pdf.sha256,
+      byte_length: pdf.byte_length,
+      page_count: pdf.page_count,
+      created_at: pdf.revision_created_at,
+      name: pdf.revision_name,
+      source_url: pdf.revision_source_url,
+    });
+  }
+  const entries = [
+    ...documents.values(),
+    ...materials.results.map((entry): LibraryDocument => ({
+      ...entry,
+      kind: "material",
+      available: Boolean(entry.available),
+      revisions: [],
+    })),
+  ].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  return c.json({ documents: entries });
+});
+
+library.get("/materials/:id/pages", async (c) => {
+  const index = materialIndex.parse(c.req.query("index") ?? "1");
+  const row = await c.env.DB.prepare(
+    "SELECT json_array_length(pages) AS page_count,json_extract(pages,?) AS page FROM materials WHERE user_id=? AND id=?",
+  ).bind(`$[${index - 1}]`, c.get("user"), resourceId.parse(c.req.param("id")))
+    .first<{ page_count: number; page: string | null }>();
+  if (!row?.page) return c.json({ error: "Material page not found" }, 404);
+  const result: LibraryMaterialPage = {
+    index,
+    page_count: row.page_count,
+    page: JSON.parse(row.page) as DocumentPage,
+  };
+  return c.json(result);
+});
+
+library.post("/uploads", async (c) => {
+  const input = uploadInput.parse(await c.req.json());
+  const user = c.get("user");
+  const db = c.env.DB;
+  if (!(await ownedCourse(db, user, input.course_id)))
+    return c.json({ error: "Course not found" }, 404);
+  if (input.document_id && !(await db.prepare(
+    `SELECT id FROM library_documents WHERE id=? AND user_id=? AND course_id=?
+     AND EXISTS (SELECT 1 FROM library_revisions WHERE document_id=library_documents.id AND state='ready')`,
+  ).bind(input.document_id, user, input.course_id).first()))
+    return c.json({ error: "Document not found" }, 404);
+
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const findDuplicate = () => db.prepare(
+    `SELECT id AS revision_id,document_id,state,byte_length FROM library_revisions
+     WHERE user_id=? AND course_id=? AND sha256=? AND (state='ready' OR created_at>=?)`,
+  ).bind(user, input.course_id, input.sha256, cutoff)
+    .first<LibraryUpload & Pick<LibraryRevision, "byte_length">>();
+  function existingUpload(existing: LibraryUpload & Pick<LibraryRevision, "byte_length">) {
+    if (input.document_id && input.document_id !== existing.document_id)
+      return c.json({ error: "This PDF belongs to another document in this module." }, 409);
+    if (existing.byte_length !== input.byte_length)
+      return c.json({ error: "PDF length does not match the existing upload." }, 409);
+    return c.json(uploadStatus(existing));
+  }
+  const existing = await findDuplicate();
+  if (existing) return existingUpload(existing);
+
+  const document = input.document_id ?? crypto.randomUUID();
+  const revision = crypto.randomUUID();
+  const createdAt = now.toISOString();
+  const changes = [
+    db.prepare(
+      "DELETE FROM library_revisions WHERE user_id=? AND state='uploading' AND created_at<?",
+    ).bind(user, cutoff),
+    deleteEmptyDocuments(db, user),
+  ];
+  if (!input.document_id)
+    changes.push(db.prepare(
+      "INSERT INTO library_documents (id,user_id,course_id,name,source_url,created_at) VALUES (?,?,?,?,?,?)",
+    ).bind(document, user, input.course_id, input.name, input.source_url, createdAt));
+  changes.push(db.prepare(
+    `INSERT INTO library_revisions
+      (id,document_id,user_id,course_id,name,source_url,sha256,byte_length,page_count,created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+  ).bind(revision, document, user, input.course_id, input.name, input.source_url,
+    input.sha256, input.byte_length, input.page_count, createdAt));
+
+  try {
+    await db.batch(changes);
+  } catch (error) {
+    const duplicate = await findDuplicate();
+    if (duplicate) return existingUpload(duplicate);
+    if (error instanceof Error && error.message.includes("library_capacity"))
+      return c.json({ error: "The PDF library or pending upload queue is full." }, 409);
+    throw error;
+  }
+  return c.json<LibraryUpload>({ document_id: document, revision_id: revision, state: "uploading" }, 201);
+});
+
+library.put("/uploads/:revision/parts/:index", async (c) => {
+  const db = c.env.DB;
+  const user = c.get("user");
+  const revision = resourceId.parse(c.req.param("revision"));
+  const index = partIndex.parse(c.req.param("index"));
+  const upload = await findRevision(db, user, revision);
+  if (!upload) return c.json({ error: "Upload not found" }, 404);
+  if (c.req.header("Content-Type")?.split(";", 1)[0].trim().toLowerCase() !== "application/octet-stream")
+    return c.json({ error: "Upload this part as binary data." }, 415);
+  const expected = partSize(upload.byte_length, index);
+  if (!expected) return c.json({ error: "PDF part not found" }, 404);
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.length !== expected)
+    return c.json({ error: "PDF part length does not match the upload." }, 409);
+
+  const inserted = await db.prepare(
+    `INSERT INTO library_parts (revision_id,part_index,content)
+     SELECT id,?,? FROM library_revisions WHERE user_id=? AND id=? AND state='uploading'
+     ON CONFLICT(revision_id,part_index) DO NOTHING`,
+  ).bind(index, bytes, user, revision).run();
+  if (inserted.meta.changes) return c.json({ ok: true });
+
+  const saved = await readPart(db, user, revision, index);
+  if (!saved) return c.json({ error: "Upload not found" }, 404);
+  if (saved.content.length !== expected || !bytes.every((value, i) => value === saved.content[i]))
+    return c.json({ error: "This PDF part already contains different bytes." }, 409);
+  return c.json({ ok: true });
+});
+
+library.post("/uploads/:revision/finish", async (c) => {
+  const user = c.get("user");
+  const db = c.env.DB;
+  const revision = resourceId.parse(c.req.param("revision"));
+  const upload = await findRevision(db, user, revision);
+  if (!upload) return c.json({ error: "Upload not found" }, 404);
+  if (upload.state === "ready") return c.json(uploadStatus(upload));
+
+  const bytes = new Uint8Array(upload.byte_length);
+  for (let offset = 0; offset < bytes.length; offset += libraryPartBytes) {
+    const part = await readPart(db, user, revision, offset / libraryPartBytes);
+    if (!part || part.content.length !== Math.min(libraryPartBytes, bytes.length - offset))
+      return c.json({ error: "Some PDF parts are missing or incomplete." }, 409);
+    bytes.set(part.content, offset);
+  }
+  const header = new TextDecoder().decode(bytes.subarray(0, 1024));
+  if (!/%PDF-\d\.\d/.test(header))
+    return c.json({ error: "The upload does not contain a PDF header." }, 422);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (sha256 !== upload.sha256)
+    return c.json({ error: "The PDF bytes do not match the upload fingerprint." }, 422);
+
+  const updated = await db.prepare(
+    "UPDATE library_revisions SET state='ready' WHERE user_id=? AND id=? AND state='uploading'",
+  ).bind(user, revision).run();
+  if (!updated.meta.changes && !(await findRevision(db, user, revision)))
+    return c.json({ error: "Upload not found" }, 404);
+  return c.json(uploadStatus({ ...upload, state: "ready" }));
+});
+
+library.delete("/uploads/:revision", async (c) => {
+  const user = c.get("user");
+  const db = c.env.DB;
+  const [deleted] = await db.batch([
+    db.prepare(
+      "DELETE FROM library_revisions WHERE user_id=? AND id=? AND state='uploading'",
+    ).bind(user, resourceId.parse(c.req.param("revision"))),
+    deleteEmptyDocuments(db, user),
+  ]);
+  if (!deleted.meta.changes) return c.json({ error: "Pending upload not found" }, 404);
+  return c.json({ ok: true });
+});
+
+library.get("/revisions/:revision/parts/:index", async (c) => {
+  const row = await readPart(
+    c.env.DB,
+    c.get("user"),
+    resourceId.parse(c.req.param("revision")),
+    partIndex.parse(c.req.param("index")),
+    true,
+  );
+  if (!row) return c.json({ error: "PDF part not found" }, 404);
+  const bytes = new Uint8Array(row.content);
+  return c.body(bytes, 200, {
+    "Content-Type": "application/octet-stream",
+    "Cache-Control": "no-store",
+  });
+});
+
+library.delete("/documents/:id", async (c) => {
+  const result = await c.env.DB.prepare(
+    `DELETE FROM library_documents WHERE user_id=? AND id=?
+     AND EXISTS (SELECT 1 FROM library_revisions WHERE document_id=library_documents.id AND state='ready')`,
+  ).bind(c.get("user"), resourceId.parse(c.req.param("id"))).run();
+  if (!result.meta.changes) return c.json({ error: "Document not found" }, 404);
+  return c.json({ ok: true });
+});

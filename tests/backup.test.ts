@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
 import { createBackup, findDatabase, verifyBackup } from "../scripts/backup";
 import { crypt } from "../apps/api/security";
 
@@ -17,10 +18,8 @@ test("online backups restore data and feed credentials, reject corruption and re
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA journal_mode=WAL");
-    for (const migration of fs
-      .readdirSync("migrations")
-      .filter((n) => n.endsWith(".sql"))
-      .sort())
+    const migrations = fs.readdirSync("migrations").filter((n) => n.endsWith(".sql")).sort();
+    for (const migration of migrations.filter((name) => name < "0011_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     db.prepare(
       "INSERT INTO users (id,email,password_hash,salt,created_at,recovery_hash) VALUES ('u','backup@test.invalid','password-hash','salt','2026-10-15','recovery-hash')",
@@ -49,6 +48,25 @@ test("online backups restore data and feed credentials, reject corruption and re
     db.prepare(
       "INSERT INTO preferences (user_id,reminder_hours,deadline_changes) VALUES ('u',48,0)",
     ).run();
+    const legacy = path.join(root, "legacy-backups");
+    const previous = await createBackup(file, legacy, secrets, new Date("2026-09-30"));
+    expect(previous.counts).not.toHaveProperty("library_revisions");
+    const legacyCopy = path.join(legacy, fs.readdirSync(legacy)[0]);
+    for (const migration of migrations.filter((name) => name >= "0011_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(legacyCopy)).toEqual(previous);
+    const pdf = fs.readFileSync("tests/fixtures/exercise.pdf");
+    const hash = createHash("sha256").update(pdf).digest("hex");
+    db.prepare(
+      "INSERT INTO library_documents (id,user_id,course_id,name,created_at) VALUES ('doc','u','c','Exercise','2026-10-17')",
+    ).run();
+    db.prepare(
+      `INSERT INTO library_revisions
+       (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+       VALUES ('revision','doc','u','c','Exercise',?, ?,1,'2026-10-17','ready')`,
+    ).run(hash, pdf.length);
+    db.prepare("INSERT INTO library_parts (revision_id,part_index,content) VALUES ('revision',0,?)")
+      .run(pdf);
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -69,6 +87,11 @@ test("online backups restore data and feed credentials, reject corruption and re
     expect(first.counts.items).toBe(1);
     expect((await verifyBackup(latest)).counts.actions).toBe(1);
     expect((await verifyBackup(latest)).counts.materials).toBe(1);
+    expect(first.counts).toMatchObject({
+      library_documents: 1,
+      library_revisions: 1,
+      library_parts: 1,
+    });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
     });
@@ -86,6 +109,12 @@ test("online backups restore data and feed credentials, reject corruption and re
     expect(
       restored.prepare("SELECT pages FROM materials").get()!.pages,
     ).toContain("acknowledgements");
+    expect(restored.prepare("SELECT id,sha256 FROM library_revisions").get()).toEqual({
+      id: "revision",
+      sha256: hash,
+    });
+    expect(restored.prepare("SELECT content FROM library_parts").get()?.content)
+      .toEqual(new Uint8Array(pdf));
     restored.close();
     await expect(
       createBackup(
