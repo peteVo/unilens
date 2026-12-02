@@ -59,7 +59,14 @@ test("online backups restore data and feed credentials, reject corruption and re
     const names = fs.readdirSync(copies).sort();
     expect(names).toHaveLength(7);
     const latest = path.join(copies, names.at(-1)!);
-    expect((await verifyBackup(latest)).counts.items).toBe(1);
+    const contents = fs.readdirSync(latest).sort();
+    const [first, second] = await Promise.all([
+      verifyBackup(latest),
+      verifyBackup(latest),
+    ]);
+    expect(first).toEqual(second);
+    expect(fs.readdirSync(latest).sort()).toEqual(contents);
+    expect(first.counts.items).toBe(1);
     expect((await verifyBackup(latest)).counts.actions).toBe(1);
     expect((await verifyBackup(latest)).counts.materials).toBe(1);
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {

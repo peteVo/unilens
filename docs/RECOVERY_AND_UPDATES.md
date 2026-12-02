@@ -12,13 +12,22 @@ This is a merge of missing records, not a destructive rollback or account recove
 
 ## Make a verified full local backup
 
-```powershell
+```sh
 pnpm local --backup
 ```
 
-This works while the installed runner is active. It uses the online SQLite backup API and the same verification/retention routine as automatic backups. It prints only verification and creation time; manual/update copies stay in the protected, ignored `.wrangler/local/manual-backups` directory. The seven manual copies are separate from the seven automatic copies in `.wrangler/local/backups`, so maintenance does not consume automatic retention slots. Backups contain all local accounts and encryption secrets, so they must not be exposed through an ordinary user's web session. No raw database/secret download endpoint was added.
+This works while the local runner is active on Linux or Windows. It uses the online SQLite backup API and the same verification/retention routine as automatic backups. It prints only verification and creation time; manual/update copies stay in the protected, ignored `.wrangler/local/manual-backups` directory. The seven manual copies are separate from the seven automatic copies in `.wrangler/local/backups`, so maintenance does not consume automatic retention slots. Backups contain all local accounts and encryption secrets, so they must not be exposed through an ordinary user's web session. No raw database/secret download endpoint was added.
 
 Use `pnpm local --verify <backup-folder>` to verify an existing full backup without overwriting the live workspace. Full rollback remains an operator operation with the app stopped, preserving the current files and restoring the database together with matching secrets. No live database rollback was rehearsed on personal records.
+
+## Install a local code update on Linux
+
+1. From the prepared checkout run `pnpm local --backup` and confirm verification succeeded.
+2. Stop the foreground runner with Control-C, or run `systemctl --user stop unilens.service` if it is installed. Close any separately started local servers.
+3. With the intended code revision in place, run `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm build` and `pnpm db:migrate`. Stop on any error and keep the verified backup available.
+4. Start `pnpm local`, or use `systemctl --user start unilens.service`. Open UniLens at its usual address and check your records, the runner heartbeat and source status.
+
+Updates use the existing local database and matching `.dev.vars`. Keep those files together for recovery and retain the pre-update backup until the updated workspace is verified.
 
 ## Install a local code update on Windows
 
@@ -33,6 +42,6 @@ Check inspects prerequisites without changing anything. Apply requires a clean c
 
 Apply creates and verifies a full backup, stops only the identified runner tree, installs locked dependencies, runs unit/API checks, builds the app, applies local migrations and starts the hidden launcher. It verifies API availability, the finished-build gateway and a fresh runner heartbeat. Open UniLens afterward and check your records, Sources, monitoring and reminders. The app keeps the same origin at port 5173, so existing cookies and browser notification permissions remain associated with it.
 
-The script does not fetch code, switch branches, reset files, merge the draft PR, change billing or deploy anything. It operates on the revision already present. If a check fails, it stops with the verified backup retained; it does not guess a rollback across schema or dependency changes. Resolve the failure before restarting. On other operating systems, the documented install/test/build/migrate steps remain manual; the Windows startup/update script is platform-specific.
+The script does not fetch code, switch branches, reset files, merge the draft PR, change billing or deploy anything. It operates on the revision already present. If a check fails, it stops with the verified backup retained; it does not guess a rollback across schema or dependency changes. Resolve the failure before restarting. The Windows startup and update scripts are platform-specific. On Linux, follow the manual procedure above.
 
 On 17 October 2026, the procedure was rehearsed on this PC: a verified backup, frozen install, 64 passing checks, production build, local migration check and hidden restart completed. The first readiness probe was corrected to reuse the runner's public auth-options endpoint. After the successful rehearsal, 230 personal items, 226 connected feed events, zero duplicate event IDs and the saved recovery configuration were verified; runner heartbeat/check/backup status remained healthy. No personal records were rolled back or imported during the rehearsal.

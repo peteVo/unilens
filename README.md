@@ -11,7 +11,7 @@ A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Clou
 Install Node.js 24 and pnpm 11.25.0, then from the repository root:
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 Copy `.dev.vars.example` to `.dev.vars`. Set `SESSION_SECRET` and `FEED_SECRET` to **different** random values of at least 32 characters. Generate each with:
@@ -31,7 +31,7 @@ Clone or copy the repository, install Node.js 24 and pnpm 11.25.0, then follow t
 
 The logged-out view is a clearly labeled, read-only sample workspace. Sign in → **Create an account** opens an empty personal workspace. This is a UniLens account, separate from RWTH SSO. Do not reuse your RWTH password.
 
-For daily Windows use, the installed local runner serves the finished build at Windows sign-in, checks connected feeds every 30 minutes while the PC is awake, and keeps seven verified daily backups. Sources and Settings show its current status. See [local operation, backup verification and removal](docs/LOCAL_USE.md). Run `pnpm build` before installing startup. `pnpm start` serves the finished app/API manually; `pnpm dev` serves live development sources. Neither command alone starts automatic checks/backups.
+For daily Linux or Windows use, the local runner serves the finished build, checks connected feeds every 30 minutes while the computer is awake, and keeps seven verified daily backups. Sources and Settings show its current status. The [local operation guide](docs/LOCAL_USE.md) explains Linux account setup, optional user service startup and the Windows sign-in shortcut. `pnpm start` serves the finished app and API manually. `pnpm dev` serves live development sources. Use `pnpm local` for automatic checks and backups.
 
 ## What works
 

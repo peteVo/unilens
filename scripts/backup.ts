@@ -1,6 +1,7 @@
 import { DatabaseSync, backup } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { crypt } from "../apps/api/security";
@@ -59,37 +60,41 @@ export async function verifyBackup(directory: string) {
   assert(
     secrets.FEED_SECRET?.length >= 32 && secrets.SESSION_SECRET?.length >= 32,
   );
-  const restored = path.join(directory, "restore-check.sqlite");
-  fs.copyFileSync(file, restored);
-  const db = new DatabaseSync(restored, { readOnly: true });
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "unilens-restore-"));
   try {
-    assert.equal(
-      Object.values(db.prepare("PRAGMA integrity_check").get()!)[0],
-      "ok",
-    );
-    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
-    for (const table of tables) {
-      if (
-        ["actions", "materials", "material_files"].includes(table) &&
-        !(table in manifest.counts)
-      )
-        continue;
+    const restored = path.join(scratch, "workspace.sqlite");
+    fs.copyFileSync(file, restored);
+    const db = new DatabaseSync(restored, { readOnly: true });
+    try {
       assert.equal(
-        db.prepare("SELECT COUNT(*) AS n FROM " + table).get()!.n,
-        manifest.counts[table],
+        Object.values(db.prepare("PRAGMA integrity_check").get()!)[0],
+        "ok",
       );
+      assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+      for (const table of tables) {
+        if (
+          ["actions", "materials", "material_files"].includes(table) &&
+          !(table in manifest.counts)
+        )
+          continue;
+        assert.equal(
+          db.prepare("SELECT COUNT(*) AS n FROM " + table).get()!.n,
+          manifest.counts[table],
+        );
+      }
+      for (const row of db
+        .prepare("SELECT feed_cipher FROM sources WHERE feed_cipher IS NOT NULL")
+        .all()) {
+        validateFeed(
+          await crypt(String(row.feed_cipher), secrets.FEED_SECRET, true),
+        );
+      }
+      return manifest;
+    } finally {
+      db.close();
     }
-    for (const row of db
-      .prepare("SELECT feed_cipher FROM sources WHERE feed_cipher IS NOT NULL")
-      .all()) {
-      validateFeed(
-        await crypt(String(row.feed_cipher), secrets.FEED_SECRET, true),
-      );
-    }
-    return manifest;
   } finally {
-    db.close();
-    fs.unlinkSync(restored);
+    fs.rmSync(scratch, { recursive: true, force: true });
   }
 }
 export async function createBackup(
@@ -98,10 +103,10 @@ export async function createBackup(
   secrets: { SESSION_SECRET: string; FEED_SECRET: string },
   now = new Date(),
 ) {
-  fs.mkdirSync(root, { recursive: true });
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const name = now.toISOString().replaceAll(":", "-");
   const directory = path.join(root, ".pending-" + name);
-  fs.mkdirSync(directory);
+  fs.mkdirSync(directory, { mode: 0o700 });
   try {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     try {
