@@ -1,5 +1,6 @@
-# htwr-gobbler
+# UniLens
 
+Formerly **htwr-gobbler**. UniLens is the next evolution of this existing academic workspace. See [product goal](GOAL.md), [implementation roadmap](PLANS.md), [agent guide](AGENTS.md) and [Codex orchestration](docs/ORCHESTRATOR.md). The roadmap is planned work, not a claim that the features below have already been extended. Legacy operational identifiers and data formats remain unchanged pending a tested migration.
 A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Cloudflare Worker, D1 SQLite, and a read-only MCP server. **Working development MVP; university-wide monitoring is not complete.**
 
 ![Demo academic dashboard — sample data, not a connected university account](docs/assets/dashboard.png)
