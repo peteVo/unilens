@@ -3,80 +3,87 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { getPlatformProxy } from "wrangler";
-import { z } from "zod";
 import { localDatabase, localRequest } from "./local-database";
 import { createBackup, findDatabase, verifyBackup } from "./backup";
+import { connectMaterialFolder, syncMaterialFolder } from "./material-folders";
 import {
-  folderInput,
-  connectMaterialFolder,
-  syncMaterialFolder,
-} from "./material-folders";
+  configureLocalAccount,
+  loadLocalConfig,
+  protectLocalDirectory,
+  writeLocalFolderConfig,
+} from "./local-config";
 
 const root = path.resolve(import.meta.dirname, ".."),
   local = path.join(root, ".wrangler", "local");
 process.chdir(root);
+// Local operation can use Miniflare's built-in request metadata offline.
+process.env.CLOUDFLARE_CF_FETCH_ENABLED ??= "false";
+if (process.platform !== "win32") process.umask(process.umask() | 0o077);
 const configPath = path.join(local, "config.json");
-const configInput = z.object({
-  user_id: z.string().uuid(),
-  material_folders: z.array(folderInput).max(50).default([]),
-});
-if (process.argv[2] === "--connect-material-folder") {
-  const config = configInput.parse(
-    JSON.parse(fs.readFileSync(configPath, "utf8")),
-  );
-  if (!process.argv[3] || !process.argv[4])
-    throw new Error("Supply a module ID and its download folder");
-  const connection = await getPlatformProxy<{ SESSION_SECRET: string }>({
-    remoteBindings: false,
-  });
-  try {
-    const folder = await connectMaterialFolder(
-      localDatabase(connection.env.SESSION_SECRET),
-      config.user_id,
-      process.argv[3],
-      process.argv[4],
-    );
-    config.material_folders = [
-      ...config.material_folders.filter(
-        (f) => f.source_id !== folder.source_id,
-      ),
-      folder,
-    ];
-    configInput.parse(config);
-    fs.writeFileSync(configPath + ".tmp", JSON.stringify(config));
-    fs.renameSync(configPath + ".tmp", configPath);
-    console.log(
-      "Course folder connected. The local runner will read its PDFs automatically.",
-    );
-  } finally {
-    await connection.dispose();
-  }
-  process.exit(0);
-}
-if (process.argv[2] === "--backup") {
+const databasePath = path.join(root, ".wrangler", "state", "v3", "d1");
+const command = process.argv[2];
+const once = process.argv.includes("--once");
+
+async function localSecrets() {
+  // Only the loopback API owns the persistent D1 runtime.
   const proxy = await getPlatformProxy<{
-    DB: D1Database;
     SESSION_SECRET: string;
     FEED_SECRET: string;
-  }>({ remoteBindings: false });
+  }>({ remoteBindings: false, persist: false });
   try {
-    const result = await createBackup(
-      findDatabase(path.join(root, ".wrangler/state/v3/d1")),
-      path.join(local, "manual-backups"),
-      {
-        SESSION_SECRET: proxy.env.SESSION_SECRET,
-        FEED_SECRET: proxy.env.FEED_SECRET,
-      },
-    );
-    console.log(
-      JSON.stringify({ verified: true, created_at: result.created_at }),
-    );
+    const { SESSION_SECRET, FEED_SECRET } = proxy.env;
+    return { SESSION_SECRET, FEED_SECRET };
   } finally {
     await proxy.dispose();
   }
+}
+
+if (command === "--configure") {
+  const created = configureLocalAccount(
+    configPath,
+    findDatabase(databasePath),
+    process.argv[3],
+  );
+  console.log(
+    created
+      ? "Local runner account configured."
+      : "Local runner account already configured.",
+  );
   process.exit(0);
 }
-if (process.argv[2] === "--verify") {
+if (command === "--connect-material-folder") {
+  const config = loadLocalConfig(configPath);
+  if (!process.argv[3] || !process.argv[4])
+    throw new Error("Supply a module ID and its download folder");
+  const { SESSION_SECRET } = await localSecrets();
+  const folder = await connectMaterialFolder(
+    localDatabase(SESSION_SECRET),
+    config.user_id,
+    process.argv[3],
+    process.argv[4],
+  );
+  config.material_folders = [
+    ...config.material_folders.filter((f) => f.source_id !== folder.source_id),
+    folder,
+  ];
+  protectLocalDirectory(local);
+  writeLocalFolderConfig(configPath, config);
+  console.log(
+    "Course folder connected. The local runner will read its PDFs automatically.",
+  );
+  process.exit(0);
+}
+if (command === "--backup") {
+  protectLocalDirectory(local);
+  const result = await createBackup(
+    findDatabase(databasePath),
+    path.join(local, "manual-backups"),
+    await localSecrets(),
+  );
+  console.log(JSON.stringify({ verified: true, created_at: result.created_at }));
+  process.exit(0);
+}
+if (command === "--verify") {
   const result = await verifyBackup(path.resolve(process.argv[3]));
   console.log(
     JSON.stringify({
@@ -91,9 +98,12 @@ if (!fs.existsSync(path.join(root, "dist/index.html")))
   throw new Error(
     "Build UniLens with pnpm build before starting the local runner.",
   );
-const { user_id } = configInput.parse(
-  JSON.parse(fs.readFileSync(configPath, "utf8")),
-);
+if (!fs.existsSync(configPath))
+  throw new Error(
+    "Create a local UniLens account and run pnpm local --configure <account-email>.",
+  );
+const { user_id } = loadLocalConfig(configPath);
+protectLocalDirectory(local);
 const lock = path.join(local, "runner.lock");
 if (fs.existsSync(lock)) {
   const pid = Number(fs.readFileSync(lock, "utf8"));
@@ -178,17 +188,6 @@ async function ensureServer(
   }
   throw new Error("Local server did not become ready");
 }
-let proxy:
-  | Awaited<
-      ReturnType<
-        typeof getPlatformProxy<{
-          DB: D1Database;
-          SESSION_SECRET: string;
-          FEED_SECRET: string;
-        }>
-      >
-    >
-  | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let materialTimer: ReturnType<typeof setTimeout> | undefined;
 let stopping = false;
@@ -200,7 +199,6 @@ async function stop(code = 0) {
   clearTimeout(timer);
   clearTimeout(materialTimer);
   for (const child of children) child.kill();
-  await proxy?.dispose();
   if (
     fs.existsSync(lock) &&
     fs.readFileSync(lock, "utf8") === String(process.pid)
@@ -223,18 +221,14 @@ try {
     "node_modules/tsx/dist/cli.mjs",
     "scripts/local-server.ts",
   ]);
-  proxy = await getPlatformProxy<{
-    DB: D1Database;
-    SESSION_SECRET: string;
-    FEED_SECRET: string;
-  }>({ remoteBindings: false });
-  const database = localDatabase(proxy.env.SESSION_SECRET);
+  const secrets = await localSecrets();
+  const database = localDatabase(secrets.SESSION_SECRET);
   if (!(await database.prepare(localQueries.user).bind(user_id).first()))
     throw new Error("Local workspace not found");
   let backupAttempt = 0;
   let materialPass: Promise<void>;
   async function tick() {
-    if (stopping || !proxy) return;
+    if (stopping) return;
     writeStatus();
     if (
       (!status.last_backup ||
@@ -244,12 +238,9 @@ try {
       backupAttempt = Date.now();
       try {
         const result = await createBackup(
-          findDatabase(path.join(root, ".wrangler", "state", "v3", "d1")),
+          findDatabase(databasePath),
           path.join(local, "backups"),
-          {
-            SESSION_SECRET: proxy.env.SESSION_SECRET,
-            FEED_SECRET: proxy.env.FEED_SECRET,
-          },
+          secrets,
         );
         status.last_backup = result.created_at;
         status.backup_failed = false;
@@ -259,7 +250,7 @@ try {
       writeStatus();
     }
     try {
-      const result = (await localRequest(proxy.env.SESSION_SECRET, "check", {
+      const result = (await localRequest(secrets.SESSION_SECRET, "check", {
         user_id,
       })) as { attempted: number; failed: number };
       if (result.attempted) {
@@ -270,7 +261,7 @@ try {
       status.check_failed = true;
     }
     writeStatus();
-    if (process.argv.includes("--once")) {
+    if (once) {
       await materialPass;
       await stop();
     } else timer = setTimeout(tick, 60000);
@@ -280,9 +271,7 @@ try {
     let materialPending = false;
     let materialFailed = false;
     try {
-      const config = configInput.parse(
-        JSON.parse(fs.readFileSync(configPath, "utf8")),
-      );
+      const config = loadLocalConfig(configPath);
       if (config.user_id !== user_id)
         throw new Error("Workspace changed; restart UniLens");
       for (const folder of config.material_folders) {
@@ -301,7 +290,7 @@ try {
     }
     if (!stopping) {
       writeStatus();
-      if (!process.argv.includes("--once"))
+      if (!once)
         materialTimer = setTimeout(
           () => {
             materialPass = scanMaterials();
