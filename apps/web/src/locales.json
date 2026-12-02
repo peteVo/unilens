@@ -1954,5 +1954,225 @@
   "Create a separate task after checking for duplicates": {
     "de": "Nach Prüfung auf Duplikate eine separate Aufgabe erstellen",
     "vi": "Tạo công việc riêng sau khi kiểm tra trùng lặp"
+  },
+  "Checking the PDF…": {
+    "de": "PDF wird geprüft…",
+    "vi": "Đang kiểm tra PDF…"
+  },
+  "Saving PDF parts {0} of {1}…": {
+    "de": "PDF-Teile werden gespeichert ({0} von {1})…",
+    "vi": "Đang lưu PDF ({0}/{1} phần)…"
+  },
+  "PDF saved in this module.": {
+    "de": "PDF in diesem Modul gespeichert.",
+    "vi": "Đã lưu PDF vào học phần này."
+  },
+  "This upload conflicts with a saved file or the library is full.": {
+    "de": "Die Datei überschneidet sich mit einem gespeicherten Upload oder die Bibliothek ist voll.",
+    "vi": "Tệp này xung đột với một tệp đã lưu hoặc thư viện đã đầy."
+  },
+  "The PDF could not be saved. Try importing the same file again.": {
+    "de": "Das PDF konnte nicht gespeichert werden. Versuche, dieselbe Datei erneut zu importieren.",
+    "vi": "Không thể lưu PDF. Hãy thử nhập lại cùng tệp."
+  },
+  "Import PDF": {
+    "de": "PDF importieren",
+    "vi": "Nhập PDF"
+  },
+  "PDF file · up to 10 MB and 200 pages": {
+    "de": "PDF-Datei · bis zu 10 MB und 200 Seiten",
+    "vi": "Tệp PDF · tối đa 10 MB và 200 trang"
+  },
+  "Save PDF as": {
+    "de": "PDF speichern als",
+    "vi": "Lưu PDF dưới dạng"
+  },
+  "New document": {
+    "de": "Neues Dokument",
+    "vi": "Tài liệu mới"
+  },
+  "Revision of {0}": {
+    "de": "Version von {0}",
+    "vi": "Phiên bản của {0}"
+  },
+  "Original source link (optional)": {
+    "de": "Link zur Originalquelle (optional)",
+    "vi": "Liên kết nguồn gốc (không bắt buộc)"
+  },
+  "Save PDF": {
+    "de": "PDF speichern",
+    "vi": "Lưu PDF"
+  },
+  "Upload stopped. Import the same PDF to resume.": {
+    "de": "Upload angehalten. Importiere dasselbe PDF, um fortzufahren.",
+    "vi": "Đã dừng tải lên. Nhập lại cùng tệp PDF để tiếp tục."
+  },
+  "Stop upload": {
+    "de": "Upload anhalten",
+    "vi": "Dừng tải lên"
+  },
+  "Add a course before importing PDFs.": {
+    "de": "Lege einen Kurs an, bevor du PDFs importierst.",
+    "vi": "Hãy thêm một môn học trước khi nhập PDF."
+  },
+  "Remove this PDF and all its revisions?": {
+    "de": "Dieses PDF und alle Versionen entfernen?",
+    "vi": "Xóa PDF này và tất cả các phiên bản của nó?"
+  },
+  "Module documents": {
+    "de": "Moduldokumente",
+    "vi": "Tài liệu học phần"
+  },
+  "Search document titles": {
+    "de": "Dokumenttitel suchen",
+    "vi": "Tìm theo tiêu đề tài liệu"
+  },
+  "Module documents could not be loaded.": {
+    "de": "Die Moduldokumente konnten nicht geladen werden.",
+    "vi": "Không thể tải tài liệu của học phần."
+  },
+  "Retry": {
+    "de": "Erneut versuchen",
+    "vi": "Thử lại"
+  },
+  "Loading module documents…": {
+    "de": "Moduldokumente werden geladen…",
+    "vi": "Đang tải tài liệu của học phần…"
+  },
+  "Original PDF": {
+    "de": "Original-PDF",
+    "vi": "PDF gốc"
+  },
+  "Saved text": {
+    "de": "Gespeicherter Text",
+    "vi": "Văn bản đã lưu"
+  },
+  "Source unavailable": {
+    "de": "Quelle nicht verfügbar",
+    "vi": "Nguồn không khả dụng"
+  },
+  "No titles match your search.": {
+    "de": "Keine passenden Dokumenttitel gefunden.",
+    "vi": "Không có tiêu đề nào khớp với tìm kiếm."
+  },
+  "This module has no saved documents.": {
+    "de": "In diesem Modul sind keine Dokumente gespeichert.",
+    "vi": "Học phần này chưa có tài liệu đã lưu."
+  },
+  "Document reader": {
+    "de": "Dokumentansicht",
+    "vi": "Trình đọc tài liệu"
+  },
+  "PDF revision": {
+    "de": "PDF-Version",
+    "vi": "Phiên bản PDF"
+  },
+  "Revision {0} · {1} · {2}": {
+    "de": "Version {0} · {1} · {2}",
+    "vi": "Phiên bản {0} · {1} · {2}"
+  },
+  "Remove PDF": {
+    "de": "PDF entfernen",
+    "vi": "Xóa PDF"
+  },
+  "The PDF could not be removed.": {
+    "de": "Das PDF konnte nicht entfernt werden.",
+    "vi": "Không thể xóa PDF."
+  },
+  "Previous page": {
+    "de": "Vorherige Seite",
+    "vi": "Trang trước"
+  },
+  "Go to page": {
+    "de": "Zu Seite",
+    "vi": "Chuyển đến trang"
+  },
+  "Next page": {
+    "de": "Nächste Seite",
+    "vi": "Trang sau"
+  },
+  "Rendering the original page…": {
+    "de": "Originalseite wird gerendert…",
+    "vi": "Đang hiển thị trang gốc…"
+  },
+  "This PDF page could not be rendered.": {
+    "de": "Diese PDF-Seite konnte nicht gerendert werden.",
+    "vi": "Không thể hiển thị trang PDF này."
+  },
+  "Original page {0}": {
+    "de": "Originalseite {0}",
+    "vi": "Trang gốc {0}"
+  },
+  "Page text": {
+    "de": "Seitentext",
+    "vi": "Văn bản của trang"
+  },
+  "Page text could not be read.": {
+    "de": "Der Seitentext konnte nicht gelesen werden.",
+    "vi": "Không thể đọc văn bản của trang."
+  },
+  "Reading page text…": {
+    "de": "Seitentext wird gelesen…",
+    "vi": "Đang đọc văn bản của trang…"
+  },
+  "This page has no selectable text.": {
+    "de": "Diese Seite enthält keinen auswählbaren Text.",
+    "vi": "Trang này không có văn bản có thể chọn."
+  },
+  "Only the beginning of this page’s text is shown.": {
+    "de": "Nur der Anfang des Seitentexts wird angezeigt.",
+    "vi": "Chỉ phần đầu văn bản của trang này được hiển thị."
+  },
+  "The original PDF could not be opened.": {
+    "de": "Das Original-PDF konnte nicht geöffnet werden.",
+    "vi": "Không thể mở PDF gốc."
+  },
+  "Opening the original PDF…": {
+    "de": "Original-PDF wird geöffnet…",
+    "vi": "Đang mở PDF gốc…"
+  },
+  "Page {0} of {1}": {
+    "de": "Seite {0} von {1}",
+    "vi": "Trang {0} trên {1}"
+  },
+  "Download original PDF": {
+    "de": "Original-PDF herunterladen",
+    "vi": "Tải xuống PDF gốc"
+  },
+  "The saved text could not be opened.": {
+    "de": "Der gespeicherte Text konnte nicht geöffnet werden.",
+    "vi": "Không thể mở văn bản đã lưu."
+  },
+  "Saved excerpt": {
+    "de": "Gespeicherter Auszug",
+    "vi": "Đoạn trích đã lưu"
+  },
+  "Text from original page {0}": {
+    "de": "Text von Originalseite {0}",
+    "vi": "Văn bản từ trang gốc {0}"
+  },
+  "OCR text · check against the original": {
+    "de": "OCR-Text · mit dem Original prüfen",
+    "vi": "Văn bản OCR · đối chiếu với bản gốc"
+  },
+  "Opening saved text…": {
+    "de": "Gespeicherter Text wird geöffnet…",
+    "vi": "Đang mở văn bản đã lưu…"
+  },
+  "Open module library": {
+    "de": "Modulbibliothek öffnen",
+    "vi": "Mở thư viện học phần"
+  },
+  "Choose a PDF up to 10 MB.": {
+    "de": "Wähle ein PDF bis zu 10 MB.",
+    "vi": "Chọn PDF không quá 10 MB."
+  },
+  "Choose a PDF with at most 200 pages.": {
+    "de": "Wähle ein PDF mit maximal 200 Seiten.",
+    "vi": "Chọn PDF có tối đa 200 trang."
+  },
+  "This PDF could not be opened.": {
+    "de": "Dieses PDF konnte nicht geöffnet werden.",
+    "vi": "Không thể mở PDF này."
   }
 }

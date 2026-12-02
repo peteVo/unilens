@@ -1,0 +1,291 @@
+import { useEffect, useRef, useState } from "react";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import { libraryMaxPdfPages } from "../../../packages/core/library";
+import type {
+  LibraryMaterialPage,
+  LibraryRevision,
+} from "../../../packages/core/library";
+import { libraryJson, readLibraryPdf } from "./libraryClient";
+import { useText } from "./text";
+
+function PageControls({
+  index,
+  count,
+  onChange,
+}: {
+  index: number;
+  count: number;
+  onChange: (page: number) => void;
+}) {
+  const tx = useText();
+  return (
+    <div className="library-page-controls">
+      <button
+        type="button"
+        className="secondary"
+        disabled={index <= 1}
+        onClick={() => onChange(index - 1)}
+      >
+        {tx("Previous page")}
+      </button>
+      <label>
+        {tx("Go to page")}
+        <select
+          value={index}
+          onChange={(event) => onChange(Number(event.currentTarget.value))}
+        >
+          {Array.from({ length: count }, (_, position) => (
+            <option key={position + 1} value={position + 1}>
+              {position + 1}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="secondary"
+        disabled={index >= count}
+        onClick={() => onChange(index + 1)}
+      >
+        {tx("Next page")}
+      </button>
+    </div>
+  );
+}
+
+function PdfPage({ pdf, page }: { pdf: PDFDocumentProxy; page: number }) {
+  const tx = useText();
+  const surface = useRef<HTMLDivElement>(null);
+  const [renderState, setRenderState] = useState<"loading" | "ready" | "error">("loading");
+  const [showText, setShowText] = useState(false);
+  const [text, setText] = useState<{ value: string; truncated: boolean } | null>(null);
+  const [textFailed, setTextFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let render: RenderTask | undefined;
+    const timeout = window.setTimeout(() => {
+      active = false;
+      render?.cancel();
+      setRenderState("error");
+    }, 20_000);
+    void (async () => {
+      try {
+        const original = await pdf.getPage(page);
+        if (!active) return;
+        const dimensions = original.getViewport({ scale: 1 });
+        const largestSide = Math.max(dimensions.width, dimensions.height);
+        if (!Number.isFinite(largestSide) || largestSide <= 0)
+          throw new Error("Invalid page size");
+
+        const viewport = original.getViewport({ scale: Math.min(2, 2048 / largestSide) });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.ceil(viewport.width));
+        canvas.height = Math.max(1, Math.ceil(viewport.height));
+        canvas.setAttribute("aria-hidden", "true");
+        // Paint appearances on the canvas without an HTML annotation or scripting layer.
+        render = original.render({ canvas, viewport });
+        await render.promise;
+        if (active) {
+          surface.current?.replaceChildren(canvas);
+          setRenderState("ready");
+        }
+      } catch {
+        if (active) setRenderState("error");
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    })();
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      render?.cancel();
+    };
+  }, [page, pdf]);
+
+  useEffect(() => {
+    if (!showText || text || textFailed) return;
+    let active = true;
+    let stream: ReadableStreamDefaultReader<{
+      items: ({ str: string; hasEOL: boolean } | { type: string })[];
+    }> | undefined;
+    const timeout = window.setTimeout(() => {
+      active = false;
+      void stream?.cancel().catch(() => undefined);
+      setTextFailed(true);
+    }, 15_000);
+    void (async () => {
+      try {
+        const currentPage = await pdf.getPage(page);
+        if (!active) return;
+        stream = currentPage.streamTextContent().getReader();
+        const limit = 50_000;
+        let value = "";
+        while (active && value.length <= limit) {
+          const content = await stream.read();
+          if (content.done) break;
+          for (const item of content.value.items) {
+            if ("str" in item) value += item.str + (item.hasEOL ? "\n" : " ");
+            if (value.length > limit) break;
+          }
+        }
+        if (active) setText({ value: value.slice(0, limit), truncated: value.length > limit });
+      } catch {
+        if (active) setTextFailed(true);
+      } finally {
+        window.clearTimeout(timeout);
+        void stream?.cancel().catch(() => undefined);
+      }
+    })();
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      void stream?.cancel().catch(() => undefined);
+    };
+  }, [page, pdf, showText, text, textFailed]);
+
+  return (
+    <>
+      {renderState === "loading" && <p role="status">{tx("Rendering the original page…")}</p>}
+      {renderState === "error" && <p role="alert">{tx("This PDF page could not be rendered.")}</p>}
+      <figure
+        className="library-page-surface"
+        aria-label={tx("Original page {0}", page)}
+        hidden={renderState !== "ready"}
+      >
+        <div ref={surface} />
+      </figure>
+      <details className="library-page-text" onToggle={(event) => setShowText(event.currentTarget.open)}>
+        <summary>{tx("Page text")}</summary>
+        {textFailed ? (
+          <p role="alert">{tx("Page text could not be read.")}</p>
+        ) : !text ? (
+          <p role="status">{tx("Reading page text…")}</p>
+        ) : (
+          <>
+            {text.value.trim() ? (
+              <p className="library-transcript">{text.value}</p>
+            ) : (
+              <p>{tx("This page has no selectable text.")}</p>
+            )}
+            {text.truncated && <p>{tx("Only the beginning of this page’s text is shown.")}</p>}
+          </>
+        )}
+      </details>
+    </>
+  );
+}
+
+export function PdfReader({ revision }: { revision: LibraryRevision }) {
+  const tx = useText();
+  const [page, setPage] = useState(1);
+  const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; file: Blob } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const downloadUrl = useRef("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]);
+    let destroy: (() => Promise<void>) | undefined;
+
+    void (async () => {
+      try {
+        const bytes = await readLibraryPdf(revision, signal);
+        const { openLibraryPdf } = await import("./pdf");
+        signal.throwIfAborted();
+        const file = new Blob([bytes], { type: "application/pdf" });
+        const task = openLibraryPdf(bytes);
+        let destroying: Promise<void> | undefined;
+        destroy = () => (destroying ??= task.destroy().catch(() => undefined));
+        const stop = destroy;
+        signal.addEventListener("abort", stop, { once: true });
+        try {
+          const pdf = await task.promise;
+          signal.throwIfAborted();
+          if (pdf.numPages < 1 || pdf.numPages > libraryMaxPdfPages)
+            throw new Error("PDF page count is outside the reader limit");
+          setLoaded({ pdf, file });
+        } finally {
+          signal.removeEventListener("abort", stop);
+        }
+      } catch {
+        await destroy?.();
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    })();
+    return () => {
+      controller.abort();
+      void destroy?.();
+    };
+  }, [revision]);
+
+  useEffect(() => () => {
+    if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
+  }, []);
+
+  if (failed) return <p role="alert">{tx("The original PDF could not be opened.")}</p>;
+  if (!loaded) return <p role="status">{tx("Opening the original PDF…")}</p>;
+
+  function download(file: Blob) {
+    if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
+    const url = URL.createObjectURL(file);
+    downloadUrl.current = url;
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = /\.pdf$/i.test(revision.name) ? revision.name : revision.name + ".pdf";
+    link.click();
+  }
+
+  return (
+    <>
+      <div className="library-page-toolbar">
+        <p role="status">{tx("Page {0} of {1}", page, loaded.pdf.numPages)}</p>
+        <button type="button" className="text-button" onClick={() => download(loaded.file)}>
+          {tx("Download original PDF")}
+        </button>
+      </div>
+      <PageControls index={page} count={loaded.pdf.numPages} onChange={setPage} />
+      <PdfPage key={page} pdf={loaded.pdf} page={page} />
+    </>
+  );
+}
+
+export function MaterialReader({ materialId }: { materialId: string }) {
+  const tx = useText();
+  const [index, setIndex] = useState(1);
+  const [result, setResult] = useState<LibraryMaterialPage | null>(null);
+  const [failedIndex, setFailedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+    void libraryJson<LibraryMaterialPage>(
+      "/materials/" + encodeURIComponent(materialId) + "/pages?index=" + index,
+      { signal },
+    ).then((value) => {
+      if (!signal.aborted) setResult(value);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailedIndex(index);
+    });
+    return () => controller.abort();
+  }, [index, materialId]);
+
+  return (
+    <>
+      {result && <PageControls index={index} count={result.page_count} onChange={setIndex} />}
+      {failedIndex === index ? (
+        <p role="alert">{tx("The saved text could not be opened.")}</p>
+      ) : result?.index === index ? (
+        <div className="library-page-text">
+          <h3>
+            {result.page.page === null ? tx("Saved excerpt") : tx("Text from original page {0}", result.page.page)}
+          </h3>
+          {result.page.ocr && <p className="muted">{tx("OCR text · check against the original")}</p>}
+          <p className="library-transcript">{result.page.text}</p>
+        </div>
+      ) : (
+        <p role="status">{tx("Opening saved text…")}</p>
+      )}
+    </>
+  );
+}
