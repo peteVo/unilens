@@ -1,0 +1,48 @@
+# UniLens — implementation roadmap and living ledger
+
+This is the proposed development sequence, not a claim of implementation. The lead must reconcile it against README.md, docs/CURRENT_STATUS.md, docs/NEXT_STEPS.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/VALIDATION.md and actual source/tests at the start. Existing local-pilot commitments and authorization boundaries remain in force. Work can be split into independently mergeable slices; do not implement all milestones in one giant change.
+
+## Milestones
+
+| ID | Work | Dependencies | Acceptance gate |
+|---|---|---|---|
+| M0 | Audit, rebrand, baseline | none | Inventory entry points, open PRs, tests, legacy names and persistent identities; run baseline; user-visible UniLens branding and docs; legacy compatibility verified; record risk register and exact failing gates. Repository rename separate from runtime changes. |
+| M1 | Linux local operation and reliable infrastructure | M0 | Clean ThinkPad setup, safe local state, verified synthetic backup/restore, folder import portability, source status and scheduling; evaluate hosting with measured CPU/cost and no paid deployment. Background notifications/cross-device design and optional implementation behind authorization. |
+| M2 | Document workspace | M0, agreed M1 storage contracts | Module library, immutable originals or explicitly mapped local files, PDF page viewer, search, annotations and selected region/text context; duplicate/revision handling, page citations, access controls, mobile and keyboard support. |
+| M3 | Grounded AI engine | M2 contracts; may start fixtures after M0 | Provider adapters, local Ollama, deterministic mocks, optional external adapters, hybrid retrieval, streaming/cancellation, citation validation, explicit uncertainty, multilingual benchmark, budget/time limits and egress consent. |
+| M4 | Translation | M2/M3 | EN/DE/VI configurable source/target, per-page jobs, preserved equations/graphics, side-by-side viewer, exports with original-page mapping, overflow/uncertainty and retry; visual regression fixtures including scans and formulas. |
+| M5 | Exercise tutor | M2/M3 | Match exercise to relevant source pages, progressive hints, worked solutions and feedback; no automatic submission, evidence links, tests with ambiguous/missing evidence. |
+| M6 | Active learning | M3/M5 contracts | Editable cited flashcards/quizzes, deterministic spaced repetition with review history and timezone tests, topic mastery estimates and clear limitations. |
+| M7 | Exam preparation | M5/M6 | Past exam import with provenance, mock exams, grading rubrics, topic gaps and revision planning; avoid false prediction claims; repeatable fixture checks. |
+| M8 | Knowledge graph | M3/M6 | Source-linked concept/prerequisite relations, confidence and editing, graph filtering, cross-module opt-in and performant accessible alternative view. |
+| M9 | Release readiness | M0–M8 or explicitly scoped release | Regression suite, tenant/security review, dependency and accessibility checks, migration/rollback, performance and Linux/Windows support matrix, release notes; external deployment/real-world gates remain unclaimed until verified. |
+
+### Implementation notes
+
+- Retain React/TypeScript PWA, Hono, D1 SQLite/Wrangler and read-only MCP unless a documented ADR and migration justify changes. Keep stable storage names/cookies/worker IDs and secrets through rebranding unless explicitly migrated.
+- M0 audit must identify any existing code that already implements a planned capability; extend it instead of duplicating it. Use docs/DECISIONS.md or a linked ADR for major changes.
+- M1 distinguishes local development, local production runner and remote hosting. A hosted server must not receive personal records without consent. Linux OCR and official downloader availability are hypotheses to test, not assumed functionality. Do not access actual Moodle/SSO, send university email or use unsupported integrations.
+- For M2–M4 use synthetic/publicly licensed fixtures, preserve original source coordinates, limit file sizes/time, handle malformed PDFs safely and keep provider egress explicit. Store source revisions so citations do not silently point to different material.
+- For M3 evaluation include supported and unsupported questions, distractors, wrong-module and cross-account cases, multilingual queries, citation accuracy, provider outage, timeouts and prompt injection.
+- Each milestone has API/schema, UI, tests and docs slices as appropriate. Agree interfaces before parallel implementation; serialize migrations and dependency lock changes. Use feature flags for incomplete risky behavior where justified.
+
+## Gates per slice
+
+1. State scope, dependencies, branch, owner, acceptance tests and expected files.
+2. Read callers, test conventions and relevant documentation. Implement minimal coherent changes and add regression tests.
+3. Run targeted tests, pnpm build, and relevant browser checks. Lead runs pnpm test and PLAYWRIGHT_CHANNEL=chromium pnpm test:e2e at integration boundaries in isolated synthetic storage where feasible.
+4. Review diffs for data migration, authorization, privacy, EN/DE/VI, accessibility, resource use and regressions. No secrets, generated private outputs or personal records in commits.
+5. Commit locally, update ledger and evidence; push/PR only with explicit user authorization. Reconcile CI before claiming passed. Preserve user edits; no force pushes.
+
+## Initial status (2026-12-02)
+
+Planning only; GitHub docs were prepared without running application tests. Existing feature claims are from repository documentation and must be revalidated locally. M0–M9 are pending implementation. Repository name change and actual Linux validation are not assumed complete. Known prior blockers: Cloudflare Free CPU limit; no direct approved university OAuth integration; closed-browser background push unimplemented; Windows physical observations and arbitrary OCR/Q&A accuracy not fully verified.
+
+| Milestone | Status | Next action |
+|---|---|---|
+| M0 | pending | Inspect clean/dirty checkout, remotes, PRs and baseline; create audit and compatibility plan. |
+| M1–M9 | pending | Select slices after verified dependencies. |
+
+## Durable session ledger (append/update every checkpoint)
+
+Record date, milestone/slice, status (pending/in_progress/blocked/review/passed), branch/worktree and commit SHA, dependencies, changes, commands with actual exit/result counts, outstanding tests, blockers/authorization needed, next runnable task, and remaining review. Never store personal records, tokens or secrets. On restart compare ledger to git and test evidence; correct stale entries rather than treating the ledger as ground truth.
