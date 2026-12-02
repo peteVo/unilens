@@ -40,8 +40,9 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 
 | Milestone | Status | Next action |
 |---|---|---|
-| M0 | in_progress | Integrate the UniLens product branding after post-change tests and the synthetic upgrade rehearsal. |
-| M1–M9 | pending | Select slices after verified dependencies. |
+| M0 | passed | Audit, baseline, presentation rebrand and synthetic upgrade verified. |
+| M1 | in_progress | Verify the Linux runner and folder/backup workflows, then evaluate local OCR and hosting alternatives. |
+| M2–M9 | pending | Select slices after verified dependencies. |
 
 ## Durable session ledger (append/update every checkpoint)
 
@@ -52,3 +53,10 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Passed baseline.** Lead ran the pre-change synthetic checkout at `0dbf707` in `/tmp/unilens-baseline`. `master` matched the local tracking ref and `gh pr list --state open` returned zero pull requests. The [roadmap audit](docs/ROADMAP_AUDIT.md) inventories entry points, existing features, persistent identifiers, test results and risk gates.
 - **Linux checks.** Node 24.13.0 and pnpm 11.25.0. Frozen offline install, all ten local migrations, `pnpm test` (85 passed, 2 Windows-only skips), `pnpm build`, and Chromium (37 passed) succeeded. Sandbox-denied native execution and loopback access required approved retries. No academic records or original local secrets were used.
 - **Rebrand in progress.** The branding agent owns `codex/unilens-m0` in `/tmp/unilens-m0`. Preserve application origin, PWA identity, local and hosted runtime identifiers, and record formats. Lead owns the ledger, final review and a browser/SQLite upgrade with pre-change records. The next dependent slice is Linux runner and folder/backup validation in M1.
+
+### 2026-12-02 · M0 rebrand and upgrade
+
+- **Passed and integrated.** The brand slice `f6cfbb1` from `codex/unilens-m0` was merged into local `master` as `97068d4`. The presentation changes cover the web app, install manifest, EN/DE/VI copy and reminders, the record download filename, tool descriptions and operator docs. The audit lists the legacy identifiers retained. The README image is a new Chromium capture of the signed-out demo.
+- **Post-change checks.** Pinned frozen offline install, `pnpm test` (85 passed, 2 Windows-only skips), `pnpm build`, and `PLAYWRIGHT_CHANNEL=chromium GOBBLER_TEST_PORT=5273 pnpm test:e2e --reporter=line` (37 passed) succeeded. The agent ran these against a separate fresh synthetic database in `/tmp/unilens-m0`. Native Windows startup, hardware install/notification behavior and remote CI for the local commits remain unverified.
+- **Upgrade rehearsal.** The lead switched from the actual old build to the new build on the same origin and temporary local SQLite database. The old session, read-only MCP token, browser reminder key, course and calendar records remained valid. Restoring the pre-upgrade export skipped existing records. Reimport of the original fixture retained IDs and change history while refreshing its verification timestamp. The service worker refreshed the old cached manifest to UniLens within the original shell cache and manifest ID. No production data was copied.
+- **Next.** M1 reuses the existing runner, D1 state, explicit folder mappings and backup formats. Validate manual daily operation and restart on Linux, fixture-backed restore and source status, then assess bounded scanned-page rendering and no-billing hosting. Physical sleep/startup, external hosting, closed-browser notifications and shared-device operation need separate evidence.

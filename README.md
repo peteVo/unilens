@@ -4,7 +4,7 @@ Formerly **htwr-gobbler**. Existing accounts, app origins and record exports wor
 
 A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Cloudflare Worker, D1 SQLite, and a read-only MCP server. **Working development MVP; university-wide monitoring is not complete.**
 
-![Earlier dashboard showing synthetic demo data](docs/assets/dashboard.png)
+![UniLens dashboard showing synthetic demo data](docs/assets/dashboard.png)
 
 ## Run locally
 
