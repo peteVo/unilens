@@ -2,6 +2,16 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type { DocumentPage } from "../../../packages/core/deadlines";
 GlobalWorkerOptions.workerSrc = workerUrl;
+export function openLibraryPdf(data: Uint8Array<ArrayBuffer>) {
+  return getDocument({
+    data,
+    stopAtErrors: true,
+    enableXfa: false,
+    maxImageSize: 16_000_000,
+    canvasMaxAreaInBytes: 16_000_000,
+  });
+}
+
 export async function readPdf(
   file: File,
   limits = { pages: 20, characters: 20000 },

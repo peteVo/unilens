@@ -45,6 +45,8 @@ it("routes visible app text through the catalogue and checks literal translation
     "ReminderSettings.tsx",
     "Restore.tsx",
     "Assistant.tsx",
+    "Library.tsx",
+    "LibraryReader.tsx",
   ]) {
     const file = ts.createSourceFile(
       name,

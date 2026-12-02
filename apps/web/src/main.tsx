@@ -6,6 +6,7 @@ import {
   ArrowDownToLine,
   ArrowRight,
   BookOpen,
+  Library as LibraryIcon,
   CalendarDays,
   Check,
   CheckCheck,
@@ -55,6 +56,7 @@ import { useReminders } from "./reminders";
 import { Restore } from "./Restore";
 import { MaterialDates } from "./MaterialDates";
 import { Assistant } from "./Assistant";
+import { Library } from "./Library";
 import "./styles.css";
 
 async function api<T = Record<string, any>>(
@@ -77,6 +79,7 @@ type Page =
   | "calendar"
   | "courses"
   | "sources"
+  | "library"
   | "assistant"
   | "settings";
 const navigation = [
@@ -84,6 +87,7 @@ const navigation = [
   ["tasks", ListTodo],
   ["calendar", CalendarDays],
   ["courses", BookOpen],
+  ["library", LibraryIcon],
   ["sources", Unplug],
   ["assistant", MessageSquare],
   ["settings", Settings2],
@@ -127,6 +131,7 @@ function App() {
     [mcpToken, setMcpToken] = useState("");
   const [selectedAction, setSelectedAction] = useState("");
   const [selectedSource, setSelectedSource] = useState("");
+  const [libraryModule, setLibraryModule] = useState("");
   const searching = Boolean(search.trim());
   const dialog = useRef<HTMLDialogElement>(null),
     previousFocus = useRef<HTMLElement | null>(null);
@@ -529,13 +534,14 @@ function App() {
             <X />
           </button>
           <nav aria-label={tx("Main navigation")}>
-            {navigation.map(([key, Icon]) => (
+            {navigation.filter(([key]) => key !== "library" || email).map(([key, Icon]) => (
               <button
                 key={key}
                 aria-current={page === key ? "page" : undefined}
                 className={page === key ? "active" : ""}
                 onClick={() => {
                   setPage(key);
+                  if (key === "library") setLibraryModule("");
                   setMobile(false);
                   setSearch("");
                   setSelectedAction("");
@@ -694,7 +700,7 @@ function App() {
             <div className="page-heading">
               <div>
                 <h1>{searching ? t.results : t[page]}</h1>
-                <p>
+                {(searching || page !== "library") && <p>
                   {searching
                     ? `“${search.trim()}”`
                     : page === "today"
@@ -711,9 +717,9 @@ function App() {
                               "Know what was checked, and what still needs your attention.",
                             )
                           : tx("One place for the details of your semester.")}
-                </p>
+                </p>}
               </div>
-              {(searching || (page !== "assistant" && page !== "settings")) && (
+              {(searching || (page !== "assistant" && page !== "settings" && page !== "library")) && (
                 <button
                   className="primary"
                   disabled={loading}
@@ -1160,6 +1166,20 @@ function App() {
                               {tx("View coursework")}
                               <ArrowRight size={15} />
                             </button>
+                            {email && (
+                              <button
+                                className="text-button"
+                                onClick={() => {
+                                  setLibraryModule(c.id);
+                                  setPage("library");
+                                  requestAnimationFrame(() =>
+                                    document.getElementById("main")?.focus(),
+                                  );
+                                }}
+                              >
+                                {tx("Open module library")}
+                              </button>
+                            )}
                             <button
                               className="text-button"
                               onClick={() => {
@@ -1399,6 +1419,9 @@ function App() {
                       </article>
                     ))}
                   </>
+                )}
+                {page === "library" && email && (
+                  <Library key={email} courses={data.courses} initialCourse={libraryModule} />
                 )}
                 {page === "assistant" && (
                   <Assistant
