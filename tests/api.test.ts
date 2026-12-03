@@ -317,6 +317,56 @@ describe("external course answer consent", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("limits the whole workspace before a fresh account can call the external provider", async () => {
+    async function addAccount(index: number) {
+      const cookie = await account(`external-workspace-${index}@example.test`);
+      const { course_id } = await material(cookie, sourceName);
+      const input: ExternalCourseInput = { course_id, question, language: "de" };
+      return {
+        review: () => preview(cookie, input),
+        ask: (ticket: string) => external("ask", cookie, { ...input, ticket, consent: true }),
+      };
+    }
+
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      expect(url).toBe(vendor);
+      return providerResponse({ answer: "", supported: false, citations: [] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      for (let index = 1; index <= 4; index++) {
+        const client = await addAccount(index);
+        const reviews = await Promise.all(Array.from({ length: 3 }, () => client.review()));
+        const answers = await Promise.all(reviews.map(({ ticket }) => client.ask(ticket)));
+        expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+      }
+      expect(fetcher).toHaveBeenCalledTimes(12);
+
+      const fresh = await addAccount(5);
+      const { ticket } = await fresh.review();
+      const denied = await fresh.ask(ticket);
+      expect(denied.status).toBe(429);
+      expect(await denied.json()).toEqual({
+        error: "External course questions are limited to three attempts per account and twelve per workspace in 24 hours.",
+      });
+      expect(fetcher).toHaveBeenCalledTimes(12);
+
+      const another = await addAccount(6);
+      const next = await another.review();
+      const oldest = sqlite.prepare(
+        "SELECT ticket_id FROM assistant_external_attempts ORDER BY attempted_at,ticket_id LIMIT 1",
+      ).get()!.ticket_id;
+      sqlite.prepare("UPDATE assistant_external_attempts SET attempted_at=? WHERE ticket_id=?")
+        .run(Date.now() - 24 * 60 * 60 * 1000 - 1, oldest);
+      const contenders = await Promise.all([fresh.ask(ticket), another.ask(next.ticket)]);
+      expect(contenders.map(({ status }) => status).sort()).toEqual([200, 429]);
+      expect(fetcher).toHaveBeenCalledTimes(13);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM assistant_external_attempts").get()?.n).toBe(12);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("private PDF library", () => {

@@ -38,7 +38,8 @@ const claims = z.object({
 const issuer = "unilens:assistant-external:v1";
 const ticketSeconds = 5 * 60;
 const budgetWindow = 24 * 60 * 60 * 1000;
-const attemptLimit = 3;
+const accountAttemptLimit = 3;
+const workspaceAttemptLimit = 12;
 const encoder = new TextEncoder();
 const reviewAgain = { error: "Review the excerpts again before sending them." };
 const unavailable = { error: "External course questions are unavailable." };
@@ -103,8 +104,10 @@ async function claimAttempt(db: D1Database, user: string, ticket: string, now: n
       `INSERT INTO assistant_external_attempts(ticket_id,user_id,attempted_at)
        SELECT ?1,?2,?3 WHERE (
          SELECT COUNT(*) FROM assistant_external_attempts WHERE user_id=?2 AND attempted_at>?4
-       )<?5 ON CONFLICT(ticket_id) DO NOTHING`,
-    ).bind(ticket, user, now, cutoff, attemptLimit),
+       )<?5 AND (
+         SELECT COUNT(*) FROM assistant_external_attempts WHERE attempted_at>?4
+       )<?6 ON CONFLICT(ticket_id) DO NOTHING`,
+    ).bind(ticket, user, now, cutoff, accountAttemptLimit, workspaceAttemptLimit),
   ]);
   if (claim.meta.changes) return "claimed";
   const used = await db.prepare("SELECT 1 FROM assistant_external_attempts WHERE ticket_id=? AND user_id=?")
@@ -163,7 +166,9 @@ assistantExternal.post("/ask", async (c) => {
   const claim = await claimAttempt(c.env.DB, user, ticket.jti, now);
   if (claim === "used" || Date.now() >= expires) return c.json(reviewAgain, 409);
   if (claim === "limited")
-    return c.json({ error: "External course questions are limited to three attempts per account in 24 hours." }, 429);
+    return c.json({
+      error: "External course questions are limited to three attempts per account and twelve per workspace in 24 hours.",
+    }, 429);
 
   const redacted = passages.map(({ id, text }) => ({
     id, text, material_id: "", name: "", page: null, source_url: "",
