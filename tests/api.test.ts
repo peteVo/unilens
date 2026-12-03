@@ -208,7 +208,7 @@ describe("private PDF library", () => {
       expect(await blocked.json()).toEqual({ error: ollamaPrivacyError });
       expect(cloudStatus).toHaveBeenCalledTimes(1);
       expect(cloudStatus).toHaveBeenCalledWith(
-        ollamaStatusUrl, { redirect: "error", signal: expect.any(AbortSignal) },
+        ollamaStatusUrl, { redirect: "manual", signal: expect.any(AbortSignal) },
       );
       expect(provider).not.toHaveBeenCalled();
 
@@ -1975,8 +1975,8 @@ it("stores module material once, isolates owners, and asks local AI only with ow
       expect(blocked.status).toBe(503);
       expect(await blocked.json()).toEqual({ error: ollamaPrivacyError });
       expect(provider.mock.calls).toEqual([
-        [ollamaStatusUrl, { redirect: "error", signal: expect.any(AbortSignal) }],
-        [ollamaStatusUrl, { redirect: "error", signal: expect.any(AbortSignal) }],
+        [ollamaStatusUrl, { redirect: "manual", signal: expect.any(AbortSignal) }],
+        [ollamaStatusUrl, { redirect: "manual", signal: expect.any(AbortSignal) }],
       ]);
     }
   } finally {

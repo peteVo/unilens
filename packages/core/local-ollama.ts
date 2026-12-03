@@ -31,7 +31,7 @@ export async function requireLocalOllama(callerSignal?: AbortSignal) {
   const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
   try {
     const response = await fetch(localOllamaOrigin + "/api/status", {
-      redirect: "error",
+      redirect: "manual",
       signal,
     });
     if (response.ok && (await readStatus(response))?.cloud?.disabled === true) return;

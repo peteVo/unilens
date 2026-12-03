@@ -63,7 +63,7 @@ test.each(supportedQuestions)(
 
     expect(cloudStatus).toHaveBeenCalledTimes(1);
     expect(cloudStatus).toHaveBeenCalledWith(statusUrl, {
-      redirect: "error", signal: expect.any(AbortSignal),
+      redirect: "manual", signal: expect.any(AbortSignal),
     });
     expect(provider).toHaveBeenCalledTimes(1);
     const [url, init] = provider.mock.calls[0];
