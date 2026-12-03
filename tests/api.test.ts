@@ -12,6 +12,7 @@ import {
   type LibraryDocument,
   type LibraryUpload,
 } from "../packages/core/library";
+import type { LibraryContextQuestion } from "../packages/core/library-context";
 
 // The adapter exercises the actual migration and SQL against SQLite, without mocking query results.
 let sqlite: DatabaseSync, db: D1Database;
@@ -104,6 +105,167 @@ const item = {
 };
 
 describe("private PDF library", () => {
+  it("uses only verified selections from the owner's chosen ready revision and original page", async () => {
+    const owner = await account();
+    const outsider = await account("other-context@example.test");
+    const course_id = await createCourse(owner, "Context module");
+    const pdf = readFileSync("tests/fixtures/blank-page.pdf");
+    const upload = await (await request("/library/uploads", "POST", {
+      course_id,
+      name: "Original fixture.pdf",
+      sha256: createHash("sha256").update(pdf).digest("hex"),
+      byte_length: pdf.length,
+      page_count: 2,
+    }, owner)).json() as LibraryUpload;
+    const revision = `/library/revisions/${upload.revision_id}`;
+    const askPath = `http://localhost:8787/api${revision}/ask`;
+    const selected = "Die Messung\n  startet mit zwei Signalen.";
+    const regionText = "Die Anzeige leuchtet türkis.";
+    const question: LibraryContextQuestion = {
+      question: "Wie startet die Messung?",
+      language: "de",
+      page: 1,
+      evidence: {
+        kind: "text",
+        quotes: ["Die Messung startet mit zwei Signalen."],
+      },
+    };
+    const declined = {
+      answer: "",
+      supported: false,
+      reason: "selection_not_indexed",
+      citations: [],
+    };
+    function ask(body: unknown = question, cookie = owner, signal?: AbortSignal) {
+      return app.request(askPath, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          Origin: "http://localhost:5173",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal,
+      }, { ...env(), LOCAL_AI_MODEL: "fixture-local" });
+    }
+    const provider = vi.fn<typeof fetch>().mockRejectedValue(new Error("Unexpected inference"));
+    function reply(answer: string, citations: unknown[], supported = true) {
+      provider.mockResolvedValueOnce(Response.json({
+        done: true,
+        message: { content: JSON.stringify({ answer, supported, citations }) },
+      }));
+    }
+    vi.stubGlobal("fetch", provider);
+    try {
+      expect((await ask()).status).toBe(404);
+      const uploadPath = `/library/uploads/${upload.revision_id}`;
+      expect((await request(`${uploadPath}/parts/0`, "PUT", pdf, owner)).status).toBe(200);
+      expect((await request(`${uploadPath}/finish`, "POST", undefined, owner)).status).toBe(200);
+      expect(await (await ask()).json()).toEqual(declined);
+      expect((await request(`${revision}/search-text`, "PUT", {
+        partial: false,
+        pages: [
+          { page: 1, text: `Unselected text. ${selected} ${regionText}` },
+          { page: 2, text: "Nur auf der zweiten Seite steht eine Warnung." },
+        ],
+      }, owner)).status).toBe(200);
+      expect((await ask(question, outsider)).status).toBe(404);
+      expect((await ask(question, "")).status).toBe(401);
+      expect((await request(`${revision}/ask`, "POST", question, owner, "https://example.test")).status).toBe(403);
+      for (const body of [
+        { ...question, language: "fr" },
+        { ...question, page: 201 },
+        { ...question, evidence: { kind: "text", quotes: [] } },
+        { ...question, evidence: { kind: "text", quotes: ["a".repeat(2001), "b".repeat(2000)] } },
+        { ...question, evidence: { kind: "text", quotes: Array(21).fill("a") } },
+        { ...question, evidence: {
+          kind: "region", quotes: [selected], region: { left: 0.9, top: 0, width: 0.2, height: 1 },
+        } },
+      ]) expect((await ask(body)).status).toBe(400);
+      for (const body of [
+        { ...question, page: 2 },
+        { ...question, evidence: { kind: "text", quotes: ["Die Messung startet mit drei Signalen."] } },
+        { ...question, evidence: { kind: "text", quotes: [selected, "Nicht in der Auswahl."] } },
+      ]) {
+        const response = await ask(body);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual(declined);
+      }
+      expect((await request(`${revision}/ask`, "POST", question, owner)).status).toBe(503);
+      expect(provider).not.toHaveBeenCalled();
+
+      const markedAnswer = "Die Messung startet mit zwei Signalen [1].";
+      reply(markedAnswer, [
+        { id: "1", quote: "Die Messung startet mit zwei Signalen.", page: 99 },
+      ]);
+      const response = await ask();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({
+        answer: markedAnswer,
+        supported: true,
+        citations: [{
+          id: "1", revision_id: upload.revision_id, name: "Original fixture.pdf",
+          page: 1, quote: selected,
+        }],
+      });
+      const [url, init] = provider.mock.calls[0];
+      expect(url).toBe("http://127.0.0.1:11434/api/chat");
+      expect(init?.redirect).toBe("manual");
+      const sent = JSON.parse(String(init?.body));
+      expect(sent.model).toBe("fixture-local");
+      expect(sent.messages[0].content).toContain("German");
+      expect(JSON.parse(sent.messages[1].content)).toEqual({
+        question: question.question,
+        excerpts: [{
+          id: "1", material_id: upload.revision_id, name: "Original fixture.pdf",
+          source_url: "", page: 1, text: selected,
+        }],
+      });
+
+      reply("Die Anzeige leuchtet türkis [2].", [{ id: "2" }]);
+      const region = await ask({
+        ...question,
+        evidence: {
+          kind: "region",
+          quotes: [selected, regionText],
+          region: { left: 0.1, top: 0.2, width: 0.3, height: 0.4 },
+        },
+      });
+      expect(await region.json()).toMatchObject({
+        supported: true, citations: [{ id: "2", page: 1, quote: regionText }],
+      });
+
+      reply("The provider guessed.", [], false);
+      expect(await (await ask()).json()).toEqual({ answer: "", supported: false, citations: [] });
+      reply("Premature answer [1].", [{ id: "1", quote: "This was invented." }]);
+      expect((await ask()).status).toBe(502);
+      reply("Bad citation marker [2].", [{ id: "1" }]);
+      expect((await ask()).status).toBe(502);
+      provider.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      expect((await ask()).status).toBe(503);
+      expect(provider).toHaveBeenCalledTimes(6);
+
+      const controller = new AbortController();
+      let start!: () => void;
+      const started = new Promise<void>((resolve) => { start = resolve; });
+      provider.mockImplementationOnce((_url, options) => {
+        const { signal } = options!;
+        return new Promise((_resolve, reject) => {
+          signal!.addEventListener("abort", () => reject(signal!.reason), { once: true });
+          start();
+        });
+      });
+      const cancelled = ask(question, owner, controller.signal);
+      await started;
+      controller.abort();
+      expect((await cancelled).status).toBe(503);
+      expect(provider).toHaveBeenCalledTimes(7);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("searches only available page text in the owner's selected module", async () => {
     const owner = await account();
     const other = await account("other-index@example.test");

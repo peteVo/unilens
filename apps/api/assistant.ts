@@ -6,12 +6,15 @@ export async function answerCourse(
   question: string,
   language: string,
   passages: Passage[],
+  callerSignal?: AbortSignal,
 ): Promise<CourseAnswer> {
   if (!passages.length) return { answer: "", supported: false, citations: [] };
+  const deadline = AbortSignal.timeout(90000);
+  const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
   const response = await fetch("http://127.0.0.1:11434/api/chat", {
     method: "POST",
     redirect: "manual",
-    signal: AbortSignal.timeout(90000),
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
