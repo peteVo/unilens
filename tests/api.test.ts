@@ -17,6 +17,10 @@ import {
 } from "../packages/core/library";
 import type { LibraryContextQuestion } from "../packages/core/library-context";
 import {
+  libraryTranslationJobLimit,
+  type LibraryTranslationRequest,
+} from "../packages/core/library-translation";
+import {
   libraryVisualPngBytes,
   type LibraryVisualQuestion,
 } from "../packages/core/library-visual";
@@ -370,6 +374,214 @@ describe("external course answer consent", () => {
 });
 
 describe("private PDF library", () => {
+  const translationInput: LibraryTranslationRequest = { page: 1, source_language: "de", target_language: "en" };
+
+  async function translationFixture(owner: string, page_count = 2) {
+    const course_id = await createCourse(owner, "Translation module");
+    const pdf = readFileSync("tests/fixtures/blank-page.pdf");
+    const start = await request("/library/uploads", "POST", {
+      course_id, name: "Original translation fixture.pdf", page_count, byte_length: pdf.length,
+      sha256: createHash("sha256").update(pdf).digest("hex"),
+    }, owner);
+    expect(start.status).toBe(201);
+    const { revision_id, document_id } = await start.json() as LibraryUpload;
+    const revision = `/library/revisions/${revision_id}`;
+    const path = `http://localhost:8787/api${revision}/translation`;
+    function translate(
+      method: "GET" | "POST",
+      input = translationInput,
+      { cookie = owner, model = "fixture-local", signal }: { cookie?: string; model?: string; signal?: AbortSignal } = {},
+    ) {
+      const { page, source_language, target_language } = input;
+      const query = new URLSearchParams({ page: String(page), source_language, target_language });
+      return app.request(method === "GET" ? path + "?" + query : path, {
+        method,
+        headers: {
+          Cookie: cookie, Origin: "http://localhost:5173", "Content-Type": "application/json",
+        },
+        body: method === "POST" ? JSON.stringify(input) : undefined,
+        signal,
+      }, { ...env(), LOCAL_AI_MODEL: model });
+    }
+    return {
+      pdf, revision, revision_id, document_id, translate,
+      async finish() {
+        const upload = `/library/uploads/${revision_id}`;
+        expect((await request(upload + "/parts/0", "PUT", pdf, owner)).status).toBe(200);
+        expect((await request(upload + "/finish", "POST", undefined, owner)).status).toBe(200);
+      },
+      async index(pages: { page: number; text: string }[], partial: boolean) {
+        expect((await request(revision + "/search-text", "PUT", { pages, partial }, owner)).status).toBe(200);
+      },
+    };
+  }
+
+  function translationReply(text: string, uncertain = false) {
+    return Response.json({
+      done: true,
+      message: { content: JSON.stringify({ units: [{ id: "1", text, uncertain }] }) },
+    });
+  }
+
+  it("translates only the owner's exact indexed page and returns revision-bound cached output offline", async () => {
+    const owner = await account();
+    const outsider = await account("other-translation@example.test");
+    const { pdf, revision, revision_id, document_id, translate, finish, index } = await translationFixture(owner);
+    const sourceText = "Das Signal bleibt stabil.\na = b";
+    const outsidePage = { page: 3, text: "Forged extra page text." };
+    let cloudDisabled = true;
+    const provider = vi.fn<typeof fetch>(async (url) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: cloudDisabled } });
+      expect(url).toBe("http://127.0.0.1:11434/api/chat");
+      return translationReply("The signal stays stable.", true);
+    });
+    vi.stubGlobal("fetch", provider);
+    try {
+      expect((await translate("POST")).status).toBe(404);
+      await finish();
+      expect((await translate("GET", translationInput, { cookie: outsider })).status).toBe(404);
+      expect((await translate("POST", translationInput, { cookie: outsider })).status).toBe(404);
+      expect((await translate("GET", translationInput, { cookie: "" })).status).toBe(401);
+      expect((await request(revision + "/translation", "POST", translationInput, owner, "https://example.test")).status).toBe(403);
+      expect((await translate("POST", { ...translationInput, target_language: "de" })).status).toBe(400);
+      expect((await translate("GET", { ...translationInput, page: 201 })).status).toBe(400);
+      expect(await (await translate("POST")).json()).toEqual({ ...translationInput, status: "unavailable" });
+      await index([{ page: 1, text: sourceText }, outsidePage], true);
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "untranslated" });
+      expect(await (await translate("POST", { ...translationInput, page: 2 })).json())
+        .toEqual({ ...translationInput, page: 2, status: "unavailable" });
+      for (const method of ["GET", "POST"] as const)
+        expect((await translate(method, { ...translationInput, page: 3 })).status).toBe(400);
+      expect((await translate("POST", translationInput, { model: "" })).status).toBe(503);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_page_translations").get()?.n).toBe(0);
+      expect(provider).not.toHaveBeenCalled();
+
+      const reply = await translate("POST");
+      const ready = {
+        ...translationInput, status: "ready", text: "The signal stays stable.\na = b",
+        partial: true, preserved: true, uncertain: true,
+      };
+      expect(reply.headers.get("Cache-Control")).toBe("no-store");
+      expect(await reply.json()).toEqual(ready);
+      expect(sqlite.prepare("SELECT source_hash,partial FROM library_page_translations WHERE revision_id=?").get(revision_id))
+        .toEqual({ source_hash: await hash(sourceText), partial: 0 });
+      expect(provider.mock.calls.map(([url]) => url)).toEqual([ollamaStatusUrl, "http://127.0.0.1:11434/api/chat"]);
+      const sent = provider.mock.calls[1][1];
+      expect(sent?.redirect).toBe("manual");
+      const modelInput = JSON.parse(String(sent?.body));
+      expect(modelInput).toMatchObject({ model: "fixture-local", stream: false });
+      expect(JSON.parse(modelInput.messages[1].content)).toEqual({ units: [{ id: "1", text: "Das Signal bleibt stabil." }] });
+
+      for (const method of ["GET", "POST"] as const)
+        expect(await (await translate(method, translationInput, { model: "" })).json()).toEqual(ready);
+      expect(await (await translate("GET", { ...translationInput, target_language: "vi" })).json())
+        .toEqual({ ...translationInput, target_language: "vi", status: "untranslated" });
+      expect(provider).toHaveBeenCalledTimes(2);
+      const original = await request(revision + "/parts/0", "GET", undefined, owner);
+      expect(new Uint8Array(await original.arrayBuffer())).toEqual(new Uint8Array(pdf));
+
+      const currentPages = [
+        { page: 1, text: "Die Spannung bleibt stabil.\na = b" },
+        { page: 2, text: "Zweite Seite." },
+      ];
+      await index([...currentPages, outsidePage], true);
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "stale" });
+      provider.mockClear();
+      cloudDisabled = false;
+      const denied = await translate("POST");
+      expect(denied.status).toBe(503);
+      expect(await denied.json()).toEqual({ error: ollamaPrivacyError });
+      expect(provider.mock.calls.map(([url]) => url)).toEqual([ollamaStatusUrl]);
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "failed" });
+      cloudDisabled = true;
+      expect(await (await translate("POST")).json()).toEqual(ready);
+      expect(await (await translate("POST", { ...translationInput, page: 2 })).json())
+        .toMatchObject({ page: 2, status: "ready" });
+      const secondPageInput = JSON.parse(String(provider.mock.calls.at(-1)?.[1]?.body));
+      expect(JSON.parse(secondPageInput.messages[1].content)).toEqual({ units: [{ id: "1", text: "Zweite Seite." }] });
+      const calls = provider.mock.calls.length;
+      await index(currentPages, false);
+      for (const method of ["GET", "POST"] as const)
+        expect(await (await translate(method, translationInput, { model: "" })).json())
+          .toEqual({ ...ready, partial: false });
+      expect(provider).toHaveBeenCalledTimes(calls);
+      expect((await request(`/library/documents/${document_id}`, "DELETE", undefined, owner)).status).toBe(200);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_page_translations").get()?.n).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("limits live and stored jobs and protects retries from cancelled or expired workers", async () => {
+    const owner = await account();
+    const { revision_id, translate, finish, index } = await translationFixture(owner, 200);
+    await finish();
+    await index([{ page: 1, text: "Erste Seite." }, { page: 2, text: "Zweite Seite." }], false);
+    const second = { ...translationInput, page: 2 };
+    const complete = vi.fn<(signal: AbortSignal) => Promise<Response>>(async () => translationReply("Current translation."));
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url, init) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
+      expect(url).toBe("http://127.0.0.1:11434/api/chat");
+      return complete(init!.signal!);
+    }));
+    function holdChat(abortable: boolean) {
+      let start!: (signal: AbortSignal) => void;
+      let finish!: (response: Response) => void;
+      const started = new Promise<AbortSignal>((resolve) => { start = resolve; });
+      complete.mockImplementationOnce((signal) => new Promise((resolve, reject) => {
+        finish = resolve;
+        if (abortable) signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        start(signal);
+      }));
+      return { started, finish: (text: string) => finish(translationReply(text)) };
+    }
+    try {
+      const firstChat = holdChat(true);
+      const caller = new AbortController();
+      const first = translate("POST", translationInput, { signal: caller.signal });
+      const upstream = await firstChat.started;
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "running" });
+      expect(await (await translate("POST")).json()).toEqual({ ...translationInput, status: "running" });
+      expect((await translate("POST", second)).status).toBe(409);
+      expect(complete).toHaveBeenCalledTimes(1);
+      caller.abort();
+      expect(await (await first).json()).toEqual({ ...translationInput, status: "failed" });
+      expect(upstream.aborted).toBe(true);
+      expect(await (await translate("POST")).json()).toMatchObject({ status: "ready", text: "Current translation." });
+
+      const expiredChat = holdChat(false);
+      const old = translate("POST", second);
+      await expiredChat.started;
+      const current = sqlite.prepare(
+        "SELECT user_id,attempt_token,lease_until FROM library_page_translations WHERE revision_id=? AND page=2",
+      ).get(revision_id)!;
+      expect(Number(current.lease_until) - Date.now()).toBeGreaterThan(120_000);
+      sqlite.prepare("UPDATE library_page_translations SET lease_until=? WHERE attempt_token=?")
+        .run(Date.now() - 1, current.attempt_token);
+      expect(await (await translate("GET", second)).json()).toEqual({ ...second, status: "failed" });
+      expect(await (await translate("POST", second)).json()).toMatchObject({ status: "ready", text: "Current translation." });
+      expiredChat.finish("Outdated translation.");
+      expect(await (await old).json()).toMatchObject({ status: "ready", text: "Current translation." });
+      expect(complete).toHaveBeenCalledTimes(4);
+
+      const addJob = sqlite.prepare(
+        `INSERT INTO library_page_translations
+         (revision_id,user_id,page,source_language,target_language,source_hash,status)
+         VALUES (?,?,?,?,?,?,'failed')`,
+      );
+      const pairs = [["de", "en"], ["de", "vi"], ["vi", "en"]];
+      for (let index = 0; index < libraryTranslationJobLimit - 2; index++) {
+        const [from, to] = pairs[index % pairs.length];
+        addJob.run(revision_id, current.user_id, 3 + Math.floor(index / pairs.length), from, to, "a".repeat(64));
+      }
+      expect((await translate("POST", { ...second, target_language: "vi" })).status).toBe(409);
+      expect(complete).toHaveBeenCalledTimes(4);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_page_translations").get()?.n).toBe(libraryTranslationJobLimit);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("uses only an authorized ready visual region and a bounded PNG with the configured local model", async () => {
     const owner = await account();
     const outsider = await account("other-visual@example.test");
