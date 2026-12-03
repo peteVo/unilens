@@ -1,4 +1,68 @@
 {
+  "Search mode": {
+    "de": "Suchmodus",
+    "vi": "Chế độ tìm kiếm"
+  },
+  "Document titles": {
+    "de": "Dokumenttitel",
+    "vi": "Tiêu đề tài liệu"
+  },
+  "Page contents": {
+    "de": "Seiteninhalte",
+    "vi": "Nội dung trang"
+  },
+  "Search page text": {
+    "de": "Seitentext suchen",
+    "vi": "Tìm văn bản trang"
+  },
+  "Search pages": {
+    "de": "Seiten suchen",
+    "vi": "Tìm trang"
+  },
+  "Page search results": {
+    "de": "Suchergebnisse für Seiten",
+    "vi": "Kết quả tìm trang"
+  },
+  "Page text search failed. Try again.": {
+    "de": "Die Seitensuche ist fehlgeschlagen. Versuche es erneut.",
+    "vi": "Tìm văn bản trang thất bại. Hãy thử lại."
+  },
+  "Searching page text…": {
+    "de": "Seitentext wird durchsucht…",
+    "vi": "Đang tìm trong văn bản trang…"
+  },
+  "Results may be incomplete. Open PDFs to index their text or refine your query.": {
+    "de": "Die Ergebnisse können unvollständig sein. Öffne PDFs zur Indexierung oder präzisiere die Suche.",
+    "vi": "Kết quả có thể chưa đầy đủ. Hãy mở PDF để lập chỉ mục hoặc điều chỉnh từ khóa."
+  },
+  "No indexed pages match your search.": {
+    "de": "Keine indexierte Seite entspricht der Suche.",
+    "vi": "Không có trang đã lập chỉ mục nào khớp."
+  },
+  "Indexing selectable PDF text…": {
+    "de": "Auswählbarer PDF-Text wird indexiert…",
+    "vi": "Đang lập chỉ mục văn bản có thể chọn trong PDF…"
+  },
+  "PDF text could not be indexed.": {
+    "de": "PDF-Text konnte nicht indexiert werden.",
+    "vi": "Không thể lập chỉ mục văn bản PDF."
+  },
+  "The PDF text index is partial.": {
+    "de": "Der PDF-Textindex ist unvollständig.",
+    "vi": "Chỉ mục văn bản PDF chưa đầy đủ."
+  },
+  "No selectable text was found.": {
+    "de": "Es wurde kein auswählbarer Text gefunden.",
+    "vi": "Không tìm thấy văn bản có thể chọn."
+  },
+  "PDF text indexing finished.": {
+    "de": "Die Indexierung des PDF-Texts ist abgeschlossen.",
+    "vi": "Đã lập chỉ mục văn bản PDF."
+  },
+  "Retry text indexing": {
+    "de": "Textindexierung wiederholen",
+    "vi": "Thử lập chỉ mục lại"
+  },
   "Page annotations": {
     "de": "Seitenanmerkungen",
     "vi": "Chú thích trang"
