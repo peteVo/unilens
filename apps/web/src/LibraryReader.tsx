@@ -250,38 +250,57 @@ export function PdfReader({ revision }: { revision: LibraryRevision }) {
   );
 }
 
-export function MaterialReader({ materialId }: { materialId: string }) {
+export function MaterialReader({
+  materialId,
+  initialPage,
+}: {
+  materialId: string;
+  initialPage?: number | null;
+}) {
   const tx = useText();
-  const [index, setIndex] = useState(1);
-  const [result, setResult] = useState<LibraryMaterialPage | null>(null);
-  const [failedIndex, setFailedIndex] = useState<number | null>(null);
+  const [index, setIndex] = useState<number>();
+  const query = index === undefined && initialPage !== undefined
+    ? "original_page=" + (initialPage ?? "text")
+    : "index=" + (index ?? 1);
+  const [result, setResult] = useState<{ query: string; value: LibraryMaterialPage } | null>(null);
+  const [failedQuery, setFailedQuery] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     void libraryJson<LibraryMaterialPage>(
-      "/materials/" + encodeURIComponent(materialId) + "/pages?index=" + index,
+      "/materials/" + encodeURIComponent(materialId) + "/pages?" + query,
       { signal },
     ).then((value) => {
-      if (!signal.aborted) setResult(value);
+      if (!signal.aborted) {
+        setResult({ query, value });
+        setFailedQuery("");
+      }
     }).catch(() => {
-      if (!controller.signal.aborted) setFailedIndex(index);
+      if (!controller.signal.aborted) setFailedQuery(query);
     });
     return () => controller.abort();
-  }, [index, materialId]);
+  }, [query, materialId]);
 
+  const current = result?.query === query ? result.value : null;
   return (
     <>
-      {result && <PageControls index={index} count={result.page_count} onChange={setIndex} />}
-      {failedIndex === index ? (
+      {result && (
+        <PageControls
+          index={index ?? result.value.index}
+          count={result.value.page_count}
+          onChange={setIndex}
+        />
+      )}
+      {failedQuery === query ? (
         <p role="alert">{tx("The saved text could not be opened.")}</p>
-      ) : result?.index === index ? (
+      ) : current ? (
         <div className="library-page-text">
           <h3>
-            {result.page.page === null ? tx("Saved excerpt") : tx("Text from original page {0}", result.page.page)}
+            {current.page.page === null ? tx("Saved excerpt") : tx("Text from original page {0}", current.page.page)}
           </h3>
-          {result.page.ocr && <p className="muted">{tx("OCR text · check against the original")}</p>}
-          <p className="library-transcript">{result.page.text}</p>
+          {current.page.ocr && <p className="muted">{tx("OCR text · check against the original")}</p>}
+          <p className="library-transcript">{current.page.text}</p>
         </div>
       ) : (
         <p role="status">{tx("Opening saved text…")}</p>

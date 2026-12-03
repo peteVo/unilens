@@ -26,16 +26,22 @@ test("the module library preserves PDF revisions and reads original pages and le
     data: {
       course_id: courseId,
       name: "Prüfung notes",
-      pages: [{ page: 17, text: "Đồ thị and graph" }],
+      pages: [
+        { page: 4, text: "Earlier contents" },
+        { page: 17, text: "Đồ thị and graph" },
+      ],
     },
   });
   expect(material.ok()).toBe(true);
+  const { id: materialId } = await material.json();
 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
   const titles = page.getByRole("searchbox", { name: "Search document titles" });
   await titles.fill("prufung");
   await page.getByRole("button", { name: /Prüfung notes/ }).click();
+  await expect(page.getByRole("heading", { name: "Text from original page 4" })).toBeVisible();
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
   await expect(page.getByText("Đồ thị and graph", { exact: true })).toBeVisible();
   await titles.clear();
@@ -98,4 +104,34 @@ test("the module library preserves PDF revisions and reads original pages and le
   await page.setViewportSize({ width: 390, height: 840 });
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route("**/api/assistant/status", (route) =>
+    route.fulfill({ json: { ready: true } }),
+  );
+  await page.route("**/api/assistant/ask", (route) =>
+    route.fulfill({
+      json: {
+        answer: "The terminology is explained on page 17.",
+        supported: true,
+        citations: [{
+          id: "1",
+          material_id: materialId,
+          name: "Prüfung notes",
+          page: 17,
+          quote: "Đồ thị and graph",
+          text: "Đồ thị and graph",
+          source_url: "",
+        }],
+      },
+    }),
+  );
+  await page.getByRole("navigation").getByRole("button", { name: "Assistant" }).click();
+  await page.getByLabel("Module", { exact: true }).selectOption(courseId);
+  await page.getByLabel("Your question").fill("What is the graph terminology?");
+  await page.getByRole("button", { name: "Ask local AI", exact: true }).click();
+  await page.getByRole("button", { name: "Read cited page" }).click();
+  await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
+  await expect(page.getByLabel("Go to page")).toHaveValue("2");
+  await expect(page.getByText("Đồ thị and graph", { exact: true })).toBeVisible();
 });

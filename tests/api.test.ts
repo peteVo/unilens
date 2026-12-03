@@ -269,6 +269,13 @@ describe("private PDF library", () => {
       .toEqual({ index: 1, page_count: 2, page: pages[0] });
     expect(await (await request(`${route}?index=2`, "GET", undefined, owner)).json())
       .toEqual({ index: 2, page_count: 2, page: pages[1] });
+    expect(await (await request(`${route}?original_page=201`, "GET", undefined, owner)).json())
+      .toEqual({ index: 1, page_count: 2, page: pages[0] });
+    expect(await (await request(`${route}?original_page=text`, "GET", undefined, owner)).json())
+      .toEqual({ index: 2, page_count: 2, page: pages[1] });
+    expect((await request(`${route}?original_page=17`, "GET", undefined, owner)).status).toBe(404);
+    expect((await request(`${route}?original_page=2001`, "GET", undefined, owner)).status).toBe(400);
+    expect((await request(`${route}?original_page=201`, "GET", undefined, other)).status).toBe(404);
     expect((await request(`${route}?index=3`, "GET", undefined, owner)).status).toBe(404);
     expect((await request(`${route}?index=0`, "GET", undefined, owner)).status).toBe(400);
     expect((await request(route, "GET", undefined, other)).status).toBe(404);

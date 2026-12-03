@@ -132,6 +132,7 @@ function App() {
   const [selectedAction, setSelectedAction] = useState("");
   const [selectedSource, setSelectedSource] = useState("");
   const [libraryModule, setLibraryModule] = useState("");
+  const [libraryCitation, setLibraryCitation] = useState<{ materialId: string; page: number | null }>();
   const searching = Boolean(search.trim());
   const dialog = useRef<HTMLDialogElement>(null),
     previousFocus = useRef<HTMLElement | null>(null);
@@ -541,7 +542,10 @@ function App() {
                 className={page === key ? "active" : ""}
                 onClick={() => {
                   setPage(key);
-                  if (key === "library") setLibraryModule("");
+                  if (key === "library") {
+                    setLibraryModule("");
+                    setLibraryCitation(undefined);
+                  }
                   setMobile(false);
                   setSearch("");
                   setSelectedAction("");
@@ -1171,6 +1175,7 @@ function App() {
                                 className="text-button"
                                 onClick={() => {
                                   setLibraryModule(c.id);
+                                  setLibraryCitation(undefined);
                                   setPage("library");
                                   requestAnimationFrame(() =>
                                     document.getElementById("main")?.focus(),
@@ -1421,7 +1426,12 @@ function App() {
                   </>
                 )}
                 {page === "library" && email && (
-                  <Library key={email} courses={data.courses} initialCourse={libraryModule} />
+                  <Library
+                    key={JSON.stringify([email, libraryModule, libraryCitation])}
+                    courses={data.courses}
+                    initialCourse={libraryModule}
+                    citation={libraryCitation}
+                  />
                 )}
                 {page === "assistant" && (
                   <Assistant
@@ -1432,6 +1442,14 @@ function App() {
                     request={api}
                     review={(d) => reviewDocument(d, d)}
                     showSources={() => setPage("sources")}
+                    openCitation={(courseId, materialId, page) => {
+                      setLibraryModule(courseId);
+                      setLibraryCitation({ materialId, page });
+                      setPage("library");
+                      requestAnimationFrame(() =>
+                        document.getElementById("main")?.focus(),
+                      );
+                    }}
                   />
                 )}
                 {page === "settings" && (

@@ -35,6 +35,10 @@ const materialIndex = z
   .regex(/^[1-9]\d{0,2}$/)
   .transform(Number)
   .pipe(z.number().max(libraryMaxPdfPages));
+const originalPage = z.union([
+  z.literal("text").transform(() => null),
+  z.string().regex(/^[1-9]\d{0,3}$/).transform(Number).pipe(z.number().max(2000)),
+]);
 const uploadInput = z.object({
   course_id: resourceId,
   document_id: resourceId.optional(),
@@ -146,14 +150,29 @@ library.get("/", async (c) => {
 });
 
 library.get("/materials/:id/pages", async (c) => {
-  const index = materialIndex.parse(c.req.query("index") ?? "1");
-  const row = await c.env.DB.prepare(
-    "SELECT json_array_length(pages) AS page_count,json_extract(pages,?) AS page FROM materials WHERE user_id=? AND id=?",
-  ).bind(`$[${index - 1}]`, c.get("user"), resourceId.parse(c.req.param("id")))
-    .first<{ page_count: number; page: string | null }>();
+  const user = c.get("user");
+  const db = c.env.DB;
+  const id = resourceId.parse(c.req.param("id"));
+  const original = c.req.query("original_page");
+  type StoredPage = { position: number; page_count: number; page: string | null };
+  let row: StoredPage | null;
+  if (original === undefined) {
+    const index = materialIndex.parse(c.req.query("index") ?? "1");
+    row = await db.prepare(
+      "SELECT ? AS position,json_array_length(pages) AS page_count,json_extract(pages,?) AS page FROM materials WHERE user_id=? AND id=?",
+    ).bind(index, `$[${index - 1}]`, user, id).first<StoredPage>();
+  } else {
+    const page = originalPage.parse(original);
+    row = await db.prepare(
+      `SELECT p.key+1 AS position,json_array_length(m.pages) AS page_count,p.value AS page
+       FROM materials m JOIN json_each(m.pages) p
+       WHERE m.user_id=? AND m.id=? AND json_extract(p.value,'$.page') IS ?
+       ORDER BY p.key LIMIT 1`,
+    ).bind(user, id, page).first<StoredPage>();
+  }
   if (!row?.page) return c.json({ error: "Material page not found" }, 404);
   const result: LibraryMaterialPage = {
-    index,
+    index: row.position,
     page_count: row.page_count,
     page: JSON.parse(row.page) as DocumentPage,
   };

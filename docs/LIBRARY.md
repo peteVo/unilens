@@ -16,6 +16,8 @@ Each revision keeps its original bytes and provenance. The reader counts the act
 
 The Library also lists saved text from Assistant and connected course folders. It shows original page numbers and identifies OCR-derived text where those fields are available. Folder entries show whether their source is available. The uploaded originals described above are independent of saved text and continue to work after moving the uploaded file on disk. Follow [Assistant setup](ASSISTANT.md) for indexing text and answering questions, and use the explicitly mapped folders to access connected originals while direct Library access is pending.
 
+In an Assistant answer, choose **Read cited page** or **Read cited excerpt** to open the saved evidence for that module. A page citation opens its original page number even when the saved material contains only part of the document. If the source was removed or cannot be read, the Library shows that the cited material is unavailable.
+
 ## Storage and recovery
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.
