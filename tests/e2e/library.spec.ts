@@ -3,7 +3,136 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { LibraryContextQuestion } from "../../packages/core/library-context";
 import type { LibraryDocument } from "../../packages/core/library";
+import type { LibraryPageTranslation, LibraryTranslationRequest } from "../../packages/core/library-translation";
 import { libraryVisualPngBytes, libraryVisualRegionSide, type LibraryVisualQuestion } from "../../packages/core/library-visual";
+
+test("page translation preserves the original and uses the selected page and language pair", async ({ page, baseURL }) => {
+  const headers = { Origin: new URL(baseURL!).origin };
+  const registered = await page.request.post("/api/auth/register", {
+    headers, data: { email: `translation-${Date.now()}@example.test`, password: "a-local-test-password-123" },
+  });
+  expect(registered.ok()).toBe(true);
+  const created = await page.request.post("/api/courses", { headers, data: { name: "Translation module" } });
+  expect(created.ok()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
+  await page.getByText("Import PDF", { exact: true }).click();
+  await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles("tests/fixtures/blank-page.pdf");
+  await page.getByRole("button", { name: "Save PDF", exact: true }).click();
+  await expect(page.getByText("PDF saved in this module.", { exact: true })).toBeVisible();
+  const original = page.getByRole("figure", { name: "Original page 1" });
+  await expect(original).toBeVisible();
+  const canvas = original.locator("canvas");
+  const originalPixels = await canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL());
+  const revision = await page.getByLabel("PDF revision").inputValue();
+  const path = `/api/library/revisions/${revision}/translation`;
+  const requested: LibraryTranslationRequest = { page: 1, source_language: "en", target_language: "vi" };
+  const saved = {
+    status: "ready", text: "Nộp bài trước ngày 20.10.2026.\n\nx² + y² = 1", partial: true, uncertain: true, preserved: true,
+  } as const;
+  let state: LibraryPageTranslation["status"] = "stale";
+  const lookups: LibraryTranslationRequest[] = [];
+  const posts: LibraryTranslationRequest[] = [];
+  let releaseCanceled!: () => void;
+  let finishCanceled!: () => void;
+  const pendingRelease = new Promise<void>((resolve) => { releaseCanceled = resolve; });
+  const pendingFinished = new Promise<void>((resolve) => { finishCanceled = resolve; });
+  await page.route(/\/api\/library\/revisions\/[^/]+\/translation(?:\?|$)/, async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.pathname).toBe(path);
+    if (route.request().method() === "GET") {
+      const input = {
+        page: Number(url.searchParams.get("page")), source_language: url.searchParams.get("source_language"),
+        target_language: url.searchParams.get("target_language"),
+      } as LibraryTranslationRequest;
+      lookups.push(input);
+      if (input.page === 2) return route.fulfill({ json: { ...input, status: "unavailable" } });
+      if (input.target_language === "en") return route.fulfill({ json: { ...input, status: "untranslated" } });
+      expect(input).toEqual(requested);
+      return route.fulfill({ json: { ...input, ...(state === "ready" ? saved : { status: state }) } });
+    }
+    expect(route.request().method()).toBe("POST");
+    expect(url.search).toBe("");
+    const input = route.request().postDataJSON() as LibraryTranslationRequest;
+    expect(input).toEqual(requested);
+    posts.push(input);
+    if (posts.length === 1) {
+      state = "running";
+      await pendingRelease;
+      await route.fulfill({ json: { ...input, ...saved, text: "Late canceled translation" } }).catch(() => undefined);
+      finishCanceled();
+      return;
+    }
+    state = "ready";
+    return route.fulfill({ json: { ...input, ...saved } });
+  });
+
+  const translation = page.getByRole("region", { name: "Page 1 translation" });
+  const sourceLanguage = translation.getByLabel("Source language");
+  const targetLanguage = translation.getByLabel("Target language");
+  await expect(translation).toHaveCount(0);
+  await page.getByRole("button", { name: "Show page translation" }).click();
+  await expect(translation.getByRole("heading")).toBeFocused();
+  await expect(translation.getByText("There is no saved translation for this page.")).toBeVisible();
+  expect(lookups).toEqual([{ page: 1, source_language: "de", target_language: "en" }]);
+  expect(posts).toHaveLength(0);
+  await sourceLanguage.selectOption("en");
+  await expect(translation.getByText("Choose different source and target languages.")).toBeVisible();
+  await targetLanguage.selectOption("vi");
+  await expect(translation.getByText(/The saved translation is out of date/)).toBeVisible();
+  expect(posts).toHaveLength(0);
+
+  try {
+    const requestedFirst = page.waitForRequest((request) => new URL(request.url()).pathname === path && request.method() === "POST");
+    await translation.getByRole("button", { name: "Translate page" }).click();
+    const pending = await requestedFirst;
+    await expect.poll(() => posts.length).toBe(1);
+    const stopped = page.waitForEvent("requestfailed", { predicate: (request) => request === pending });
+    await translation.getByRole("button", { name: "Stop waiting for translation" }).click();
+    await stopped;
+    const check = translation.getByRole("button", { name: "Check translation status" });
+    await check.click();
+    await expect(translation.getByText("A translation for this page is running.")).toBeVisible();
+    state = "failed";
+    await check.click();
+    await expect(translation.getByRole("alert")).toHaveText("This page could not be translated.");
+    await translation.getByRole("button", { name: "Retry translation" }).click();
+    const translatedText = translation.locator("p[lang=vi]");
+    await expect(translatedText).toBeVisible();
+    expect(await translatedText.textContent()).toBe(saved.text);
+    expect(posts).toEqual([requested, requested]);
+    releaseCanceled();
+    await pendingFinished;
+    await expect(translation.getByText("Late canceled translation")).toHaveCount(0);
+    await expect(translation.getByText("This translation covers only part of the original page.")).toBeVisible();
+    await expect(translation.getByText("Some of the translation is uncertain. Check the original page.")).toBeVisible();
+    await expect(translation.getByText("Some source text or notation was preserved.")).toBeVisible();
+    expect(await canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL())).toBe(originalPixels);
+
+    const [originalDesktop, translationDesktop] = await Promise.all([original.boundingBox(), translation.boundingBox()]);
+    expect(translationDesktop!.x).toBeGreaterThan(originalDesktop!.x + originalDesktop!.width);
+    expect(translationDesktop!.y).toBe(originalDesktop!.y);
+    await page.setViewportSize({ width: 390, height: 840 });
+    const [originalMobile, translationMobile] = await Promise.all([original.boundingBox(), translation.boundingBox()]);
+    expect(translationMobile!.y).toBeGreaterThan(originalMobile!.y + originalMobile!.height);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await page.getByRole("button", { name: "Next page", exact: true }).click();
+    const blankPage = page.getByRole("region", { name: "Page 2 translation" });
+    await expect(blankPage.getByLabel("Source language")).toHaveValue("en");
+    await expect(blankPage.getByLabel("Target language")).toHaveValue("vi");
+    await expect(blankPage.getByText("Selectable text for this page is unavailable.")).toBeVisible();
+    await blankPage.getByRole("button", { name: "Check translation status" }).click();
+    await expect(blankPage.getByText("Selectable text for this page is unavailable.")).toBeVisible();
+    await page.getByRole("button", { name: "Previous page", exact: true }).click();
+    await expect(translatedText).toBeVisible();
+    expect(posts).toEqual([requested, requested]);
+    expect(lookups.at(-1)).toEqual(requested);
+  } finally {
+    releaseCanceled();
+  }
+});
 
 test("the module library preserves PDF revisions and reads original pages and legacy excerpts", async ({
   page,
@@ -389,6 +518,7 @@ test("the module library preserves PDF revisions and reads original pages and le
   await page.getByRole("button", { name: /Mapped fixture/ }).click();
   await page.getByRole("button", { name: "Open mapped original" }).click();
   await expect(page.getByRole("figure", { name: "Original page 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show page translation" })).toHaveCount(0);
   await page.getByRole("button", { name: "Back to saved text" }).click();
   await expect(page.getByText("Text at the indexed page", { exact: true })).toBeVisible();
   stale = true;

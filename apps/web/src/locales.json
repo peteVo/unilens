@@ -1,4 +1,108 @@
 {
+  "Show page translation": {
+    "de": "Seitenübersetzung anzeigen",
+    "vi": "Hiện bản dịch trang"
+  },
+  "Hide page translation": {
+    "de": "Seitenübersetzung ausblenden",
+    "vi": "Ẩn bản dịch trang"
+  },
+  "Page {0} translation": {
+    "de": "Übersetzung von Seite {0}",
+    "vi": "Bản dịch trang {0}"
+  },
+  "Source language": {
+    "de": "Ausgangssprache",
+    "vi": "Ngôn ngữ nguồn"
+  },
+  "Target language": {
+    "de": "Zielsprache",
+    "vi": "Ngôn ngữ đích"
+  },
+  "English": {
+    "de": "Englisch",
+    "vi": "Tiếng Anh"
+  },
+  "German": {
+    "de": "Deutsch",
+    "vi": "Tiếng Đức"
+  },
+  "Vietnamese": {
+    "de": "Vietnamesisch",
+    "vi": "Tiếng Việt"
+  },
+  "Choose different source and target languages.": {
+    "de": "Wähle unterschiedliche Ausgangs- und Zielsprachen.",
+    "vi": "Hãy chọn ngôn ngữ nguồn và ngôn ngữ đích khác nhau."
+  },
+  "Checking for a saved translation…": {
+    "de": "Suche nach einer gespeicherten Übersetzung…",
+    "vi": "Đang kiểm tra bản dịch đã lưu…"
+  },
+  "Translating this page locally…": {
+    "de": "Diese Seite wird lokal übersetzt…",
+    "vi": "Đang dịch trang này trên thiết bị…"
+  },
+  "Stopped waiting. Check for a saved translation before retrying.": {
+    "de": "Das Warten wurde beendet. Prüfe vor einem neuen Versuch, ob eine Übersetzung gespeichert wurde.",
+    "vi": "Đã ngừng chờ. Hãy kiểm tra bản dịch đã lưu trước khi thử lại."
+  },
+  "The saved translation could not be checked.": {
+    "de": "Die gespeicherte Übersetzung konnte nicht geprüft werden.",
+    "vi": "Không thể kiểm tra bản dịch đã lưu."
+  },
+  "There is no saved translation for this page.": {
+    "de": "Für diese Seite ist keine Übersetzung gespeichert.",
+    "vi": "Chưa có bản dịch đã lưu cho trang này."
+  },
+  "Selectable text for this page is unavailable.": {
+    "de": "Für diese Seite ist kein auswählbarer Text verfügbar.",
+    "vi": "Chưa có văn bản có thể chọn cho trang này."
+  },
+  "The saved translation is out of date. Translate the current page text again.": {
+    "de": "Die gespeicherte Übersetzung ist veraltet. Übersetze den aktuellen Seitentext erneut.",
+    "vi": "Bản dịch đã lưu đã cũ. Hãy dịch lại văn bản hiện tại của trang."
+  },
+  "A translation for this page is running.": {
+    "de": "Für diese Seite läuft eine Übersetzung.",
+    "vi": "Trang này đang được dịch."
+  },
+  "This page could not be translated.": {
+    "de": "Diese Seite konnte nicht übersetzt werden.",
+    "vi": "Không thể dịch trang này."
+  },
+  "Another translation is running or this account has reached its translation limit.": {
+    "de": "Eine andere Übersetzung läuft oder dieses Konto hat sein Übersetzungslimit erreicht.",
+    "vi": "Một bản dịch khác đang được xử lý hoặc tài khoản này đã đạt giới hạn dịch."
+  },
+  "Translate page": {
+    "de": "Seite übersetzen",
+    "vi": "Dịch trang"
+  },
+  "Retry translation": {
+    "de": "Übersetzung erneut versuchen",
+    "vi": "Thử dịch lại"
+  },
+  "Check translation status": {
+    "de": "Übersetzungsstatus prüfen",
+    "vi": "Kiểm tra trạng thái bản dịch"
+  },
+  "Stop waiting for translation": {
+    "de": "Warten auf die Übersetzung beenden",
+    "vi": "Ngừng chờ bản dịch"
+  },
+  "This translation covers only part of the original page.": {
+    "de": "Diese Übersetzung deckt nur einen Teil der Originalseite ab.",
+    "vi": "Bản dịch này chỉ bao gồm một phần của trang gốc."
+  },
+  "Some of the translation is uncertain. Check the original page.": {
+    "de": "Teile der Übersetzung sind unsicher. Prüfe die Originalseite.",
+    "vi": "Một số phần của bản dịch chưa chắc chắn. Hãy kiểm tra trang gốc."
+  },
+  "Some source text or notation was preserved.": {
+    "de": "Einige Stellen des Ausgangstexts oder Notationen wurden beibehalten.",
+    "vi": "Một số đoạn văn bản hoặc ký hiệu gốc được giữ nguyên."
+  },
   "Preview for OpenAI": {
     "de": "Vorschau für OpenAI",
     "vi": "Xem trước nội dung gửi OpenAI"

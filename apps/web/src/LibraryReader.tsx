@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useContext, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { libraryMaxPdfPages, mappedPdfMaxPages } from "../../../packages/core/library";
 import { annotationRegion, type AnnotationRegion } from "../../../packages/core/annotations";
@@ -8,10 +8,11 @@ import type {
   LibraryRevision,
 } from "../../../packages/core/library";
 import { libraryJson, readLibraryPdf, readMappedPdf } from "./libraryClient";
-import { useText } from "./text";
+import { LanguageContext, useText } from "./text";
 import { PdfAnnotations } from "./PdfAnnotations";
 import { PdfContextQuestion } from "./PdfContextQuestion";
 import { PdfVisualQuestion } from "./PdfVisualQuestion";
+import { PdfPageTranslation, type TranslationLanguages } from "./PdfPageTranslation";
 import { indexLibraryText, readLibraryPage } from "./libraryText";
 import { libraryTextPageChars } from "../../../packages/core/library-text";
 
@@ -60,17 +61,25 @@ function PageControls({
   );
 }
 
-function PdfPage({ pdf, page, revisionId, visualMode }: {
+function PdfPage({ pdf, page, revisionId, visualMode, translation }: {
   pdf: PDFDocumentProxy;
   page: number;
   revisionId?: string;
   visualMode: boolean;
+  translation?: {
+    open: boolean;
+    pair: TranslationLanguages;
+    setOpen: (open: boolean) => void;
+    setPair: (pair: TranslationLanguages) => void;
+  };
 }) {
   const tx = useText();
   const surface = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLElement>(null);
   const transcript = useRef<HTMLParagraphElement>(null);
   const visualAction = useRef<HTMLButtonElement>(null);
+  const translationHeading = useRef<HTMLHeadingElement>(null);
+  const translationId = useId();
   const [renderState, setRenderState] = useState<"loading" | "ready" | "error">("loading");
   const [showText, setShowText] = useState(false);
   const [text, setText] = useState<{ value: string; truncated: boolean } | null>(null);
@@ -184,51 +193,69 @@ function PdfPage({ pdf, page, revisionId, visualMode }: {
 
   const highlighted = preview ?? region;
   const context = askSource === "text" && quote ? { quote } : askSource === "region" && region ? { region } : null;
+  const canTranslate = renderState === "ready" && translation;
+  const paired = canTranslate && canTranslate.open;
   return (
     <>
       {renderState === "loading" && <p role="status">{tx("Rendering the original page…")}</p>}
       {renderState === "error" && <p role="alert">{tx("This PDF page could not be rendered.")}</p>}
-      <figure
-        ref={figure}
-        tabIndex={-1}
-        className="library-page-surface"
-        aria-label={tx("Original page {0}", page)}
-        hidden={renderState !== "ready"}
-      >
-        <div className="library-page-artwork">
-          <div ref={surface} />
-          {highlighted && (
-            <div className="pdf-annotation-highlight" aria-hidden="true"
-              style={{
-                left: highlighted.left * 100 + "%",
-                top: highlighted.top * 100 + "%",
-                width: highlighted.width * 100 + "%",
-                height: highlighted.height * 100 + "%",
-              }} />
-          )}
-          {selecting && (
-            <div className="pdf-annotation-picker" aria-hidden="true"
-              onPointerDown={(event) => {
-                if (!event.isPrimary || event.button !== 0) return;
-                pointer.current = { id: event.pointerId, ...position(event) };
-                setRegion(null);
-                setPreview(null);
-                setAskSource(null);
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }}
-              onPointerMove={updateRegion}
-              onPointerCancel={() => {
-                pointer.current = null;
-                setRegion(null);
-                setSelecting(false);
-              }}
-              onPointerUp={(event) => {
-                if (updateRegion(event)) setSelecting(false);
-                pointer.current = null;
-              }} />
-          )}
+      {canTranslate && (
+        <div className="library-page-toolbar">
+          <button type="button" className="text-button" aria-expanded={canTranslate.open}
+            aria-controls={paired ? translationId : undefined}
+            onClick={() => {
+              canTranslate.setOpen(!canTranslate.open);
+              if (!canTranslate.open) requestAnimationFrame(() => translationHeading.current?.focus());
+            }}>{tx(canTranslate.open ? "Hide page translation" : "Show page translation")}</button>
         </div>
-      </figure>
+      )}
+      <div className={paired ? "library-page-comparison" : undefined}>
+        <figure
+          ref={figure}
+          tabIndex={-1}
+          className="library-page-surface"
+          aria-label={tx("Original page {0}", page)}
+          hidden={renderState !== "ready"}
+        >
+          <div className="library-page-artwork">
+            <div ref={surface} />
+            {highlighted && (
+              <div className="pdf-annotation-highlight" aria-hidden="true"
+                style={{
+                  left: highlighted.left * 100 + "%",
+                  top: highlighted.top * 100 + "%",
+                  width: highlighted.width * 100 + "%",
+                  height: highlighted.height * 100 + "%",
+                }} />
+            )}
+            {selecting && (
+              <div className="pdf-annotation-picker" aria-hidden="true"
+                onPointerDown={(event) => {
+                  if (!event.isPrimary || event.button !== 0) return;
+                  pointer.current = { id: event.pointerId, ...position(event) };
+                  setRegion(null);
+                  setPreview(null);
+                  setAskSource(null);
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={updateRegion}
+                onPointerCancel={() => {
+                  pointer.current = null;
+                  setRegion(null);
+                  setSelecting(false);
+                }}
+                onPointerUp={(event) => {
+                  if (updateRegion(event)) setSelecting(false);
+                  pointer.current = null;
+                }} />
+            )}
+          </div>
+        </figure>
+        {paired && revisionId && canTranslate && (
+          <PdfPageTranslation revisionId={revisionId} page={page} pair={canTranslate.pair} onChange={canTranslate.setPair}
+            heading={translationHeading} id={translationId} />
+        )}
+      </div>
       <details className="library-page-text" onToggle={(event) => setShowText(event.currentTarget.open)}>
         <summary>{tx("Page text")}</summary>
         {textFailed ? (
@@ -354,6 +381,7 @@ type PdfSource =
 
 export function PdfReader({ source }: { source: PdfSource }) {
   const tx = useText();
+  const language = useContext(LanguageContext);
   const revision = "revision" in source ? source.revision : undefined;
   const revisionId = revision?.id;
   const materialId = "materialId" in source ? source.materialId : undefined;
@@ -368,6 +396,10 @@ export function PdfReader({ source }: { source: PdfSource }) {
   );
   const [indexAttempt, setIndexAttempt] = useState(0);
   const [visualRevision, setVisualRevision] = useState<string>();
+  const [translationOpen, setTranslationOpen] = useState(false);
+  const [translationPair, setTranslationPair] = useState<TranslationLanguages>({
+    source_language: "de", target_language: language === "de" ? "en" : language,
+  });
   const downloadUrl = useRef("");
 
   useEffect(() => {
@@ -492,7 +524,9 @@ export function PdfReader({ source }: { source: PdfSource }) {
         </div>
       )}
       <PdfPage key={page} pdf={loaded.pdf} page={page} revisionId={revisionId}
-        visualMode={Boolean(revisionId && visualRevision === revisionId)} />
+        visualMode={Boolean(revisionId && visualRevision === revisionId)}
+        translation={revisionId ? { open: translationOpen, pair: translationPair, setOpen: setTranslationOpen, setPair: setTranslationPair }
+          : undefined} />
     </>
   );
 }
