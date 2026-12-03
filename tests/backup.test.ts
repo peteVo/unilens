@@ -81,7 +81,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preIndex = path.join(root, "pre-index-backups");
     const withoutIndex = await createBackup(file, preIndex, secrets, new Date("2026-09-30"));
     expect(withoutIndex.counts).not.toHaveProperty("library_revision_text");
-    for (const migration of migrations.filter((name) => name >= "0013_"))
+    for (const migration of migrations.filter((name) => name >= "0013_" && name < "0014_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preIndex, fs.readdirSync(preIndex)[0])))
       .toEqual(withoutIndex);
@@ -89,6 +89,20 @@ test("online backups restore data and feed credentials, reject corruption and re
     db.prepare(
       "INSERT INTO library_revision_text(revision_id,pages,partial) VALUES ('revision',?,0)",
     ).run(indexedPages);
+    const preAttempts = path.join(root, "pre-external-attempt-backups");
+    const withoutAttempts = await createBackup(file, preAttempts, secrets, new Date("2026-09-30"));
+    expect(withoutAttempts.counts).not.toHaveProperty("assistant_external_attempts");
+    for (const migration of migrations.filter((name) => name >= "0014_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preAttempts, fs.readdirSync(preAttempts)[0])))
+      .toEqual(withoutAttempts);
+    const attempt = {
+      ticket_id: "02f32420-fb48-4991-97a3-4f2c81150eda",
+      user_id: "u",
+      attempted_at: Date.UTC(2026, 9, 6, 10),
+    };
+    db.prepare("INSERT INTO assistant_external_attempts(ticket_id,user_id,attempted_at) VALUES (?,?,?)")
+      .run(attempt.ticket_id, attempt.user_id, attempt.attempted_at);
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -115,6 +129,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       library_parts: 1,
       library_annotations: 1,
       library_revision_text: 1,
+      assistant_external_attempts: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -144,7 +159,15 @@ test("online backups restore data and feed credentials, reject corruption and re
     ).get()).toEqual({ revision_id: "revision", page: 1, note: "Review this formula" });
     expect(restored.prepare("SELECT pages FROM library_revision_text").get()?.pages)
       .toBe(indexedPages);
+    expect(restored.prepare("SELECT * FROM assistant_external_attempts").get()).toEqual(attempt);
     restored.close();
+    const manifestFile = path.join(latest, "manifest.json");
+    const manifest = fs.readFileSync(manifestFile, "utf8");
+    const missingAttemptCount = JSON.parse(manifest);
+    delete missingAttemptCount.counts.assistant_external_attempts;
+    fs.writeFileSync(manifestFile, JSON.stringify(missingAttemptCount));
+    await expect(verifyBackup(latest)).rejects.toThrow("Backup manifest is missing assistant_external_attempts");
+    fs.writeFileSync(manifestFile, manifest);
     await expect(
       createBackup(
         file,

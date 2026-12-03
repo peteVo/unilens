@@ -18,6 +18,7 @@ import { hash, passwordHash, equal, crypt } from "./security";
 import { acquireSource, ingest, syncFeed, checkSources } from "./sync";
 import { restoreRecords } from "./restore";
 import { answerCourse } from "./assistant";
+import { assistantExternal } from "./assistant-external";
 import { library } from "./library";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
@@ -53,6 +54,8 @@ type Env = {
   FEED_SECRET: string;
   OPENAI_API_KEY?: string;
   OPENAI_MODEL?: string;
+  COURSE_OPENAI_API_KEY?: string;
+  COURSE_OPENAI_MODEL?: string;
   LOCAL_AI_MODEL?: string;
   LOCAL_AI_EMBED_MODEL?: string;
   LOCAL_AI_VISION_MODEL?: string;
@@ -291,6 +294,7 @@ app.use("/api/*", async (c, next) => {
 });
 app.route("/api/library", library);
 app.route("/api/library/mapped", mappedOriginal);
+app.route("/api/assistant/external", assistantExternal);
 app.get("/api/me", async (c) =>
   c.json(
     await c.env.DB.prepare("SELECT email FROM users WHERE id=?")
