@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Course } from "../../../packages/core/index";
 import type { LibraryDocument, LibraryUpload } from "../../../packages/core/library";
+import type { LibrarySearchResult } from "../../../packages/core/library-text";
 import { MaterialReader, PdfReader } from "./LibraryReader";
 import {
   LibraryHttpError,
@@ -166,6 +167,10 @@ export function Library({
   const [course, setCourse] = useState(initialCourse);
   const courseId = courses.find(({ id }) => id === course)?.id || courses[0]?.id || "";
   const [search, setSearch] = useState("");
+  const [searchPageText, setSearchPageText] = useState(false);
+  const [submitted, setSubmitted] = useState<{ course: string; query: string } | null>(null);
+  const [searchResult, setSearchResult] = useState<LibrarySearchResult | null>(null);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [failedRequest, setFailedRequest] = useState("");
@@ -173,10 +178,12 @@ export function Library({
     document: string;
     revision: string;
     originalPage?: number | null;
+    visit?: number;
   } | null>(citation ? { document: citation.materialId, revision: "", originalPage: citation.page } : null);
   const [removing, setRemoving] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
   const deletion = useRef<AbortController | null>(null);
+  const searchVisit = useRef(0);
 
   useEffect(() => {
     if (!courseId) return;
@@ -196,18 +203,40 @@ export function Library({
 
   useEffect(() => () => deletion.current?.abort(), []);
 
+  useEffect(() => {
+    if (!searchPageText || !submitted || submitted.course !== courseId) return;
+    const request = new AbortController();
+    const params = new URLSearchParams({ course_id: courseId, query: submitted.query });
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]);
+    void libraryJson<LibrarySearchResult>("/search?" + params, { signal })
+      .then((result) => {
+        if (!signal.aborted) setSearchResult(result);
+      }).catch(() => {
+        if (!request.signal.aborted) setSearchFailed(true);
+      });
+    return () => request.abort();
+  }, [courseId, searchPageText, submitted]);
+
   if (!courseId) return <p className="empty">{tx("Add a course before importing PDFs.")}</p>;
 
   const documents = catalog?.course === courseId ? catalog.documents : [];
   const terms = searchableTitle(search).trim().split(/\s+/).filter(Boolean);
   const matches = documents.filter(({ name }) => terms.every((term) => searchableTitle(name).includes(term)));
   const selected = documents.find(({ id }) => id === selection?.document);
-  const revision = selected?.revisions.find(({ id }) => id === selection?.revision) ?? selected?.revisions[0];
+  const revision = selection?.revision
+    ? selected?.revisions.find(({ id }) => id === selection.revision)
+    : selected?.revisions[0];
   const source = revision?.source_url ?? selected?.source_url;
 
   function selectDocument(document: LibraryDocument) {
     setSelection({ document: document.id, revision: "" });
     setRemoveFailed(false);
+  }
+
+  function discardSearch() {
+    setSubmitted(null);
+    setSearchResult(null);
+    setSearchFailed(false);
   }
 
   async function removeDocument(document: LibraryDocument) {
@@ -245,18 +274,41 @@ export function Library({
             setCourse(event.currentTarget.value);
             setSelection(null);
             setSearch("");
+            discardSearch();
             setRemoveFailed(false);
           }}>
             {courses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label>
-          {tx("Search document titles")}
-          <input type="search" maxLength={200} value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
-        </label>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          if (!searchPageText || !search.trim()) return;
+          discardSearch();
+          setSubmitted({ course: courseId, query: search.trim() });
+        }}>
+          <label>
+            {tx("Search mode")}
+            <select value={searchPageText ? "pages" : "titles"} onChange={(event) => {
+              setSearchPageText(event.currentTarget.value === "pages");
+              discardSearch();
+            }}>
+              <option value="titles">{tx("Document titles")}</option>
+              <option value="pages">{tx("Page contents")}</option>
+            </select>
+          </label>
+          <label>
+            {searchPageText ? tx("Search page text") : tx("Search document titles")}
+            <input type="search" maxLength={200} value={search} onChange={(event) => {
+              setSearch(event.currentTarget.value);
+              discardSearch();
+            }} />
+          </label>
+          {searchPageText && <button className="secondary" disabled={!search.trim()}>{tx("Search pages")}</button>}
+        </form>
         <PdfImport key={courseId} courseId={courseId} documents={documents} saved={({ document_id, revision_id }) => {
           setSelection({ document: document_id, revision: revision_id });
           setSearch("");
+          discardSearch();
           setRefresh((value) => value + 1);
         }} />
         {failedRequest === courseId + "/" + refresh ? (
@@ -266,9 +318,40 @@ export function Library({
           </div>
         ) : catalog?.course !== courseId ? (
           <p role="status">{tx("Loading module documents…")}</p>
-        ) : matches.length ? (
+        ) : searchPageText && submitted ? (
+          <section aria-label={tx("Page search results")}>
+            {searchFailed ? <p role="alert">{tx("Page text search failed. Try again.")}</p> :
+              !searchResult ? <p role="status">{tx("Searching page text…")}</p> : (
+                <>
+                  {searchResult.partial && <p className="small">{tx("Results may be incomplete. Open PDFs to index their text or refine your query.")}</p>}
+                  {searchResult.hits.length ? (
+                    <ul className="library-list">
+                      {searchResult.hits.map((hit, position) => (
+                        <li key={position}>
+                          <button type="button" onClick={() => {
+                            setSelection({
+                              visit: ++searchVisit.current,
+                              document: hit.document_id,
+                              revision: hit.revision_id ?? "",
+                              originalPage: hit.page,
+                            });
+                            setRemoveFailed(false);
+                          }}>
+                            <strong>{hit.name}</strong>
+                            <span>{hit.page === null ? tx("Saved excerpt") : tx("Original page {0}", hit.page)}</span>
+                            <span className="small">{hit.quote}</span>
+                            {hit.ocr && <span className="small">{tx("OCR text · check against the original")}</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p>{tx("No indexed pages match your search.")}</p>}
+                </>
+              )}
+          </section>
+        ) : (searchPageText ? documents : matches).length ? (
           <ul className="library-list">
-            {matches.map((document) => (
+            {(searchPageText ? documents : matches).map((document) => (
               <li key={document.kind + "/" + document.id}>
                 <button type="button" aria-pressed={selected?.id === document.id} disabled={removing}
                   onClick={() => selectDocument(document)}>
@@ -288,7 +371,8 @@ export function Library({
           <p className="muted">{terms.length ? tx("No titles match your search.") : tx("This module has no saved documents.")}</p>
         )}
       </section>
-      {catalog?.course === courseId && selection?.originalPage !== undefined && !selected && (
+      {catalog?.course === courseId && selection?.originalPage !== undefined &&
+        (!selected || (selected.kind === "pdf" && !revision)) && (
         <p role="status">{tx("This cited material is no longer available.")}</p>
       )}
       {selected && (
@@ -313,10 +397,11 @@ export function Library({
             {source && <a className="text-button library-source-link" href={source} target="_blank" rel="noreferrer">{tx("Open original source")}</a>}
           </div>
           {revision ? (
-            <PdfReader key={revision.id} source={{ revision }} />
+            <PdfReader key={revision.id + "/" + String(selection?.originalPage) + "/" + String(selection?.visit)}
+              source={{ revision, page: selection?.originalPage ?? undefined }} />
           ) : selected.available && selected.kind === "material" ? (
             <MaterialReader
-              key={selected.id + "/" + String(selection?.originalPage)}
+              key={selected.id + "/" + String(selection?.originalPage) + "/" + String(selection?.visit)}
               materialId={selected.id}
               initialPage={selection?.originalPage}
               mapped={selected.mapped_sha256 ? {

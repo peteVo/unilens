@@ -9,6 +9,8 @@ import type {
 import { libraryJson, readLibraryPdf, readMappedPdf } from "./libraryClient";
 import { useText } from "./text";
 import { PdfAnnotations } from "./PdfAnnotations";
+import { indexLibraryText, readLibraryPage } from "./libraryText";
+import { libraryTextPageChars } from "../../../packages/core/library-text";
 
 function PageControls({
   index,
@@ -118,43 +120,22 @@ function PdfPage({ pdf, page, revisionId }: {
 
   useEffect(() => {
     if (!showText || text || textFailed) return;
-    let active = true;
-    let stream: ReadableStreamDefaultReader<{
-      items: ({ str: string; hasEOL: boolean } | { type: string })[];
-    }> | undefined;
-    const timeout = window.setTimeout(() => {
-      active = false;
-      void stream?.cancel().catch(() => undefined);
-      setTextFailed(true);
-    }, 15_000);
+    const request = new AbortController();
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]);
     void (async () => {
       try {
         const currentPage = await pdf.getPage(page);
-        if (!active) return;
-        stream = currentPage.streamTextContent().getReader();
-        const limit = 50_000;
-        let value = "";
-        while (active && value.length <= limit) {
-          const content = await stream.read();
-          if (content.done) break;
-          for (const item of content.value.items) {
-            if ("str" in item) value += item.str + (item.hasEOL ? "\n" : " ");
-            if (value.length > limit) break;
-          }
-        }
-        if (active) setText({ value: value.slice(0, limit), truncated: value.length > limit });
+        const result = await readLibraryPage(currentPage, libraryTextPageChars, signal);
+        if (!signal.aborted) setText(result);
       } catch {
-        if (active) setTextFailed(true);
-      } finally {
-        window.clearTimeout(timeout);
-        void stream?.cancel().catch(() => undefined);
+        if (!request.signal.aborted) setTextFailed(true);
       }
     })();
-    return () => {
-      active = false;
-      window.clearTimeout(timeout);
-      void stream?.cancel().catch(() => undefined);
+    const timedOut = () => {
+      if (!request.signal.aborted) setTextFailed(true);
     };
+    signal.addEventListener("abort", timedOut, { once: true });
+    return () => request.abort();
   }, [page, pdf, showText, text, textFailed]);
 
   function position(event: PointerEvent<HTMLDivElement>) {
@@ -298,7 +279,7 @@ function PdfPage({ pdf, page, revisionId }: {
 }
 
 type PdfSource =
-  | { revision: LibraryRevision }
+  | { revision: LibraryRevision; page?: number }
   | { materialId: string; name: string; page: number; sha256: string };
 
 export function PdfReader({ source }: { source: PdfSource }) {
@@ -307,10 +288,14 @@ export function PdfReader({ source }: { source: PdfSource }) {
   const materialId = "materialId" in source ? source.materialId : undefined;
   const mappedSha256 = "sha256" in source ? source.sha256 : undefined;
   const name = "revision" in source ? source.revision.name : source.name;
-  const firstPage = "page" in source ? source.page : 1;
+  const firstPage = source.page ?? 1;
   const [page, setPage] = useState(firstPage);
   const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; file: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [indexState, setIndexState] = useState<"working" | "ready" | "empty" | "partial" | "failed">(
+    revision?.text_indexed ? revision.text_partial ? "partial" : "ready" : "working",
+  );
+  const [indexAttempt, setIndexAttempt] = useState(0);
   const downloadUrl = useRef("");
 
   useEffect(() => {
@@ -356,6 +341,28 @@ export function PdfReader({ source }: { source: PdfSource }) {
     if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
   }, []);
 
+  useEffect(() => {
+    if (!revision || !loaded || (revision.text_indexed && !indexAttempt)) return;
+    const request = new AbortController();
+    setIndexState("working");
+    void (async () => {
+      try {
+        const result = await indexLibraryText(loaded.pdf, request.signal);
+        await libraryJson("/revisions/" + encodeURIComponent(revision.id) + "/search-text", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(result),
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+        });
+        if (!request.signal.aborted)
+          setIndexState(result.partial ? "partial" : result.pages.length ? "ready" : "empty");
+      } catch {
+        if (!request.signal.aborted) setIndexState("failed");
+      }
+    })();
+    return () => request.abort();
+  }, [revision, loaded, indexAttempt]);
+
   if (failed) return (
     <p role="alert">
       {materialId
@@ -384,6 +391,22 @@ export function PdfReader({ source }: { source: PdfSource }) {
         </button>
       </div>
       <PageControls index={page} count={loaded.pdf.numPages} onChange={setPage} />
+      {revision && (
+        <div className="library-page-toolbar">
+          <p role="status">{tx(
+            indexState === "working" ? "Indexing selectable PDF text…" :
+            indexState === "failed" ? "PDF text could not be indexed." :
+            indexState === "partial" ? "The PDF text index is partial." :
+            indexState === "empty" ? "No selectable text was found." :
+            "PDF text indexing finished.",
+          )}</p>
+          {(indexState === "partial" || indexState === "failed") && (
+            <button type="button" className="text-button" onClick={() => setIndexAttempt((value) => value + 1)}>
+              {tx("Retry text indexing")}
+            </button>
+          )}
+        </div>
+      )}
       <PdfPage key={page} pdf={loaded.pdf} page={page} revisionId={revision?.id} />
     </>
   );

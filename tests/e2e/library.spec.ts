@@ -58,6 +58,7 @@ test("the module library preserves PDF revisions and reads original pages and le
   }
   const original = "tests/fixtures/blank-page.pdf";
   await savePdf(original);
+  await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible();
   await page.getByText("Page text", { exact: true }).click();
   const paragraph = page.getByText(/Abgabe bis zum 20.10.2026/);
@@ -113,6 +114,7 @@ test("the module library preserves PDF revisions and reads original pages and le
     { times: 1 },
   );
   await savePdf("tests/fixtures/exercise.pdf");
+  await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   await expect(page.getByText("Page 1 of 1", { exact: true })).toBeVisible();
   await expect(annotations.getByText("Revisit this method", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open original source" })).toHaveAttribute(
@@ -145,6 +147,23 @@ test("the module library preserves PDF revisions and reads original pages and le
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByLabel("Search mode").selectOption("pages");
+  const contents = page.getByRole("searchbox", { name: "Search page text" });
+  await contents.fill("Abgabe");
+  await page.getByRole("button", { name: "Search pages", exact: true }).click();
+  const hits = page.getByRole("region", { name: "Page search results" });
+  await hits.getByRole("button", { name: /exercise\.pdf.*Original page 1/ }).click();
+  await expect(page.getByText("Page 1 of 1", { exact: true })).toBeVisible();
+  await contents.fill("do thi");
+  await page.getByRole("button", { name: "Search pages", exact: true }).click();
+  const legacyHit = hits.getByRole("button", { name: /Prüfung notes.*Original page 17/ });
+  await legacyHit.click();
+  const originalPage17 = page.getByRole("heading", { name: "Text from original page 17" });
+  await expect(originalPage17).toBeVisible();
+  await page.getByRole("button", { name: "Previous page", exact: true }).click();
+  await expect(originalPage17).toBeHidden();
+  await legacyHit.click();
+  await expect(originalPage17).toBeVisible();
   await page.route("**/api/assistant/status", (route) =>
     route.fulfill({ json: { ready: true } }),
   );
