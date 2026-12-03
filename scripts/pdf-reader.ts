@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { materialInput } from "../packages/core/materials";
 import type { DocumentPage } from "../packages/core/deadlines";
+import { localOllamaOrigin, requireLocalOllama } from "../packages/core/local-ollama";
 
 const root = path.resolve(import.meta.dirname, "..");
 const cacheRoot = path.join(root, ".wrangler/local/pdf-cache");
@@ -186,7 +187,8 @@ export async function readLocalOcr(data: Buffer, pages: number[]) {
     for (const penalty of [1.1, 1.2]) {
       let response: Response;
       try {
-        response = await fetch("http://127.0.0.1:11434/api/generate", {
+        await requireLocalOllama();
+        response = await fetch(localOllamaOrigin + "/api/generate", {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(120000),

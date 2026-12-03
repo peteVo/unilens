@@ -143,8 +143,12 @@ test.skipIf(!hasNativeRenderer)(
     let complete = true;
     let fallback = false;
     const provider = vi.fn(async (url: string, init: RequestInit) => {
-      expect(url).toBe("http://127.0.0.1:11434/api/generate");
       expect(init.redirect).toBe("error");
+      if (url === "http://127.0.0.1:11434/api/status") {
+        expect(init.body).toBeUndefined();
+        return Response.json({ cloud: { disabled: true } });
+      }
+      expect(url).toBe("http://127.0.0.1:11434/api/generate");
       const body = JSON.parse(String(init.body));
       expect(body.model).toBe("glm-ocr:latest");
       expect(body.prompt).toBe("Text Recognition:");
@@ -174,7 +178,10 @@ test.skipIf(!hasNativeRenderer)(
           text: "Gobbler OCR test\nLocal document processing.",
         },
       ]);
-      expect(provider).toHaveBeenCalledTimes(1);
+      expect(provider.mock.calls.map(([url]) => url)).toEqual([
+        "http://127.0.0.1:11434/api/status",
+        "http://127.0.0.1:11434/api/generate",
+      ]);
     } finally {
       await fs.rm(cache, { force: true });
     }
@@ -184,7 +191,12 @@ test.skipIf(!hasNativeRenderer)(
     expect((await readLocalOcr(data, [1]))[0].text).toContain(
       "Gobbler OCR test",
     );
-    expect(provider.mock.calls.length - before).toBe(2);
+    expect(provider.mock.calls.slice(before).map(([url]) => url)).toEqual([
+      "http://127.0.0.1:11434/api/status",
+      "http://127.0.0.1:11434/api/generate",
+      "http://127.0.0.1:11434/api/status",
+      "http://127.0.0.1:11434/api/generate",
+    ]);
     fallback = false;
     await expect(readLocalOcr(data, [1])).rejects.toMatchObject({
       issue: "ocr_incomplete",
@@ -197,6 +209,25 @@ test.skipIf(!hasNativeRenderer)(
       issue: "limits",
     });
     expect(provider.mock.calls.length).toBe(beforeInvalid);
+  },
+  30000,
+);
+
+test.skipIf(!hasNativeRenderer)(
+  "folder OCR sends no image when Ollama reports cloud features enabled",
+  async () => {
+    const data = await fs.readFile("tests/fixtures/scanned.pdf");
+    const provider = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ cloud: { disabled: false } }),
+    );
+    vi.stubGlobal("fetch", provider);
+    await expect(readLocalOcr(data, [1])).rejects.toMatchObject({
+      issue: "ocr_unavailable",
+    });
+    expect(provider).toHaveBeenCalledExactlyOnceWith(
+      "http://127.0.0.1:11434/api/status",
+      { redirect: "error", signal: expect.any(AbortSignal) },
+    );
   },
   30000,
 );
