@@ -201,7 +201,9 @@ test("the module library preserves PDF revisions and reads original pages and le
   });
   try {
     const openImageQuestion = page.getByRole("button", { name: "Ask about region image" });
+    await expect(openImageQuestion).toHaveAttribute("aria-expanded", "false");
     await openImageQuestion.click();
+    await expect(openImageQuestion).toHaveAttribute("aria-expanded", "true");
     await expect(imageQuestion.getByRole("heading")).toBeFocused();
     const crop = imageQuestion.getByRole("img", { name: "Preview of the selected region" });
     await expect(crop).toBeVisible();
@@ -245,6 +247,11 @@ test("the module library preserves PDF revisions and reads original pages and le
     await imageQuestion.getByRole("button", { name: "Close image question" }).click();
     await expect(imageQuestion).toHaveCount(0);
     await expect(openImageQuestion).toBeFocused();
+    await expect(openImageQuestion).toHaveAttribute("aria-expanded", "false");
+    await openImageQuestion.click();
+    await openImageQuestion.click();
+    await expect(imageQuestion).toHaveCount(0);
+    expect(imageRequests).toHaveLength(2);
   } finally {
     releaseCanceled();
   }
