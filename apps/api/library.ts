@@ -15,6 +15,7 @@ import { availableMaterial } from "../../packages/core/materials";
 import { libraryAnnotations } from "./library-annotations";
 import { libraryContext } from "./library-context";
 import { libraryText } from "./library-text";
+import { libraryTranslations } from "./library-translations";
 import { libraryVisual } from "./library-visual";
 
 type Environment = {
@@ -61,6 +62,7 @@ const uploadInput = z.object({
 export const library = new Hono<Environment>();
 library.route("/revisions", libraryAnnotations);
 library.route("/revisions", libraryContext);
+library.route("/revisions", libraryTranslations);
 library.route("/", libraryText);
 library.route("/", libraryVisual);
 

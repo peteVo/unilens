@@ -92,7 +92,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preAttempts = path.join(root, "pre-external-attempt-backups");
     const withoutAttempts = await createBackup(file, preAttempts, secrets, new Date("2026-09-30"));
     expect(withoutAttempts.counts).not.toHaveProperty("assistant_external_attempts");
-    for (const migration of migrations.filter((name) => name >= "0014_"))
+    for (const migration of migrations.filter((name) => name >= "0014_" && name < "0015_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preAttempts, fs.readdirSync(preAttempts)[0])))
       .toEqual(withoutAttempts);
@@ -103,6 +103,19 @@ test("online backups restore data and feed credentials, reject corruption and re
     };
     db.prepare("INSERT INTO assistant_external_attempts(ticket_id,user_id,attempted_at) VALUES (?,?,?)")
       .run(attempt.ticket_id, attempt.user_id, attempt.attempted_at);
+    const preTranslations = path.join(root, "pre-translation-backups");
+    const withoutTranslations = await createBackup(file, preTranslations, secrets, new Date("2026-09-30"));
+    expect(withoutTranslations.counts).not.toHaveProperty("library_page_translations");
+    for (const migration of migrations.filter((name) => name >= "0015_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preTranslations, fs.readdirSync(preTranslations)[0])))
+      .toEqual(withoutTranslations);
+    const sourceHash = createHash("sha256").update("Exercise source").digest("hex");
+    db.prepare(
+      `INSERT INTO library_page_translations
+       (revision_id,user_id,page,source_language,target_language,source_hash,status,text,preserved)
+       VALUES ('revision','u',1,'en','de',?,'ready','Übungsquelle',1)`,
+    ).run(sourceHash);
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -130,6 +143,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       library_annotations: 1,
       library_revision_text: 1,
       assistant_external_attempts: 1,
+      library_page_translations: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -160,6 +174,10 @@ test("online backups restore data and feed credentials, reject corruption and re
     expect(restored.prepare("SELECT pages FROM library_revision_text").get()?.pages)
       .toBe(indexedPages);
     expect(restored.prepare("SELECT * FROM assistant_external_attempts").get()).toEqual(attempt);
+    expect(restored.prepare("SELECT * FROM library_page_translations").get()).toMatchObject({
+      revision_id: "revision", user_id: "u", page: 1, source_language: "en", target_language: "de",
+      source_hash: sourceHash, status: "ready", text: "Übungsquelle", preserved: 1,
+    });
     restored.close();
     const manifestFile = path.join(latest, "manifest.json");
     const manifest = fs.readFileSync(manifestFile, "utf8");
