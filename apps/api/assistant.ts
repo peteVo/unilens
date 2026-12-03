@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  localOllamaOrigin,
+  requireLocalOllama,
+} from "../../packages/core/local-ollama";
 import type { CourseAnswer, Passage } from "../../packages/core/materials";
 
 export async function answerCourse(
@@ -9,9 +13,10 @@ export async function answerCourse(
   callerSignal?: AbortSignal,
 ): Promise<CourseAnswer> {
   if (!passages.length) return { answer: "", supported: false, citations: [] };
+  await requireLocalOllama(callerSignal);
   const deadline = AbortSignal.timeout(90000);
   const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
-  const response = await fetch("http://127.0.0.1:11434/api/chat", {
+  const response = await fetch(localOllamaOrigin + "/api/chat", {
     method: "POST",
     redirect: "manual",
     signal,

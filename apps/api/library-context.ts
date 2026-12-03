@@ -7,6 +7,7 @@ import {
   type LibraryContextAnswer,
 } from "../../packages/core/library-context";
 import { libraryTextPageChars } from "../../packages/core/library-text";
+import { OllamaCloudStatusError } from "../../packages/core/local-ollama";
 import { answerInput, type Passage } from "../../packages/core/materials";
 import { answerCourse } from "./assistant";
 
@@ -102,6 +103,8 @@ libraryContext.post("/:revision/ask", async (c) => {
       })),
     });
   } catch (error) {
+    if (error instanceof OllamaCloudStatusError)
+      return c.json({ error: error.message }, 503);
     if (error instanceof TypeError ||
         (error instanceof Error && (error.message === "Local AI unavailable" ||
           error.name === "TimeoutError" || error.name === "AbortError")))

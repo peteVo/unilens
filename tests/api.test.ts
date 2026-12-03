@@ -64,6 +64,8 @@ const env = () => ({
   FEED_SECRET: "unit-test-feed-secret-at-least-32",
   APP_ORIGIN: "http://localhost:5173",
 });
+const ollamaStatusUrl = "http://127.0.0.1:11434/api/status";
+const ollamaPrivacyError = "Start Ollama with cloud features disabled and try again.";
 async function request(
   path: string,
   method = "GET",
@@ -149,13 +151,18 @@ describe("private PDF library", () => {
       }, { ...env(), LOCAL_AI_MODEL: "fixture-local" });
     }
     const provider = vi.fn<typeof fetch>().mockRejectedValue(new Error("Unexpected inference"));
+    const cloudStatus = vi.fn<typeof fetch>().mockImplementation(async () =>
+      Response.json({ cloud: { disabled: true } }),
+    );
     function reply(answer: string, citations: unknown[], supported = true) {
       provider.mockResolvedValueOnce(Response.json({
         done: true,
         message: { content: JSON.stringify({ answer, supported, citations }) },
       }));
     }
-    vi.stubGlobal("fetch", provider);
+    vi.stubGlobal("fetch", (...args: Parameters<typeof fetch>) =>
+      (args[0] === ollamaStatusUrl ? cloudStatus : provider)(...args),
+    );
     try {
       expect((await ask()).status).toBe(404);
       const uploadPath = `/library/uploads/${upload.revision_id}`;
@@ -192,6 +199,17 @@ describe("private PDF library", () => {
         expect(await response.json()).toEqual(declined);
       }
       expect((await request(`${revision}/ask`, "POST", question, owner)).status).toBe(503);
+      expect(cloudStatus).not.toHaveBeenCalled();
+      expect(provider).not.toHaveBeenCalled();
+
+      cloudStatus.mockResolvedValueOnce(Response.json({ cloud: { disabled: false } }));
+      const blocked = await ask();
+      expect(blocked.status).toBe(503);
+      expect(await blocked.json()).toEqual({ error: ollamaPrivacyError });
+      expect(cloudStatus).toHaveBeenCalledTimes(1);
+      expect(cloudStatus).toHaveBeenCalledWith(
+        ollamaStatusUrl, { redirect: "error", signal: expect.any(AbortSignal) },
+      );
       expect(provider).not.toHaveBeenCalled();
 
       const markedAnswer = "Die Messung startet mit zwei Signalen [1].";
@@ -261,6 +279,7 @@ describe("private PDF library", () => {
       controller.abort();
       expect((await cancelled).status).toBe(503);
       expect(provider).toHaveBeenCalledTimes(7);
+      expect(cloudStatus).toHaveBeenCalledTimes(8);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -1844,9 +1863,11 @@ it("stores module material once, isolates owners, and asks local AI only with ow
       )
     ).status,
   ).toBe(503);
-  const provider = vi.fn(async (url: string, init?: RequestInit) => {
+  const provider = vi.fn<typeof fetch>(async (url, init) => {
+    if (url === ollamaStatusUrl)
+      return Response.json({ cloud: { disabled: true } });
     expect(init?.redirect).toBe("manual");
-    if (url.endsWith("/api/tags"))
+    if (url === "http://127.0.0.1:11434/api/tags")
       return Response.json({ models: [{ name: "test-local" }] });
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
     expect(JSON.parse(String(init?.body)).messages[1].content).toContain(
@@ -1866,56 +1887,53 @@ it("stores module material once, isolates owners, and asks local AI only with ow
       },
     });
   });
-  vi.stubGlobal("fetch", provider);
-  try {
-    const response = await app.request(
+  const bindings = { ...env(), LOCAL_AI_MODEL: "test-local" };
+  const checkStatus = () => app.request(
+    "http://localhost:8787/api/assistant/status",
+    { headers: { Cookie: one } },
+    bindings,
+  );
+  const ask = (question = "How does TCP work?", language = "en", cookie = one) =>
+    app.request(
       "http://localhost:8787/api/assistant/ask",
       {
         method: "POST",
         headers: {
           Origin: "http://localhost:5173",
-          Cookie: one,
+          Cookie: cookie,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          course_id: c.id,
-          question: "How does TCP provide reliable delivery?",
-          language: "de",
-        }),
+        body: JSON.stringify({ course_id: c.id, question, language }),
       },
-      { ...env(), LOCAL_AI_MODEL: "test-local" },
+      bindings,
     );
+  vi.stubGlobal("fetch", provider);
+  try {
+    expect((await ask("How does TCP work?", "en", two)).status).toBe(404);
+    expect(await (await ask("Where is the chemistry laboratory?")).json()).toEqual({
+      answer: "", supported: false, citations: [],
+    });
+    expect(provider).not.toHaveBeenCalled();
+
+    const response = await ask("How does TCP provide reliable delivery?", "de");
     expect(response.status).toBe(200);
     expect(((await response.json()) as any).citations[0]).toMatchObject({
       page: 3,
       name: "TCP notes",
     });
-    const status = await app.request(
-      "http://localhost:8787/api/assistant/status",
-      { headers: { Cookie: one } },
-      { ...env(), LOCAL_AI_MODEL: "test-local" },
-    );
+    const status = await checkStatus();
+    expect(status.status).toBe(200);
     expect(await status.json()).toEqual({ ready: true, model: "test-local" });
-    expect(provider).toHaveBeenCalledTimes(2);
-    const ask = () =>
-      app.request(
-        "http://localhost:8787/api/assistant/ask",
-        {
-          method: "POST",
-          headers: {
-            Origin: "http://localhost:5173",
-            Cookie: one,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            course_id: c.id,
-            question: "How does TCP work?",
-          }),
-        },
-        { ...env(), LOCAL_AI_MODEL: "test-local" },
-      );
-    vi.stubGlobal("fetch", async () =>
-      Response.json({
+    expect(provider.mock.calls.map(([url]) => url)).toEqual([
+      ollamaStatusUrl,
+      "http://127.0.0.1:11434/api/chat",
+      ollamaStatusUrl,
+      "http://127.0.0.1:11434/api/tags",
+    ]);
+
+    provider.mockImplementation(async (url) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
+      return Response.json({
         done: true,
         message: {
           content: JSON.stringify({
@@ -1924,19 +1942,43 @@ it("stores module material once, isolates owners, and asks local AI only with ow
             citations: [{ id: "1", quote: "This is an invented quotation." }],
           }),
         },
-      }),
-    );
+      });
+    });
     const rejected = await ask();
     expect(rejected.status).toBe(502);
     expect(((await rejected.json()) as any).error).toContain(
       "No answer was shown",
     );
-    vi.stubGlobal("fetch", async () => {
+    provider.mockImplementation(async (url) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
       throw new TypeError("fetch failed");
     });
     const offline = await ask();
     expect(offline.status).toBe(502);
     expect(((await offline.json()) as any).error).toContain("Start Ollama");
+
+    const unsafeStatusResponses = [
+      () => new Response(null, { status: 404 }),
+      () => Response.json({}),
+      () => Response.json({ cloud: { disabled: false } }),
+      () => Response.json({ cloud: { disabled: "true" } }),
+      () => new Response("{malformed json"),
+      () => new Response(null, { status: 302, headers: { Location: "https://example.test/status" } }),
+      () => { throw new DOMException("Fixture timeout", "TimeoutError"); },
+    ];
+    for (const unsafeStatusResponse of unsafeStatusResponses) {
+      provider.mockReset().mockImplementation(async () => unsafeStatusResponse());
+      const readiness = await checkStatus();
+      expect(readiness.status).toBe(200);
+      expect(await readiness.json()).toEqual({ ready: false, error: ollamaPrivacyError });
+      const blocked = await ask();
+      expect(blocked.status).toBe(503);
+      expect(await blocked.json()).toEqual({ error: ollamaPrivacyError });
+      expect(provider.mock.calls).toEqual([
+        [ollamaStatusUrl, { redirect: "error", signal: expect.any(AbortSignal) }],
+        [ollamaStatusUrl, { redirect: "error", signal: expect.any(AbortSignal) }],
+      ]);
+    }
   } finally {
     vi.unstubAllGlobals();
   }

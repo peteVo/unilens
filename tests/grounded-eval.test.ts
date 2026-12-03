@@ -13,6 +13,8 @@ import {
 
 const model = "fixture-model";
 const provider = vi.fn<typeof fetch>();
+const cloudStatus = vi.fn<typeof fetch>();
+const statusUrl = "http://127.0.0.1:11434/api/status";
 const calibration = courseMaterials.filter(
   (material) => material.course_id === calibrationCourse,
 );
@@ -20,7 +22,12 @@ const noAnswer = { answer: "", supported: false, citations: [] };
 
 beforeEach(() => {
   provider.mockReset().mockRejectedValue(new Error("Unexpected provider call"));
-  vi.stubGlobal("fetch", provider);
+  cloudStatus.mockReset().mockImplementation(async () =>
+    Response.json({ cloud: { disabled: true } }),
+  );
+  vi.stubGlobal("fetch", (...args: Parameters<typeof fetch>) =>
+    (args[0] === statusUrl ? cloudStatus : provider)(...args),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,6 +61,10 @@ test.each(supportedQuestions)(
       citations: [{ ...source, quote }],
     });
 
+    expect(cloudStatus).toHaveBeenCalledTimes(1);
+    expect(cloudStatus).toHaveBeenCalledWith(statusUrl, {
+      redirect: "error", signal: expect.any(AbortSignal),
+    });
     expect(provider).toHaveBeenCalledTimes(1);
     const [url, init] = provider.mock.calls[0];
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
@@ -119,6 +130,7 @@ test("does not call the provider when evidence exists only in another module", a
   const passages = selectPassages(calibration, fieldQuestion);
   expect(passages).toEqual([]);
   expect(await answerCourse(model, fieldQuestion, "en", passages)).toEqual(noAnswer);
+  expect(cloudStatus).not.toHaveBeenCalled();
   expect(provider).not.toHaveBeenCalled();
 });
 

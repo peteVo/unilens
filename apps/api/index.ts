@@ -24,6 +24,11 @@ import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes } from "../../packages/core/library";
 import { localQueries } from "./local-queries";
 import {
+  localOllamaOrigin,
+  OllamaCloudStatusError,
+  requireLocalOllama,
+} from "../../packages/core/local-ollama";
+import {
   scheduleKind,
   type CalendarAnswer,
 } from "../../packages/core/schedule";
@@ -889,7 +894,8 @@ app.delete("/api/materials/:id", async (c) => {
 app.get("/api/assistant/status", async (c) => {
   if (!c.env.LOCAL_AI_MODEL) return c.json({ ready: false });
   try {
-    const r = await fetch("http://127.0.0.1:11434/api/tags", {
+    await requireLocalOllama(c.req.raw.signal);
+    const r = await fetch(localOllamaOrigin + "/api/tags", {
       redirect: "manual",
       signal: AbortSignal.timeout(3000),
     });
@@ -901,7 +907,9 @@ app.get("/api/assistant/status", async (c) => {
       ready: data.models.some((m) => m.name === c.env.LOCAL_AI_MODEL),
       model: c.env.LOCAL_AI_MODEL,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof OllamaCloudStatusError)
+      return c.json({ ready: false, error: error.message });
     return c.json({ ready: false });
   }
 });
@@ -981,6 +989,8 @@ app.post("/api/assistant/ask", async (c) => {
       ),
     );
   } catch (error) {
+    if (error instanceof OllamaCloudStatusError)
+      return c.json({ error: error.message }, 503);
     return c.json(
       {
         error:
