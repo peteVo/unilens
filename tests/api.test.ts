@@ -1893,8 +1893,9 @@ it("stores module material once, isolates owners, and asks local AI only with ow
     { headers: { Cookie: one } },
     bindings,
   );
-  const ask = (question = "How does TCP work?", language = "en", cookie = one) =>
-    app.request(
+  const ask = (
+    question = "How does TCP work?", language = "en", cookie = one, signal?: AbortSignal,
+  ) => app.request(
       "http://localhost:8787/api/assistant/ask",
       {
         method: "POST",
@@ -1904,6 +1905,7 @@ it("stores module material once, isolates owners, and asks local AI only with ow
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ course_id: c.id, question, language }),
+        signal,
       },
       bindings,
     );
@@ -1979,6 +1981,27 @@ it("stores module material once, isolates owners, and asks local AI only with ow
         [ollamaStatusUrl, { redirect: "manual", signal: expect.any(AbortSignal) }],
       ]);
     }
+
+    const controller = new AbortController();
+    let reachedProvider!: (signal: AbortSignal) => void;
+    const providerStarted = new Promise<AbortSignal>((resolve) => {
+      reachedProvider = resolve;
+    });
+    provider.mockReset().mockImplementation(async (url, init) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
+      expect(url).toBe("http://127.0.0.1:11434/api/chat");
+      const signal = init?.signal;
+      if (!signal) throw new Error("Missing provider signal");
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        reachedProvider(signal);
+      });
+    });
+    const pending = ask("How does TCP work?", "en", one, controller.signal);
+    const providerSignal = await providerStarted;
+    controller.abort();
+    expect(providerSignal.aborted).toBe(true);
+    expect((await pending).ok).toBe(false);
   } finally {
     vi.unstubAllGlobals();
   }

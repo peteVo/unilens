@@ -986,6 +986,7 @@ app.post("/api/assistant/ask", async (c) => {
         v.question,
         v.language,
         passages,
+        c.req.raw.signal,
       ),
     );
   } catch (error) {

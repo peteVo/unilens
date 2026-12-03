@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Course } from "../../../packages/core/index";
 import type { DocumentPage } from "../../../packages/core/deadlines";
 import type {
@@ -33,7 +33,7 @@ export function Assistant({
   items: Item[];
   signedIn: boolean;
   language: string;
-  request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
+  request: <T>(path: string, method?: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
   review: (candidate: MaterialCandidate & { target_id?: string }) => void;
   showSources: () => void;
   openCitation: (courseId: string, materialId: string, page: number | null) => void;
@@ -53,6 +53,12 @@ export function Assistant({
     [text, setText] = useState(""),
     [pages, setPages] = useState<DocumentPage[]>([]);
   const [answer, setAnswer] = useState<CourseAnswer | null>(null);
+  const activeQuestion = useRef<AbortController | null>(null);
+  const questionInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => () => {
+    activeQuestion.current?.abort();
+    activeQuestion.current = null;
+  }, []);
   async function refresh() {
     const [library, files] = await Promise.all([
       request<SyncedMaterialSummary[]>("/materials"),
@@ -122,6 +128,37 @@ export function Assistant({
   );
   const attention = issues.filter((f) => !pending.includes(f));
   const calendarQuestion = scheduleKind(question);
+  const canAsk = !busy && course !== "" && question.trim() !== "" &&
+    (calendarQuestion !== null || ready);
+  async function ask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canAsk || activeQuestion.current) return;
+    const controller = new AbortController();
+    activeQuestion.current = controller;
+    setBusy("asking");
+    setAnswer(null);
+    setError("");
+    setNotice("");
+    try {
+      const result = await request<CourseAnswer>(
+        "/assistant/ask", "POST", { course_id: course, question, language }, controller.signal,
+      );
+      if (activeQuestion.current === controller) setAnswer(result);
+    } catch (error) {
+      if (activeQuestion.current === controller) setError((error as Error).message);
+    } finally {
+      if (activeQuestion.current === controller) {
+        activeQuestion.current = null;
+        setBusy("");
+      }
+    }
+  }
+  function cancelQuestion() {
+    activeQuestion.current?.abort();
+    activeQuestion.current = null;
+    setBusy("");
+    requestAnimationFrame(() => questionInput.current?.focus());
+  }
   return (
     <div className="assistant-layout">
       <section className="assistant-workspace">
@@ -176,31 +213,11 @@ export function Assistant({
             </button>
           </div>
         </div>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy("asking");
-            setAnswer(null);
-            setError("");
-            setNotice("");
-            try {
-              setAnswer(
-                await request<CourseAnswer>("/assistant/ask", "POST", {
-                  course_id: course,
-                  question,
-                  language,
-                }),
-              );
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy("");
-            }
-          }}
-        >
+        <form onSubmit={ask}>
           <label>
             {tx("Your question")}
             <textarea
+              ref={questionInput}
               rows={4}
               required
               maxLength={2000}
@@ -212,23 +229,22 @@ export function Assistant({
               }}
             />
           </label>
-          <button
-            className="primary"
-            disabled={
-              !!busy ||
-              !course ||
-              !question.trim() ||
-              (!calendarQuestion && !ready)
-            }
-          >
-            {busy === "asking"
-              ? tx(
-                  calendarQuestion
-                    ? "Checking saved calendar…"
-                    : "Reading your material…",
-                )
-              : tx(calendarQuestion ? "Check saved calendar" : "Ask local AI")}
-          </button>
+          <div className="field-row">
+            <button type="submit" className="primary" disabled={!canAsk}>
+              {busy === "asking"
+                ? tx(
+                    calendarQuestion
+                      ? "Checking saved calendar…"
+                      : "Reading your material…",
+                  )
+                : tx(calendarQuestion ? "Check saved calendar" : "Ask local AI")}
+            </button>
+            {busy === "asking" && (
+              <button type="button" className="text-button" onClick={cancelQuestion} autoFocus>
+                {tx("Cancel question")}
+              </button>
+            )}
+          </div>
         </form>
         {busy === "asking" && !calendarQuestion && (
           <p role="status" className="small muted">
