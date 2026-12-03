@@ -1,4 +1,68 @@
 {
+  "Preview for OpenAI": {
+    "de": "Vorschau für OpenAI",
+    "vi": "Xem trước nội dung gửi OpenAI"
+  },
+  "Review an OpenAI question": {
+    "de": "OpenAI-Anfrage prüfen",
+    "vi": "Xem lại câu hỏi gửi OpenAI"
+  },
+  "Preparing the review on this device…": {
+    "de": "Die Vorschau wird auf diesem Gerät vorbereitet…",
+    "vi": "Đang chuẩn bị bản xem trước trên thiết bị này…"
+  },
+  "No course excerpts match this question.": {
+    "de": "Zu dieser Frage wurden keine passenden Kursauszüge gefunden.",
+    "vi": "Không có đoạn trích nào trong học phần phù hợp với câu hỏi này."
+  },
+  "If you send this request, OpenAI will receive the exact question and excerpt text shown below. OpenAI’s API policies apply, and your API account may be charged.": {
+    "de": "Wenn du die Anfrage sendest, erhält OpenAI genau die unten angezeigte Frage und die Texte der Auszüge. Es gelten die API-Richtlinien von OpenAI und für dein API-Konto können Kosten anfallen.",
+    "vi": "Nếu bạn gửi yêu cầu, OpenAI sẽ nhận đúng câu hỏi và văn bản trích dẫn hiển thị dưới đây. Yêu cầu này tuân theo chính sách API của OpenAI và tài khoản API của bạn có thể bị tính phí."
+  },
+  "Question to send": {
+    "de": "Frage zum Senden",
+    "vi": "Câu hỏi sẽ gửi"
+  },
+  "Excerpts to send": {
+    "de": "Auszüge zum Senden",
+    "vi": "Các đoạn trích sẽ gửi"
+  },
+  "Send question and excerpts to OpenAI": {
+    "de": "Frage und Auszüge an OpenAI senden",
+    "vi": "Gửi câu hỏi và các đoạn trích đến OpenAI"
+  },
+  "Dismiss OpenAI review": {
+    "de": "OpenAI-Vorschau schließen",
+    "vi": "Đóng bản xem trước cho OpenAI"
+  },
+  "Waiting for OpenAI…": {
+    "de": "Warte auf OpenAI…",
+    "vi": "Đang chờ OpenAI…"
+  },
+  "Stop waiting for OpenAI": {
+    "de": "Warten auf OpenAI beenden",
+    "vi": "Ngừng chờ OpenAI"
+  },
+  "Could not prepare an OpenAI review. Try previewing again.": {
+    "de": "Die OpenAI-Vorschau konnte nicht vorbereitet werden. Öffne die Vorschau erneut.",
+    "vi": "Không thể chuẩn bị bản xem trước cho OpenAI. Hãy xem trước lại."
+  },
+  "This review is no longer valid. Preview again before sending.": {
+    "de": "Diese Vorschau ist nicht mehr gültig. Rufe vor dem Senden eine neue Vorschau auf.",
+    "vi": "Bản xem trước này không còn hợp lệ. Hãy xem trước lại trước khi gửi."
+  },
+  "OpenAI request limit reached. Try again later.": {
+    "de": "Das Anfragelimit für OpenAI ist erreicht. Versuche es später erneut.",
+    "vi": "Đã đạt giới hạn yêu cầu đến OpenAI. Hãy thử lại sau."
+  },
+  "OpenAI did not return an answer. Preview again before sending another request.": {
+    "de": "OpenAI hat keine Antwort geliefert. Prüfe eine neue Vorschau, bevor du eine weitere Anfrage sendest.",
+    "vi": "OpenAI không trả về câu trả lời. Hãy xem trước lại trước khi gửi yêu cầu khác."
+  },
+  "OpenAI answer": {
+    "de": "Antwort von OpenAI",
+    "vi": "Câu trả lời từ OpenAI"
+  },
   "Start Ollama with cloud features disabled and try again.": {
     "de": "Starte Ollama mit deaktivierten Cloud-Funktionen und versuche es erneut.",
     "vi": "Hãy khởi động Ollama với các tính năng đám mây đã tắt rồi thử lại."
