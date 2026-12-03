@@ -287,6 +287,25 @@ describe("private PDF library", () => {
     expect(await (await request(url, "GET", undefined, owner)).json()).toMatchObject({
       documents: [{ id, kind: "material", available: false, revisions: [] }],
     });
+    sqlite.prepare(
+      "INSERT INTO sources (id,user_id,name,kind) SELECT 'folder',user_id,'Fixture folder','folder' FROM materials WHERE id=?",
+    ).run(id);
+    const attach = sqlite.prepare(
+      `INSERT INTO material_files (user_id,source_id,relative_path,material_id,file_hash,state)
+       SELECT user_id,'folder',?,id,?,'available' FROM materials WHERE id=?`,
+    );
+    const sha256 = "a".repeat(64);
+    attach.run("sample.pdf", sha256, id);
+    attach.run("copy.pdf", sha256, id);
+    expect(await (await request(url, "GET", undefined, owner)).json()).toMatchObject({
+      documents: [{ id, available: true, mapped_sha256: sha256 }],
+    });
+    attach.run("different.pdf", "b".repeat(64), id);
+    const ambiguous = await (await request(url, "GET", undefined, owner)).json() as {
+      documents: { mapped_sha256?: string; available: boolean }[];
+    };
+    expect(ambiguous.documents[0].available).toBe(true);
+    expect(ambiguous.documents[0].mapped_sha256).toBeUndefined();
   });
 });
 

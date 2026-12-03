@@ -2,6 +2,7 @@ import {
   libraryMaxPdfBytes,
   libraryMaxPdfPages,
   libraryPartBytes,
+  mappedPdfMaxBytes,
   type LibraryRevision,
   type LibraryUpload,
 } from "../../../packages/core/library";
@@ -103,6 +104,28 @@ export async function readLibraryPdf(revision: LibraryRevision, signal: AbortSig
   }
   if ((await digest(bytes)) !== revision.sha256)
     throw new Error("Invalid PDF checksum");
+  signal.throwIfAborted();
+  return bytes;
+}
+
+export async function readMappedPdf(
+  materialId: string,
+  sha256: string,
+  signal: AbortSignal,
+) {
+  const response = await libraryResponse(
+    "/mapped/" + encodeURIComponent(materialId) + "/original",
+    { signal, headers: { "X-UniLens-Expected-SHA256": sha256 } },
+  );
+  const length = Number(response.headers.get("Content-Length"));
+  const expected = response.headers.get("X-UniLens-Original-SHA256") ?? "";
+  if (!Number.isInteger(length) || length < 1 || length > mappedPdfMaxBytes ||
+      expected !== sha256)
+    throw new Error("Missing mapped PDF identity");
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length !== length || (await digest(bytes)) !== expected)
+    throw new Error("Mapped PDF does not match the indexed file");
   signal.throwIfAborted();
   return bytes;
 }
