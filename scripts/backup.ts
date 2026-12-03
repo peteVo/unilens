@@ -8,14 +8,15 @@ import { crypt } from "../apps/api/security";
 import { validateFeed } from "../packages/core/index";
 import { libraryPartBytes } from "../packages/core/library";
 
-const libraryTables = [
+const additiveTables = [
   "library_documents",
   "library_revisions",
   "library_parts",
   "library_annotations",
   "library_revision_text",
+  "assistant_external_attempts",
 ];
-const optionalTables = ["actions", "materials", "material_files", ...libraryTables];
+const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [
   "users",
   "courses",
@@ -113,8 +114,8 @@ export async function verifyBackup(directory: string) {
       assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
       for (const table of tables) {
         if (optionalTables.includes(table) && !(table in manifest.counts)) {
-          if (libraryTables.includes(table))
-            assert(!hasTable(db, table), "PDF table missing from backup manifest");
+          if (additiveTables.includes(table))
+            assert(!hasTable(db, table), "Backup manifest is missing " + table);
           continue;
         }
         assert.equal(

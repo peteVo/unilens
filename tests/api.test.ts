@@ -3,10 +3,12 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
+import { decodeJwt } from "jose";
 import { app } from "../apps/api/index";
 import { syncFeed, checkSources } from "../apps/api/sync";
 import { crypt, hash } from "../apps/api/security";
 import { berlinDay } from "../packages/core/index";
+import type { ExternalCourseInput, ExternalCourseReview } from "../packages/core/external-course";
 import {
   libraryPartBytes,
   libraryMaxPdfBytes,
@@ -110,6 +112,212 @@ const item = {
   kind: "assignment",
   starts_at: "2026-10-20T14:00:00.000Z",
 };
+
+describe("external course answer consent", () => {
+  const vendor = "https://api.openai.com/v1/responses";
+  const config = { COURSE_OPENAI_API_KEY: "fixture-course-key", COURSE_OPENAI_MODEL: "fixture-course-model" };
+  const origin = "http://localhost:5173";
+  const question = "Was berechnet Dijkstra?";
+  const reviewedText = "Dijkstra berechnet kürzeste Wege für nichtnegative Kantengewichte.";
+  const sourceName = "Privater Kurstitel.pdf";
+  const sourceUrl = "https://example.test/course-source";
+  const sourcePages = [{ page: 4, text: reviewedText, ocr: true }];
+
+  function external(
+    path: "status" | "preview" | "ask",
+    cookie: string,
+    body?: unknown,
+    bindings: Partial<Record<
+      "COURSE_OPENAI_API_KEY" | "COURSE_OPENAI_MODEL" | "OPENAI_API_KEY" | "OPENAI_MODEL", string
+    >> = config,
+    requestOrigin = origin,
+  ) {
+    return app.request("http://localhost:8787/api/assistant/external/" + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { Cookie: cookie, Origin: requestOrigin, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }, { ...env(), ...bindings });
+  }
+
+  async function material(cookie: string, name: string, course?: string, text = reviewedText) {
+    let course_id = course;
+    if (!course_id) {
+      const made = await request("/courses", "POST", { name }, cookie);
+      expect(made.status).toBe(201);
+      course_id = (await made.json() as { id: string }).id;
+    }
+    const imported = await request("/materials", "POST", {
+      course_id, name, source_url: sourceUrl, pages: [{ ...sourcePages[0], text }],
+    }, cookie);
+    expect(imported.status).toBe(201);
+    const { id } = await imported.json() as { id: string };
+    return { course_id, id };
+  }
+
+  async function preview(cookie: string, input: ExternalCourseInput) {
+    const response = await external("preview", cookie, input);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const review = await response.json() as ExternalCourseReview;
+    if (review.kind !== "review") throw new Error("Missing synthetic review");
+    return review;
+  }
+
+  function providerResponse(result: unknown) {
+    return Response.json({
+      status: "completed",
+      output: [{
+        type: "message", role: "assistant", status: "completed",
+        content: [{ type: "output_text", text: JSON.stringify(result) }],
+      }],
+    });
+  }
+
+  it("binds exact owner evidence, model and question to private, expiring, single-use consent", async () => {
+    const owner = await account();
+    const outsider = await account("other-external@example.test");
+    const { course_id, id } = await material(owner, sourceName);
+    const otherModule = await material(owner, "Other module PDF", undefined, "Dijkstra in a different module.");
+    await material(outsider, "Another owner's PDF", undefined, "Dijkstra in another account.");
+    const unavailable = await material(owner, "Unavailable PDF", course_id, "Dijkstra in an unavailable file.");
+    sqlite.prepare("UPDATE materials SET managed=1 WHERE id=?").run(unavailable.id);
+    const input: ExternalCourseInput = { course_id, question, language: "de" };
+    let result: unknown = { answer: "Dijkstra berechnet kürzeste Wege [1].", supported: true, citations: [{ id: "1" }] };
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      expect(url).toBe(vendor);
+      return providerResponse(result);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      expect((await external("status", "")).status).toBe(401);
+      expect(await (await external("status", owner)).json()).toEqual({ enabled: true });
+      for (const bindings of [
+        { COURSE_OPENAI_MODEL: config.COURSE_OPENAI_MODEL },
+        { COURSE_OPENAI_API_KEY: config.COURSE_OPENAI_API_KEY },
+        { OPENAI_API_KEY: "legacy-key", OPENAI_MODEL: "legacy-model" },
+      ]) {
+        expect(await (await external("status", owner, undefined, bindings)).json()).toEqual({ enabled: false });
+        expect((await external("preview", owner, input, bindings)).status).toBe(503);
+      }
+      expect((await external("preview", outsider, input)).status).toBe(404);
+      expect((await external("preview", owner, input, config, "https://example.test")).status).toBe(403);
+      expect(await (await external("preview", owner, { ...input, question: "Where is the chemistry lab?" })).json())
+        .toEqual({ kind: "unsupported" });
+      const review = await preview(owner, { ...input, question: " " + question + " " });
+      expect(review.question).toBe(question);
+      expect(review.excerpts).toEqual([{ id: "1", text: reviewedText, name: sourceName, page: 4 }]);
+      const payload = decodeJwt(review.ticket);
+      expect(Object.keys(payload).sort()).toEqual(["digest", "exp", "iat", "iss", "jti", "sub"]);
+      expect(payload.exp! - payload.iat!).toBe(300);
+      expect(new Date(payload.exp! * 1000).toISOString()).toBe(review.expires_at);
+      for (const raw of [question, reviewedText, sourceName, sourceUrl, course_id, config.COURSE_OPENAI_MODEL])
+        expect(JSON.stringify(payload)).not.toContain(raw);
+
+      const consent = { ...input, consent: true, ticket: review.ticket };
+      expect((await external("ask", "", consent)).status).toBe(401);
+      expect((await external("ask", outsider, consent)).status).toBe(409);
+      expect((await external("ask", owner, { ...consent, consent: false })).status).toBe(400);
+      expect((await external("ask", owner, { ...consent, consent: undefined })).status).toBe(400);
+      for (const altered of [
+        { ...consent, ticket: "untrusted." + review.ticket },
+        { ...consent, ticket: owner.split("=")[1] },
+        { ...consent, language: "en" },
+        { ...consent, question: "Was zeigt Dijkstra?" },
+        { ...consent, course_id: otherModule.course_id },
+      ]) expect((await external("ask", owner, altered)).status).toBe(409);
+      expect((await external("ask", owner, consent, { ...config, COURSE_OPENAI_MODEL: "changed-model" })).status).toBe(409);
+      sqlite.prepare("UPDATE materials SET pages=? WHERE id=?")
+        .run(JSON.stringify([{ ...sourcePages[0], text: reviewedText + " Geänderte Quelle." }]), id);
+      expect((await external("ask", owner, consent)).status).toBe(409);
+      sqlite.prepare("UPDATE materials SET pages=? WHERE id=?").run(JSON.stringify(sourcePages), id);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date(review.expires_at));
+        expect((await external("ask", owner, consent)).status).toBe(409);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM assistant_external_attempts").get()?.n).toBe(0);
+
+      const reply = await external("ask", owner, consent);
+      expect(reply.status).toBe(200);
+      expect(reply.headers.get("Cache-Control")).toBe("no-store");
+      expect(await reply.json()).toEqual({
+        supported: true,
+        answer: "Dijkstra berechnet kürzeste Wege [1].",
+        citations: [{ id: "1", material_id: id, name: sourceName, source_url: sourceUrl, page: 4,
+          text: reviewedText, quote: reviewedText, ocr: true }],
+      });
+      expect((await external("ask", owner, consent)).status).toBe(409);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      const [url, init] = fetcher.mock.calls[0];
+      expect(url).toBe(vendor);
+      const sent = JSON.parse(String(init?.body));
+      expect(sent).toMatchObject({ model: config.COURSE_OPENAI_MODEL, store: false });
+      expect(JSON.parse(sent.input[1].content)).toEqual({
+        question: review.question,
+        excerpts: [{ id: "1", text: review.excerpts[0].text, material_id: "", name: "", page: null, source_url: "" }],
+      });
+      for (const privateValue of [sourceName, sourceUrl, course_id, id, owner, review.ticket])
+        expect(String(init?.body)).not.toContain(privateValue);
+
+      result = { answer: "Aussage [7]", supported: true, citations: [{ id: "7" }] };
+      const newReview = await preview(owner, input);
+      expect((await external("ask", owner, { ...consent, ticket: newReview.ticket })).status).toBe(502);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM assistant_external_attempts").get()?.n).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("claims a ticket once and limits concurrent attempts per account over a rolling day", async () => {
+    const owner = await account();
+    const outsider = await account("other-external-budget@example.test");
+    const { course_id } = await material(owner, sourceName);
+    const other = await material(outsider, "Separate notes");
+    const input: ExternalCourseInput = { course_id, question, language: "de" };
+    const user = sqlite.prepare("SELECT user_id FROM courses WHERE id=?").get(course_id)!.user_id;
+    const expired = "ebc8d0d5-470c-4a2d-b133-a7c9a9959b82";
+    sqlite.prepare("INSERT INTO assistant_external_attempts(ticket_id,user_id,attempted_at) VALUES (?,?,?)")
+      .run(expired, user, Date.now() - 24 * 60 * 60 * 1000 - 1);
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      expect(url).toBe(vendor);
+      return providerResponse({ answer: "", supported: false, citations: [] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const ask = (ticket: string) => external("ask", owner, { ...input, ticket, consent: true });
+      const { ticket } = await preview(owner, input);
+      const duplicates = await Promise.all([ask(ticket), ask(ticket)]);
+      expect(duplicates.map((response) => response.status).sort()).toEqual([200, 409]);
+      expect(sqlite.prepare("SELECT 1 FROM assistant_external_attempts WHERE ticket_id=?").get(expired)).toBeUndefined();
+      const reviews = await Promise.all(Array.from({ length: 3 }, () => preview(owner, input)));
+      const attempts = await Promise.all(reviews.map(({ ticket }) => ask(ticket)));
+      expect(attempts.map((response) => response.status).sort()).toEqual([200, 200, 429]);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+
+      const otherInput = { ...input, course_id: other.course_id };
+      const otherReview = await preview(outsider, otherInput);
+      const otherAnswer = await external("ask", outsider, { ...otherInput, ticket: otherReview.ticket, consent: true });
+      expect(otherAnswer.status).toBe(200);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM assistant_external_attempts WHERE user_id=?").get(user)?.n)
+        .toBe(3);
+
+      const oldest = decodeJwt(ticket).jti!;
+      sqlite.prepare("UPDATE assistant_external_attempts SET attempted_at=? WHERE ticket_id=?")
+        .run(Date.now() - 24 * 60 * 60 * 1000 - 1, oldest);
+      const retry = await preview(owner, input);
+      expect((await ask(retry.ticket)).status).toBe(200);
+      expect(fetcher).toHaveBeenCalledTimes(5);
+      expect(sqlite.prepare("SELECT 1 FROM assistant_external_attempts WHERE ticket_id=?").get(oldest)).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("private PDF library", () => {
   it("uses only an authorized ready visual region and a bounded PNG with the configured local model", async () => {
