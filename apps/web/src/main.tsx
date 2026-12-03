@@ -63,11 +63,13 @@ async function api<T = Record<string, any>>(
   path: string,
   method = "GET",
   body?: unknown,
+  signal?: AbortSignal,
 ) {
   const response = await fetch("/api" + path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
   const value = (await response.json()) as { error?: string };
   if (!response.ok) throw new Error(value.error || "Request failed");

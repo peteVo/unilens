@@ -7,6 +7,11 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
   let materials: any[] = [],
     ready = true,
     unsupported = false;
+  const pendingQuestion = "Explain this exercise before the answer is ready.";
+  let releasePending!: () => void;
+  let finishPending!: () => void;
+  const pendingRelease = new Promise<void>((resolve) => { releasePending = resolve; });
+  const pendingFinished = new Promise<void>((resolve) => { finishPending = resolve; });
   await page.route("**/api/me", (r) =>
     r.fulfill({ json: { email: "assistant@test.invalid" } }),
   );
@@ -36,9 +41,20 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
   await page.route("**/api/assistant/status", (r) =>
     r.fulfill({ json: { ready } }),
   );
-  await page.route("**/api/assistant/ask", (r) => {
-    expect(r.request().postDataJSON().course_id).toBe("c");
-    return r.fulfill({
+  await page.route("**/api/assistant/ask", async (r) => {
+    const request = r.request().postDataJSON();
+    expect(request.course_id).toBe("c");
+    if (request.question === pendingQuestion) {
+      await pendingRelease;
+      try {
+        await r.fulfill({ json: { answer: "Late fixture answer", supported: true, citations: [] } })
+          .catch(() => undefined);
+      } finally {
+        finishPending();
+      }
+      return;
+    }
+    await r.fulfill({
       json: unsupported
         ? { answer: "", supported: false, citations: [] }
         : {
@@ -80,11 +96,34 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
     page.getByText("Material saved for this module.", { exact: true }),
   ).toBeVisible();
   expect(materials[0].pages[0].page).toBe(1);
-  await page.getByLabel("Your question").fill("What does the exercise say?");
-  await page.getByRole("button", { name: "Ask local AI", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Course answer" }),
-  ).toContainText("exercise.pdf · Page 1");
+  const question = page.getByLabel("Your question");
+  const ask = page.getByRole("button", { name: "Ask local AI", exact: true });
+  try {
+    await question.fill(pendingQuestion);
+    const started = page.waitForRequest("**/api/assistant/ask");
+    await ask.click();
+    const pending = await started;
+    const cancel = page.getByRole("button", { name: "Cancel question", exact: true });
+    await expect(cancel).toBeFocused();
+    const aborted = page.waitForEvent("requestfailed", { predicate: (request) => request === pending });
+    await cancel.press("Enter");
+    await aborted;
+    await expect(question).toBeFocused();
+    await expect(question).toHaveValue(pendingQuestion);
+    await expect(cancel).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    await question.fill("What does the exercise say?");
+    await ask.click();
+    await expect(page.getByRole("region", { name: "Course answer" }))
+      .toContainText("exercise.pdf · Page 1");
+    releasePending();
+    await pendingFinished;
+    await expect(page.getByText("Late fixture answer", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  } finally {
+    releasePending();
+  }
   await expect(
     page.getByText("OCR-derived text · check the original page", {
       exact: false,
