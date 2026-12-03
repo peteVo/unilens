@@ -22,6 +22,8 @@ import { library } from "./library";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes } from "../../packages/core/library";
+import { combineSemanticPassages } from "../../packages/core/semantic-retrieval";
+import { embedLocally } from "./semantic-embeddings";
 import { localQueries } from "./local-queries";
 import {
   localOllamaOrigin,
@@ -50,6 +52,7 @@ type Env = {
   OPENAI_API_KEY?: string;
   OPENAI_MODEL?: string;
   LOCAL_AI_MODEL?: string;
+  LOCAL_AI_EMBED_MODEL?: string;
   AUTH_LIMIT?: RateLimit;
   REGISTRATION_OPEN?: string;
 };
@@ -965,10 +968,18 @@ app.post("/api/assistant/ask", async (c) => {
   )
     .bind(user, v.course_id)
     .all<Omit<Material, "pages"> & { pages: string }>();
-  const passages = selectPassages(
-    rows.results.map((r) => ({ ...r, pages: JSON.parse(r.pages) })),
-    v.question,
-  );
+  const materials: Material[] = rows.results.map((r) => ({ ...r, pages: JSON.parse(r.pages) }));
+  let passages = selectPassages(materials, v.question);
+  const embeddingModel = c.env.LOCAL_AI_EMBED_MODEL;
+  if (c.env.LOCAL_AI_MODEL && embeddingModel) {
+    try {
+      passages = await combineSemanticPassages(materials, v.question, passages,
+        (input) => embedLocally(embeddingModel, input, c.req.raw.signal),
+      );
+    } catch {
+      // The lexical results remain usable if optional embedding is unavailable.
+    }
+  }
   if (!passages.length)
     return c.json({ answer: "", supported: false, citations: [] });
   if (!c.env.LOCAL_AI_MODEL)
@@ -986,6 +997,7 @@ app.post("/api/assistant/ask", async (c) => {
         v.question,
         v.language,
         passages,
+        c.req.raw.signal,
       ),
     );
   } catch (error) {

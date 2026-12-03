@@ -63,6 +63,24 @@ export type CourseAnswer = {
   calendar?: import("./schedule").CalendarAnswer;
 };
 
+export function* materialPassages(materials: Material[]): Iterable<Passage> {
+  for (const material of materials)
+    for (const page of material.pages)
+      for (let start = 0; start < page.text.length; start += 1200) {
+        const text = page.text.slice(start, start + 1600);
+        if (!text.trim()) continue;
+        yield {
+          id: "",
+          material_id: material.id,
+          name: material.name,
+          source_url: material.source_url,
+          page: page.page,
+          ...(page.ocr ? { ocr: true } : {}),
+          text,
+        };
+      }
+}
+
 export function selectPassages(
   materials: Material[],
   question: string,
@@ -79,24 +97,12 @@ export function selectPassages(
     ),
   );
   const terms = [...new Set(words(question))].filter((t) => !common.has(t));
-  const passages: (Passage & { found: Set<string>; title: Set<string> })[] = [];
-  for (const material of materials)
-    for (const page of material.pages)
-      for (let start = 0; start < page.text.length; start += 1200) {
-        const text = page.text.slice(start, start + 1600);
-        if (!text.trim()) continue;
-        passages.push({
-          id: "",
-          material_id: material.id,
-          name: material.name,
-          source_url: material.source_url,
-          page: page.page,
-          ...(page.ocr ? { ocr: true } : {}),
-          text,
-          found: new Set(words(text)),
-          title: new Set(words(material.name)),
-        });
-      }
+  if (!terms.length) return [];
+  const passages = Array.from(materialPassages(materials), (passage) => ({
+    ...passage,
+    found: new Set(words(passage.text)),
+    title: new Set(words(passage.name)),
+  }));
   const weights = new Map(
     terms.map((term) => [
       term,
@@ -107,7 +113,6 @@ export function selectPassages(
       ),
     ]),
   );
-  // shortcut: lexical ranking across EN/DE/VI, not cross-language semantic search; add embeddings when representative questions need it.
   return passages
     .map((p) => ({
       ...p,
