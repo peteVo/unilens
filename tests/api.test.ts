@@ -2533,3 +2533,86 @@ it("uses optional local embeddings only for available material in the owner's se
     vi.unstubAllGlobals();
   }
 });
+
+it("streams only counts before a verified answer and aborts when its response reader closes", async () => {
+  const owner = await account();
+  const response = await request("/courses", "POST", { name: "Streaming fixture" }, owner);
+  expect(response.status).toBe(201);
+  const { id: course_id } = await response.json() as { id: string };
+  const quote = "Dijkstra calculates shortest paths for nonnegative edge weights.";
+  expect((await request("/materials", "POST", {
+    course_id, name: "Graph lecture", pages: [{ text: quote, page: 17 }],
+  }, owner)).status).toBe(201);
+  const ask = () => app.request("http://localhost:8787/api/assistant/ask", {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5173",
+      Cookie: owner,
+      "Content-Type": "application/json",
+      Accept: "application/x-ndjson",
+    },
+    body: JSON.stringify({ course_id, question: "Explain Dijkstra", language: "en" }),
+  }, { ...env(), LOCAL_AI_MODEL: "fixture-chat" });
+
+  let mode: "valid" | "incorrect" | "pending" = "valid";
+  let chatSignal: AbortSignal | undefined;
+  const encoder = new TextEncoder();
+  const mock = vi.fn<typeof fetch>(async (url, init) => {
+    if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
+    expect(url).toBe("http://127.0.0.1:11434/api/chat");
+    expect(JSON.parse(String(init?.body)).stream).toBe(true);
+    chatSignal = init?.signal ?? undefined;
+    const id = mode === "incorrect" ? "99" : "1";
+    const content = JSON.stringify({
+      answer: "Dijkstra calculates shortest paths [" + id + "].",
+      supported: true,
+      citations: [{ id }],
+    });
+    return new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(JSON.stringify({ message: { content }, done: false }) + "\n"));
+        if (mode === "pending") return;
+        controller.enqueue(encoder.encode(JSON.stringify({
+          done: true, done_reason: "stop", message: { content: "" },
+        }) + "\n"));
+        controller.close();
+      },
+    }), { headers: { "Content-Type": "application/x-ndjson" } });
+  });
+
+  async function frames() {
+    const reply = await ask();
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get("Content-Type")).toContain("application/x-ndjson");
+    expect(reply.headers.get("Cache-Control")).toBe("no-store");
+    return (await reply.text()).trim().split("\n").map((line) => JSON.parse(line) as unknown);
+  }
+
+  vi.stubGlobal("fetch", mock);
+  try {
+    expect(await frames()).toEqual([
+      { kind: "progress", characters: expect.any(Number) },
+      { kind: "answer", value: {
+        supported: true,
+        answer: "Dijkstra calculates shortest paths [1].",
+        citations: [expect.objectContaining({ quote, page: 17 })],
+      } },
+    ]);
+    mode = "incorrect";
+    expect(await frames()).toEqual([
+      { kind: "progress", characters: expect.any(Number) },
+      { kind: "error", error: expect.stringContaining("could not be verified") },
+    ]);
+
+    mode = "pending";
+    const pending = await ask();
+    const reader = pending.body!.getReader();
+    const first = await reader.read();
+    expect(JSON.parse(new TextDecoder().decode(first.value))).toMatchObject({ kind: "progress" });
+    expect(chatSignal?.aborted).toBe(false);
+    await reader.cancel();
+    await vi.waitFor(() => expect(chatSignal?.aborted).toBe(true));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

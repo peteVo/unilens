@@ -22,6 +22,8 @@ import { library } from "./library";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes } from "../../packages/core/library";
+import { assistantStreamType } from "../../packages/core/assistant-stream";
+import { courseAnswerFailure, streamCourseAnswer } from "./course-stream";
 import { combineSemanticPassages } from "../../packages/core/semantic-retrieval";
 import { embedLocally } from "./semantic-embeddings";
 import { localQueries } from "./local-queries";
@@ -982,7 +984,8 @@ app.post("/api/assistant/ask", async (c) => {
   }
   if (!passages.length)
     return c.json({ answer: "", supported: false, citations: [] });
-  if (!c.env.LOCAL_AI_MODEL)
+  const model = c.env.LOCAL_AI_MODEL;
+  if (!model)
     return c.json(
       {
         error:
@@ -990,31 +993,16 @@ app.post("/api/assistant/ask", async (c) => {
       },
       503,
     );
+  const generate = (signal: AbortSignal, progress?: (characters: number) => void) =>
+    answerCourse(model, v.question, v.language, passages, signal, progress);
+  c.header("Vary", "Accept", { append: true });
+  if (c.req.header("Accept") === assistantStreamType)
+    return streamCourseAnswer(c, generate);
   try {
-    return c.json(
-      await answerCourse(
-        c.env.LOCAL_AI_MODEL,
-        v.question,
-        v.language,
-        passages,
-        c.req.raw.signal,
-      ),
-    );
+    return c.json(await generate(c.req.raw.signal));
   } catch (error) {
-    if (error instanceof OllamaCloudStatusError)
-      return c.json({ error: error.message }, 503);
-    return c.json(
-      {
-        error:
-          error instanceof TypeError ||
-          (error instanceof Error &&
-            (error.message === "Local AI unavailable" ||
-              error.name === "TimeoutError"))
-            ? "The local AI did not respond. Start Ollama and retry; the first answer can take a minute."
-            : "The generated answer could not be verified against your material. No answer was shown. Try a narrower question with the topic or document name.",
-      },
-      502,
-    );
+    const failure = courseAnswerFailure(error);
+    return c.json({ error: failure.error }, failure.status);
   }
 });
 app.post("/api/ai/extract", async (c) => {
