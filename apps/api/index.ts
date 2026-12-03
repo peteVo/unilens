@@ -55,6 +55,7 @@ type Env = {
   OPENAI_MODEL?: string;
   LOCAL_AI_MODEL?: string;
   LOCAL_AI_EMBED_MODEL?: string;
+  LOCAL_AI_VISION_MODEL?: string;
   AUTH_LIMIT?: RateLimit;
   REGISTRATION_OPEN?: string;
 };

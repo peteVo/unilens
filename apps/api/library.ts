@@ -15,9 +15,10 @@ import { availableMaterial } from "../../packages/core/materials";
 import { libraryAnnotations } from "./library-annotations";
 import { libraryContext } from "./library-context";
 import { libraryText } from "./library-text";
+import { libraryVisual } from "./library-visual";
 
 type Environment = {
-  Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string };
+  Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string; LOCAL_AI_VISION_MODEL?: string };
   Variables: { user: string };
 };
 type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
@@ -61,6 +62,7 @@ export const library = new Hono<Environment>();
 library.route("/revisions", libraryAnnotations);
 library.route("/revisions", libraryContext);
 library.route("/", libraryText);
+library.route("/", libraryVisual);
 
 function partSize(total: number, part: number) {
   return Math.max(0, Math.min(libraryPartBytes, total - part * libraryPartBytes));

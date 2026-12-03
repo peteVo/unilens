@@ -6,7 +6,7 @@ import {
 import { readBoundedNdjson, readBoundedText } from "../../packages/core/ndjson";
 
 export type CompletionRequest = {
-  messages: readonly { role: "system" | "user"; content: string }[];
+  messages: readonly { role: "system" | "user"; content: string; images?: readonly string[] }[];
   format: Record<string, unknown>;
   onProgress?: (characters: number) => void;
 };
