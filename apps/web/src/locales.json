@@ -39,6 +39,10 @@
     "de": "Frage abbrechen",
     "vi": "Hủy câu hỏi"
   },
+  "Preparing an answer from the source excerpts…": {
+    "de": "Antwort aus den Quellenauszügen wird vorbereitet…",
+    "vi": "Đang chuẩn bị câu trả lời từ các đoạn trích nguồn…"
+  },
   "Waiting for the local assistant…": {
     "de": "Warte auf den lokalen Assistenten…",
     "vi": "Đang chờ trợ lý cục bộ…"

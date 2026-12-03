@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { defaultPreferences } from "../../packages/core/index";
+import { assistantStreamType, type AssistantStreamEvent } from "../../packages/core/assistant-stream";
 
 test("course assistant saves PDF pages, cites material, handles missing evidence and engine outages", async ({
   page,
@@ -8,6 +9,29 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
     ready = true,
     unsupported = false;
   const pendingQuestion = "Explain this exercise before the answer is ready.";
+  const streamedQuestion = "What does the exercise say?";
+  const invalidStreamQuestion = "Try a response with two terminal frames.";
+  await page.addInitScript((question) => {
+    const fetchResponse = window.fetch;
+    window.fetch = async (input, init) => {
+      const response = await fetchResponse(input, init);
+      if (input !== "/api/assistant/ask" || typeof init?.body !== "string" ||
+          JSON.parse(init.body).question !== question) return response;
+      // Deliver the fixture's progress frame first and release its terminal frame from the test.
+      const wire = await response.text();
+      const boundary = wire.indexOf("\n") + 1;
+      const encoder = new TextEncoder();
+      return new Response(new ReadableStream({
+        start(stream) {
+          stream.enqueue(encoder.encode(wire.slice(0, boundary)));
+          window.addEventListener("unilens-fixture-finish-answer", () => {
+            stream.enqueue(encoder.encode(wire.slice(boundary)));
+            stream.close();
+          }, { once: true });
+        },
+      }), { headers: response.headers, status: response.status });
+    };
+  }, streamedQuestion);
   let releasePending!: () => void;
   let finishPending!: () => void;
   const pendingRelease = new Promise<void>((resolve) => { releasePending = resolve; });
@@ -44,6 +68,7 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
   await page.route("**/api/assistant/ask", async (r) => {
     const request = r.request().postDataJSON();
     expect(request.course_id).toBe("c");
+    expect(r.request().headers().accept).toBe(assistantStreamType);
     if (request.question === pendingQuestion) {
       await pendingRelease;
       try {
@@ -54,25 +79,32 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
       }
       return;
     }
+    if (unsupported) {
+      await r.fulfill({ json: { answer: "", supported: false, citations: [] } });
+      return;
+    }
+    const terminal: AssistantStreamEvent = {
+      kind: "answer",
+      value: {
+        answer: "The exercise is described on page 1 [1].",
+        supported: true,
+        citations: [{
+          id: "1",
+          name: materials[0].name,
+          page: 1,
+          quote: materials[0].pages[0].text.slice(0, 80),
+          source_url: "",
+          material_id: "m",
+          text: "",
+          ocr: true,
+        }],
+      },
+    };
+    const events: AssistantStreamEvent[] = [{ kind: "progress", characters: 42 }, terminal];
+    if (request.question === invalidStreamQuestion) events.push(terminal);
     await r.fulfill({
-      json: unsupported
-        ? { answer: "", supported: false, citations: [] }
-        : {
-            answer: "The exercise is described on page 1 [1].",
-            supported: true,
-            citations: [
-              {
-                id: "1",
-                name: materials[0].name,
-                page: 1,
-                quote: materials[0].pages[0].text.slice(0, 80),
-                source_url: "",
-                material_id: "m",
-                text: "",
-                ocr: true,
-              },
-            ],
-          },
+      contentType: assistantStreamType + "; charset=utf-8",
+      body: events.map((event) => JSON.stringify(event) + "\n").join(""),
     });
   });
   await page.goto("/");
@@ -113,8 +145,11 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
     await expect(cancel).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
 
-    await question.fill("What does the exercise say?");
+    await question.fill(streamedQuestion);
     await ask.click();
+    await expect(page.getByText("Preparing an answer from the source excerpts…", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Course answer" })).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("unilens-fixture-finish-answer")));
     await expect(page.getByRole("region", { name: "Course answer" }))
       .toContainText("exercise.pdf · Page 1");
     releasePending();
@@ -129,6 +164,10 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
       exact: false,
     }),
   ).toBeVisible();
+  await question.fill(invalidStreamQuestion);
+  await ask.click();
+  await expect(page.getByRole("alert")).toHaveText("An answer could not be verified. Try asking again.");
+  await expect(page.getByRole("region", { name: "Course answer" })).toHaveCount(0);
   unsupported = true;
   await page.getByLabel("Your question").fill("What is not in the material?");
   await page.getByRole("button", { name: "Ask local AI", exact: true }).click();
