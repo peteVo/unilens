@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { libraryMaxPdfPages } from "../../../packages/core/library";
+import { libraryMaxPdfPages, mappedPdfMaxPages } from "../../../packages/core/library";
 import type {
   LibraryMaterialPage,
   LibraryRevision,
 } from "../../../packages/core/library";
-import { libraryJson, readLibraryPdf } from "./libraryClient";
+import { libraryJson, readLibraryPdf, readMappedPdf } from "./libraryClient";
 import { useText } from "./text";
 
 function PageControls({
@@ -176,9 +176,18 @@ function PdfPage({ pdf, page }: { pdf: PDFDocumentProxy; page: number }) {
   );
 }
 
-export function PdfReader({ revision }: { revision: LibraryRevision }) {
+type PdfSource =
+  | { revision: LibraryRevision }
+  | { materialId: string; name: string; page: number; sha256: string };
+
+export function PdfReader({ source }: { source: PdfSource }) {
   const tx = useText();
-  const [page, setPage] = useState(1);
+  const revision = "revision" in source ? source.revision : undefined;
+  const materialId = "materialId" in source ? source.materialId : undefined;
+  const mappedSha256 = "sha256" in source ? source.sha256 : undefined;
+  const name = "revision" in source ? source.revision.name : source.name;
+  const firstPage = "page" in source ? source.page : 1;
+  const [page, setPage] = useState(firstPage);
   const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; file: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
   const downloadUrl = useRef("");
@@ -190,7 +199,9 @@ export function PdfReader({ revision }: { revision: LibraryRevision }) {
 
     void (async () => {
       try {
-        const bytes = await readLibraryPdf(revision, signal);
+        const bytes = revision
+          ? await readLibraryPdf(revision, signal)
+          : await readMappedPdf(materialId!, mappedSha256!, signal);
         const { openLibraryPdf } = await import("./pdf");
         signal.throwIfAborted();
         const file = new Blob([bytes], { type: "application/pdf" });
@@ -202,7 +213,8 @@ export function PdfReader({ revision }: { revision: LibraryRevision }) {
         try {
           const pdf = await task.promise;
           signal.throwIfAborted();
-          if (pdf.numPages < 1 || pdf.numPages > libraryMaxPdfPages)
+          const limit = materialId ? mappedPdfMaxPages : libraryMaxPdfPages;
+          if (pdf.numPages < firstPage || pdf.numPages > limit)
             throw new Error("PDF page count is outside the reader limit");
           setLoaded({ pdf, file });
         } finally {
@@ -217,13 +229,19 @@ export function PdfReader({ revision }: { revision: LibraryRevision }) {
       controller.abort();
       void destroy?.();
     };
-  }, [revision]);
+  }, [revision, materialId, mappedSha256, firstPage]);
 
   useEffect(() => () => {
     if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
   }, []);
 
-  if (failed) return <p role="alert">{tx("The original PDF could not be opened.")}</p>;
+  if (failed) return (
+    <p role="alert">
+      {materialId
+        ? tx("The mapped original could not be verified. Check the connected folder and retry.")
+        : tx("The original PDF could not be opened.")}
+    </p>
+  );
   if (!loaded) return <p role="status">{tx("Opening the original PDF…")}</p>;
 
   function download(file: Blob) {
@@ -232,7 +250,7 @@ export function PdfReader({ revision }: { revision: LibraryRevision }) {
     downloadUrl.current = url;
     const link = document.createElement("a");
     link.href = url;
-    link.download = /\.pdf$/i.test(revision.name) ? revision.name : revision.name + ".pdf";
+    link.download = /\.pdf$/i.test(name) ? name : name + ".pdf";
     link.click();
   }
 
@@ -253,12 +271,15 @@ export function PdfReader({ revision }: { revision: LibraryRevision }) {
 export function MaterialReader({
   materialId,
   initialPage,
+  mapped,
 }: {
   materialId: string;
   initialPage?: number | null;
+  mapped?: { name: string; sha256: string };
 }) {
   const tx = useText();
   const [index, setIndex] = useState<number>();
+  const [mappedPage, setMappedPage] = useState<number | null>(null);
   const query = index === undefined && initialPage !== undefined
     ? "original_page=" + (initialPage ?? "text")
     : "index=" + (index ?? 1);
@@ -283,6 +304,15 @@ export function MaterialReader({
   }, [query, materialId]);
 
   const current = result?.query === query ? result.value : null;
+  if (mappedPage !== null && mapped) return (
+    <>
+      <button type="button" className="text-button" onClick={() => setMappedPage(null)}>
+        {tx("Back to saved text")}
+      </button>
+      <PdfReader source={{ materialId, page: mappedPage, ...mapped }} />
+    </>
+  );
+
   return (
     <>
       {result && (
@@ -300,6 +330,12 @@ export function MaterialReader({
             {current.page.page === null ? tx("Saved excerpt") : tx("Text from original page {0}", current.page.page)}
           </h3>
           {current.page.ocr && <p className="muted">{tx("OCR text · check against the original")}</p>}
+          {mapped && current.page.page !== null && (
+            <button type="button" className="text-button"
+              onClick={() => setMappedPage(current.page.page)}>
+              {tx("Open mapped original")}
+            </button>
+          )}
           <p className="library-transcript">{current.page.text}</p>
         </div>
       ) : (

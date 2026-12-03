@@ -1,4 +1,16 @@
 {
+  "Open mapped original": {
+    "de": "Original aus verbundenem Ordner öffnen",
+    "vi": "Mở bản gốc từ thư mục đã kết nối"
+  },
+  "Back to saved text": {
+    "de": "Zurück zum gespeicherten Text",
+    "vi": "Quay lại văn bản đã lưu"
+  },
+  "The mapped original could not be verified. Check the connected folder and retry.": {
+    "de": "Das Original im verbundenen Ordner konnte nicht verifiziert werden. Prüfe den Ordner und versuche es erneut.",
+    "vi": "Không thể xác minh bản gốc trong thư mục đã kết nối. Hãy kiểm tra thư mục rồi thử lại."
+  },
   "Read cited page": {
     "de": "Zitierte Seite lesen",
     "vi": "Đọc trang được trích dẫn"

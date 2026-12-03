@@ -4,6 +4,8 @@ export const libraryPartBytes = 512 * 1024;
 export const libraryMaxPdfBytes = 10_000_000;
 export const libraryMaxPdfPages = 200;
 export const libraryAccountBytes = 100_000_000;
+export const mappedPdfMaxBytes = 50_000_000;
+export const mappedPdfMaxPages = 2000;
 
 export type LibraryRevision = {
   id: string;
@@ -24,6 +26,7 @@ export type LibraryDocument = {
   created_at: string;
   kind: "pdf" | "material";
   available: boolean;
+  mapped_sha256?: string;
   revisions: LibraryRevision[];
 };
 

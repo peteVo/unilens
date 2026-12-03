@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { LibraryDocument } from "../../packages/core/library";
 
@@ -134,4 +135,46 @@ test("the module library preserves PDF revisions and reads original pages and le
   await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
   await expect(page.getByLabel("Go to page")).toHaveValue("2");
   await expect(page.getByText("Đồ thị and graph", { exact: true })).toBeVisible();
+
+  const mappedMaterial = await page.request.post("/api/materials", {
+    headers,
+    data: {
+      course_id: courseId,
+      name: "Mapped fixture",
+      pages: [{ page: 2, text: "Text at the indexed page" }],
+    },
+  });
+  expect(mappedMaterial.ok()).toBe(true);
+  const { id: mappedId } = await mappedMaterial.json();
+  const mappedPdf = "tests/fixtures/blank-page.pdf";
+  const mappedBytes = readFileSync(mappedPdf);
+  const sha256 = createHash("sha256").update(mappedBytes).digest("hex");
+  await page.route("**/api/library?course_id=*", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { documents: LibraryDocument[] };
+    const mapped = body.documents.find(({ id }) => id === mappedId);
+    if (mapped) mapped.mapped_sha256 = sha256;
+    await route.fulfill({ response, json: body });
+  });
+  let stale = false;
+  await page.route(`**/api/library/mapped/${mappedId}/original`, (route) => {
+    expect(route.request().headers()["x-unilens-expected-sha256"]).toBe(sha256);
+    return route.fulfill({
+      path: mappedPdf,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(mappedBytes.length),
+        "X-UniLens-Original-SHA256": stale ? "0".repeat(64) : sha256,
+      },
+    });
+  });
+  await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
+  await page.getByRole("button", { name: /Mapped fixture/ }).click();
+  await page.getByRole("button", { name: "Open mapped original" }).click();
+  await expect(page.getByRole("figure", { name: "Original page 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to saved text" }).click();
+  await expect(page.getByText("Text at the indexed page", { exact: true })).toBeVisible();
+  stale = true;
+  await page.getByRole("button", { name: "Open mapped original" }).click();
+  await expect(page.getByRole("alert")).toContainText("The mapped original could not be verified");
 });

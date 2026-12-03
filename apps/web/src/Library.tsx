@@ -313,12 +313,15 @@ export function Library({
             {source && <a className="text-button library-source-link" href={source} target="_blank" rel="noreferrer">{tx("Open original source")}</a>}
           </div>
           {revision ? (
-            <PdfReader key={revision.id} revision={revision} />
+            <PdfReader key={revision.id} source={{ revision }} />
           ) : selected.available && selected.kind === "material" ? (
             <MaterialReader
               key={selected.id + "/" + String(selection?.originalPage)}
               materialId={selected.id}
               initialPage={selection?.originalPage}
+              mapped={selected.mapped_sha256 ? {
+                name: selected.name, sha256: selected.mapped_sha256,
+              } : undefined}
             />
           ) : (
             <p className="muted">{tx("Source unavailable")}</p>

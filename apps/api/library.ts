@@ -107,9 +107,21 @@ library.get("/", async (c) => {
        ORDER BY r.created_at DESC,r.id DESC`,
     ).bind(user, course).all<DocumentRevisionRow>(),
     db.prepare(
-      `SELECT id,course_id,name,source_url,created_at,${availableMaterial} AS available
+      `SELECT id,course_id,name,source_url,created_at,${availableMaterial} AS available,
+         CASE WHEN managed=1 THEN (
+           SELECT CASE WHEN COUNT(DISTINCT f.file_hash)=1 THEN MIN(f.file_hash) END
+           FROM material_files f
+           JOIN sources s ON s.id=f.source_id AND s.user_id=f.user_id AND s.kind='folder'
+           WHERE f.user_id=materials.user_id AND f.state='available'
+             AND (f.material_id=materials.id OR EXISTS (
+               SELECT 1 FROM json_each(f.material_ids) WHERE value=materials.id
+             ))
+         ) END AS mapped_sha256
        FROM materials WHERE user_id=? AND course_id=?`,
-    ).bind(user, course).all<DocumentSource & { available: number }>(),
+    ).bind(user, course).all<Omit<DocumentSource, "mapped_sha256"> & {
+      available: number;
+      mapped_sha256: string | null;
+    }>(),
   ]);
   const documents = new Map<string, LibraryDocument>();
   for (const pdf of pdfs.results) {
@@ -139,10 +151,11 @@ library.get("/", async (c) => {
   }
   const entries = [
     ...documents.values(),
-    ...materials.results.map((entry): LibraryDocument => ({
+    ...materials.results.map(({ mapped_sha256, ...entry }): LibraryDocument => ({
       ...entry,
       kind: "material",
       available: Boolean(entry.available),
+      ...(/^[0-9a-f]{64}$/.test(mapped_sha256 ?? "") && { mapped_sha256: mapped_sha256! }),
       revisions: [],
     })),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
