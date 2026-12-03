@@ -143,12 +143,13 @@ test.skipIf(!hasNativeRenderer)(
     let complete = true;
     let fallback = false;
     const provider = vi.fn(async (url: string, init: RequestInit) => {
-      expect(init.redirect).toBe("error");
       if (url === "http://127.0.0.1:11434/api/status") {
+        expect(init.redirect).toBe("manual");
         expect(init.body).toBeUndefined();
         return Response.json({ cloud: { disabled: true } });
       }
       expect(url).toBe("http://127.0.0.1:11434/api/generate");
+      expect(init.redirect).toBe("error");
       const body = JSON.parse(String(init.body));
       expect(body.model).toBe("glm-ocr:latest");
       expect(body.prompt).toBe("Text Recognition:");
@@ -226,7 +227,7 @@ test.skipIf(!hasNativeRenderer)(
     });
     expect(provider).toHaveBeenCalledExactlyOnceWith(
       "http://127.0.0.1:11434/api/status",
-      { redirect: "error", signal: expect.any(AbortSignal) },
+      { redirect: "manual", signal: expect.any(AbortSignal) },
     );
   },
   30000,
