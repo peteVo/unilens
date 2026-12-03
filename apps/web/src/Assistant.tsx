@@ -7,6 +7,7 @@ import type {
   MaterialCandidate,
 } from "../../../packages/core/materials";
 import { useText } from "./text";
+import { requestAssistantAnswer } from "./assistantRequest";
 import { MaterialDates } from "./MaterialDates";
 import type { Item } from "../../../packages/core/index";
 import { scheduleKind } from "../../../packages/core/schedule";
@@ -33,7 +34,7 @@ export function Assistant({
   items: Item[];
   signedIn: boolean;
   language: string;
-  request: <T>(path: string, method?: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
+  request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   review: (candidate: MaterialCandidate & { target_id?: string }) => void;
   showSources: () => void;
   openCitation: (courseId: string, materialId: string, page: number | null) => void;
@@ -53,6 +54,7 @@ export function Assistant({
     [text, setText] = useState(""),
     [pages, setPages] = useState<DocumentPage[]>([]);
   const [answer, setAnswer] = useState<CourseAnswer | null>(null);
+  const [preparingAnswer, setPreparingAnswer] = useState(false);
   const activeQuestion = useRef<AbortController | null>(null);
   const questionInput = useRef<HTMLTextAreaElement>(null);
   useEffect(() => () => {
@@ -136,12 +138,17 @@ export function Assistant({
     const controller = new AbortController();
     activeQuestion.current = controller;
     setBusy("asking");
+    setPreparingAnswer(false);
     setAnswer(null);
     setError("");
     setNotice("");
     try {
-      const result = await request<CourseAnswer>(
-        "/assistant/ask", "POST", { course_id: course, question, language }, controller.signal,
+      const result = await requestAssistantAnswer(
+        { course_id: course, question, language },
+        controller.signal,
+        () => {
+          if (activeQuestion.current === controller) setPreparingAnswer(true);
+        },
       );
       if (activeQuestion.current === controller) setAnswer(result);
     } catch (error) {
@@ -248,7 +255,11 @@ export function Assistant({
         </form>
         {busy === "asking" && !calendarQuestion && (
           <p role="status" className="small muted">
-            {tx("The first answer may take a minute while the model loads.")}
+            {tx(
+              preparingAnswer
+                ? "Preparing an answer from the source excerpts…"
+                : "The first answer may take a minute while the model loads.",
+            )}
           </p>
         )}
         {error && (
