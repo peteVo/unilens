@@ -113,7 +113,7 @@ libraryVisual.post("/revisions/:revision/ask-image", async (c) => {
 
   const model = c.env.LOCAL_AI_VISION_MODEL?.trim();
   const unavailable = { error: "The local vision model is unavailable." };
-  const unverified = { error: "The visual answer could not be verified against the selected region." };
+  const unverified = { error: "The local vision model returned an invalid answer or citation." };
   if (!model) return c.json(unavailable, 503);
   try {
     const raw = await createLocalOllamaProvider(model).complete({
