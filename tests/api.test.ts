@@ -104,6 +104,60 @@ const item = {
 };
 
 describe("private PDF library", () => {
+  it("keeps notes and their coordinates on one ready revision and original page", async () => {
+    const owner = await account();
+    const other = await account("other-notes@example.test");
+    const course_id = await createCourse(owner, "Annotation module");
+    const bytes = readFileSync("tests/fixtures/exercise.pdf");
+    const upload = await (await request("/library/uploads", "POST", {
+      course_id,
+      name: "Exercise.pdf",
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      byte_length: bytes.length,
+      page_count: 1,
+    }, owner)).json() as LibraryUpload;
+    const root = `/library/revisions/${upload.revision_id}/annotations`;
+    const region = { left: 0.1, top: 0.2, width: 0.25, height: 0.3 };
+    const input = { page: 1, note: "Revisit the formula", quote: "Original words", region };
+    expect((await request(root, "POST", input, owner)).status).toBe(404);
+    const parts = `/library/uploads/${upload.revision_id}`;
+    expect((await request(`${parts}/parts/0`, "PUT", bytes, owner)).status).toBe(200);
+    expect((await request(`${parts}/finish`, "POST", undefined, owner)).status).toBe(200);
+
+    expect((await request(root, "POST", input, other)).status).toBe(404);
+    expect((await request(root, "POST", {
+      ...input, region: { ...region, width: 1 },
+    }, owner)).status).toBe(400);
+    expect((await request(root, "POST", { ...input, note: "\0invalid" }, owner)).status).toBe(400);
+    const saved = await request(root, "POST", input, owner);
+    expect(saved.status).toBe(201);
+    const { id } = await saved.json() as { id: string };
+    const note = `${root}/${id}`;
+    expect((await request(`${root}?page=1`, "GET", undefined, other)).status).toBe(404);
+    expect((await request(note, "PATCH", { note: "Changed" }, other)).status).toBe(404);
+    expect((await request(note, "DELETE", undefined, other)).status).toBe(404);
+    expect((await request(note, "PATCH", { note: "Updated note", region: null }, owner)).status).toBe(200);
+    expect(await (await request(`${root}?page=1`, "GET", undefined, owner)).json()).toMatchObject({
+      annotations: [{ id, ...input, note: "Updated note" }],
+    });
+    expect(await (await request(`${root}?page=2`, "GET", undefined, owner)).json()).toEqual({
+      annotations: [],
+    });
+    const seed = sqlite.prepare(
+      `INSERT INTO library_annotations(id,revision_id,page,note,created_at,updated_at)
+       VALUES (?, ?, 1, 'Fixture note', '2026-10-17', '2026-10-17')`,
+    );
+    for (let index = 1; index < 200; index++)
+      seed.run("capacity-" + index, upload.revision_id);
+    expect((await request(root, "POST", input, owner)).status).toBe(409);
+    sqlite.prepare("DELETE FROM library_annotations WHERE id LIKE 'capacity-%'").run();
+    expect((await request(note, "DELETE", undefined, owner)).status).toBe(200);
+    expect((await request(note, "DELETE", undefined, owner)).status).toBe(404);
+    expect((await request(root, "POST", input, owner)).status).toBe(201);
+    expect((await request(`/library/documents/${upload.document_id}`, "DELETE", undefined, owner)).status).toBe(200);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_annotations").get()?.n).toBe(0);
+  });
+
   async function createCourse(cookie: string, name: string) {
     const response = await request("/courses", "POST", { name }, cookie);
     expect(response.status).toBe(201);

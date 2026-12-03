@@ -60,11 +60,41 @@ test("the module library preserves PDF revisions and reads original pages and le
   await savePdf(original);
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible();
   await page.getByText("Page text", { exact: true }).click();
-  await expect(page.getByText(/Abgabe bis zum 20.10.2026/)).toBeVisible();
+  const paragraph = page.getByText(/Abgabe bis zum 20.10.2026/);
+  await expect(paragraph).toBeVisible();
+  await paragraph.evaluate((text) => {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+  });
+  await page.getByRole("button", { name: "Use selected text in a note" }).click();
+  const annotations = page.getByRole("region", { name: "Page annotations" });
+  await expect(annotations.locator("blockquote")).toContainText("Abgabe bis zum");
+  await annotations.getByText("Set region coordinates").click();
+  for (const [label, value] of [
+    ["Left (%)", "10"], ["Top (%)", "20"], ["Width (%)", "30"], ["Height (%)", "40"],
+  ]) await annotations.getByLabel(label).fill(value);
+  await annotations.getByRole("button", { name: "Use this region" }).click();
+  await annotations.getByLabel("Note on this page").fill("Revisit this method");
+  await annotations.getByRole("button", { name: "Save annotation" }).click();
+  await expect(annotations.getByText("Revisit this method", { exact: true })).toBeVisible();
   const next = page.getByRole("button", { name: "Next page", exact: true });
   await next.focus();
   await next.press("Enter");
   await expect(page.getByRole("figure", { name: "Original page 2" })).toBeVisible();
+  await expect(annotations.getByText("Revisit this method", { exact: true })).toHaveCount(0);
+  await annotations.getByRole("button", { name: "Select a region on the page" }).click();
+  const picker = page.locator(".pdf-annotation-picker");
+  await picker.scrollIntoViewIfNeeded();
+  const bounds = (await picker.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + bounds.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.45, bounds.y + bounds.height * 0.5);
+  await page.mouse.up();
+  await expect(page.locator(".pdf-annotation-highlight")).toBeVisible();
+  await expect(annotations.getByText("Page region selected.", { exact: true })).toBeVisible();
+  await annotations.getByRole("button", { name: "Clear selection" }).click();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download original PDF" }).click();
@@ -84,6 +114,7 @@ test("the module library preserves PDF revisions and reads original pages and le
   );
   await savePdf("tests/fixtures/exercise.pdf");
   await expect(page.getByText("Page 1 of 1", { exact: true })).toBeVisible();
+  await expect(annotations.getByText("Revisit this method", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open original source" })).toHaveAttribute(
     "href",
     "https://example.test/revision",
@@ -93,6 +124,13 @@ test("the module library preserves PDF revisions and reads original pages and le
   await revision.selectOption({ index: 1 });
   await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open original source" })).toHaveCount(0);
+  await expect(annotations.getByText("Revisit this method", { exact: true })).toBeVisible();
+  await annotations.getByRole("button", { name: "Show annotated region" }).click();
+  await expect(page.locator(".pdf-annotation-highlight")).toBeVisible();
+  await annotations.getByRole("button", { name: "Edit annotation" }).click();
+  await annotations.getByLabel("Edit note").fill("Review this method again");
+  await annotations.getByRole("button", { name: "Save annotation" }).click();
+  await expect(annotations.getByText("Review this method again", { exact: true })).toBeVisible();
 
   await savePdf(original);
   const response = await page.request.get(`/api/library?course_id=${courseId}`);

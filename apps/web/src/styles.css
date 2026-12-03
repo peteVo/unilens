@@ -1904,6 +1904,53 @@ textarea {
   height: auto;
   margin-inline: auto;
 }
+.library-page-artwork {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.pdf-annotation-highlight,
+.pdf-annotation-picker {
+  position: absolute;
+}
+.pdf-annotation-highlight {
+  border: 2px solid #0969a8;
+  background: #64b6e333;
+  pointer-events: none;
+}
+.pdf-annotation-picker {
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.pdf-annotations,
+.pdf-annotation-list {
+  display: grid;
+  gap: 12px;
+}
+.pdf-annotation-list {
+  list-style: none;
+  padding: 0;
+}
+.pdf-annotation-list li {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.pdf-annotation-actions,
+.pdf-annotation-coordinates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pdf-annotation-coordinates label {
+  flex: 1 1 105px;
+}
+.pdf-annotation-coordinates input {
+  width: 100%;
+}
 .library-transcript {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

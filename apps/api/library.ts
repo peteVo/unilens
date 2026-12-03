@@ -12,6 +12,7 @@ import {
   type LibraryUpload,
 } from "../../packages/core/library";
 import { availableMaterial } from "../../packages/core/materials";
+import { libraryAnnotations } from "./library-annotations";
 
 type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
 type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
@@ -50,6 +51,7 @@ const uploadInput = z.object({
 });
 
 export const library = new Hono<Environment>();
+library.route("/revisions", libraryAnnotations);
 
 function partSize(total: number, part: number) {
   return Math.max(0, Math.min(libraryPartBytes, total - part * libraryPartBytes));
