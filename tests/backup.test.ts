@@ -70,7 +70,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preNotes = path.join(root, "pre-notes-backups");
     const withoutNotes = await createBackup(file, preNotes, secrets, new Date("2026-09-30"));
     expect(withoutNotes.counts).not.toHaveProperty("library_annotations");
-    for (const migration of migrations.filter((name) => name >= "0012_"))
+    for (const migration of migrations.filter((name) => name >= "0012_" && name < "0013_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preNotes, fs.readdirSync(preNotes)[0])))
       .toEqual(withoutNotes);
@@ -78,6 +78,17 @@ test("online backups restore data and feed credentials, reject corruption and re
       `INSERT INTO library_annotations(id,revision_id,page,note,quote,region,created_at,updated_at)
        VALUES ('annotation','revision',1,'Review this formula','Exercise source',?,'2026-10-17','2026-10-17')`,
     ).run(JSON.stringify({ left: 0.1, top: 0.2, width: 0.4, height: 0.3 }));
+    const preIndex = path.join(root, "pre-index-backups");
+    const withoutIndex = await createBackup(file, preIndex, secrets, new Date("2026-09-30"));
+    expect(withoutIndex.counts).not.toHaveProperty("library_revision_text");
+    for (const migration of migrations.filter((name) => name >= "0013_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preIndex, fs.readdirSync(preIndex)[0])))
+      .toEqual(withoutIndex);
+    const indexedPages = JSON.stringify([{ page: 1, text: "Exercise source" }]);
+    db.prepare(
+      "INSERT INTO library_revision_text(revision_id,pages,partial) VALUES ('revision',?,0)",
+    ).run(indexedPages);
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -103,6 +114,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       library_revisions: 1,
       library_parts: 1,
       library_annotations: 1,
+      library_revision_text: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -130,6 +142,8 @@ test("online backups restore data and feed credentials, reject corruption and re
     expect(restored.prepare(
       "SELECT revision_id,page,note FROM library_annotations",
     ).get()).toEqual({ revision_id: "revision", page: 1, note: "Review this formula" });
+    expect(restored.prepare("SELECT pages FROM library_revision_text").get()?.pages)
+      .toBe(indexedPages);
     restored.close();
     await expect(
       createBackup(

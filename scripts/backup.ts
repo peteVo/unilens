@@ -13,6 +13,7 @@ const libraryTables = [
   "library_revisions",
   "library_parts",
   "library_annotations",
+  "library_revision_text",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...libraryTables];
 const tables = [

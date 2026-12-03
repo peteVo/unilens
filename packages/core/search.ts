@@ -6,7 +6,7 @@ export type SearchResult =
   | { type: "course"; record: Course }
   | { type: "source"; record: Source };
 
-const normalize = (text: string) =>
+export const normalizeSearch = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -15,7 +15,7 @@ const normalize = (text: string) =>
     .replaceAll("đ", "d");
 
 export function searchWorkspace(data: Snapshot, query: string): SearchResult[] {
-  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const terms = normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
   const module = (id: string | null) => {
     const course = data.courses.find((c) => c.id === id);
     return course ? `${course.name} ${course.code}` : "";
@@ -52,7 +52,7 @@ export function searchWorkspace(data: Snapshot, query: string): SearchResult[] {
           text += ` ${result.record.kind} ${result.record.status}`;
           break;
       }
-      return { result, text: normalize(text), title: normalize(title) };
+      return { result, text: normalizeSearch(text), title: normalizeSearch(title) };
     })
     .filter(({ text }) => terms.every((term) => text.includes(term)))
     .sort(
