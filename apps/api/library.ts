@@ -13,6 +13,7 @@ import {
 } from "../../packages/core/library";
 import { availableMaterial } from "../../packages/core/materials";
 import { libraryAnnotations } from "./library-annotations";
+import { libraryText } from "./library-text";
 
 type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
 type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
@@ -23,6 +24,8 @@ type DocumentRevisionRow = DocumentSource &
     revision_created_at: string;
     revision_name: string;
     revision_source_url: string;
+    text_indexed: number;
+    text_partial: number | null;
   };
 
 const resourceId = z.string().min(1).max(100);
@@ -52,6 +55,7 @@ const uploadInput = z.object({
 
 export const library = new Hono<Environment>();
 library.route("/revisions", libraryAnnotations);
+library.route("/", libraryText);
 
 function partSize(total: number, part: number) {
   return Math.max(0, Math.min(libraryPartBytes, total - part * libraryPartBytes));
@@ -102,9 +106,11 @@ library.get("/", async (c) => {
     db.prepare(
       `SELECT d.id,d.course_id,d.name,d.source_url,d.created_at,
               r.id AS revision_id,r.sha256,r.byte_length,r.page_count,r.created_at AS revision_created_at,
-              r.name AS revision_name,r.source_url AS revision_source_url
+              r.name AS revision_name,r.source_url AS revision_source_url,
+              t.revision_id IS NOT NULL AS text_indexed,t.partial AS text_partial
        FROM library_documents d
        JOIN library_revisions r ON r.document_id=d.id AND r.state='ready'
+       LEFT JOIN library_revision_text t ON t.revision_id=r.id
        WHERE d.user_id=? AND d.course_id=?
        ORDER BY r.created_at DESC,r.id DESC`,
     ).bind(user, course).all<DocumentRevisionRow>(),
@@ -149,6 +155,8 @@ library.get("/", async (c) => {
       created_at: pdf.revision_created_at,
       name: pdf.revision_name,
       source_url: pdf.revision_source_url,
+      text_indexed: Boolean(pdf.text_indexed),
+      text_partial: Boolean(pdf.text_partial),
     });
   }
   const entries = [

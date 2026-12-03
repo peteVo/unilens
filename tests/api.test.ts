@@ -104,6 +104,102 @@ const item = {
 };
 
 describe("private PDF library", () => {
+  it("searches only available page text in the owner's selected module", async () => {
+    const owner = await account();
+    const other = await account("other-index@example.test");
+    const course_id = await createCourse(owner, "Index module");
+    const differentCourse = await createCourse(owner, "Different module");
+    const bytes = readFileSync("tests/fixtures/exercise.pdf");
+    const upload = await (await request("/library/uploads", "POST", {
+      course_id,
+      name: "Exercise.pdf",
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      byte_length: bytes.length,
+      page_count: 1,
+    }, owner)).json() as LibraryUpload;
+    const index = `/library/revisions/${upload.revision_id}/search-text`;
+    const search = `/library/search?course_id=${course_id}&query=do+thi`;
+    const pages = [{ page: 1, text: "Đồ thị and graph" }];
+    expect((await request(index, "PUT", { pages, partial: false }, owner)).status).toBe(404);
+    const parts = `/library/uploads/${upload.revision_id}`;
+    expect((await request(`${parts}/parts/0`, "PUT", bytes, owner)).status).toBe(200);
+    expect((await request(`${parts}/finish`, "POST", undefined, owner)).status).toBe(200);
+    expect(await (await request(search, "GET", undefined, owner)).json()).toEqual({ hits: [], partial: true });
+    expect((await request(index, "PUT", { pages, partial: false }, other)).status).toBe(404);
+    expect((await request(index, "PUT", { pages: [...pages, ...pages], partial: false }, owner)).status).toBe(400);
+    expect((await request(index, "PUT", { pages, partial: true }, owner)).status).toBe(200);
+    expect((await request(index, "PUT", { pages, partial: false }, owner)).status).toBe(200);
+    expect((await request(index, "PUT", { pages: [], partial: true }, owner)).status).toBe(200);
+    for (const module of [course_id, differentCourse]) {
+      expect((await request("/materials", "POST", {
+        course_id: module,
+        name: "Indexed handout",
+        pages: [{ page: 17, text: "Đồ thị lecture", ocr: true }],
+      }, owner)).status).toBe(201);
+    }
+    expect(await (await request(search, "GET", undefined, owner)).json()).toMatchObject({
+      hits: [
+        { revision_id: upload.revision_id, page: 1, quote: pages[0].text },
+        { revision_id: null, page: 17, quote: "Đồ thị lecture", ocr: true },
+      ],
+      partial: false,
+    });
+    expect((await request("/materials", "POST", {
+      course_id,
+      name: "Identifier glossary",
+      pages: [{ page: 8, text: "a".repeat(300) + "Prüfung" + "b".repeat(300) }],
+    }, owner)).status).toBe(201);
+    expect(await (await request(
+      `/library/search?course_id=${course_id}&query=prufung`, "GET", undefined, owner,
+    )).json()).toMatchObject({ hits: [{ page: 8, quote: expect.stringContaining("Prüfung") }] });
+    expect((await request(search, "GET", undefined, other)).status).toBe(404);
+    const catalog = await request(`/library?course_id=${course_id}`, "GET", undefined, owner);
+    const { documents } = await catalog.json() as { documents: LibraryDocument[] };
+    expect(documents.find(({ kind }) => kind === "pdf")?.revisions[0]).toMatchObject({
+      text_indexed: true, text_partial: false,
+    });
+    expect((await request(`/library/documents/${upload.document_id}`, "DELETE", undefined, owner)).status).toBe(200);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_revision_text").get()?.n).toBe(0);
+  });
+
+  it("applies the account text quota to inserts and replacements without losing an earlier index", async () => {
+    const owner = await account();
+    const course = await createCourse(owner, "Index capacity");
+    const { user_id } = sqlite.prepare("SELECT user_id FROM courses WHERE id=?").get(course)!;
+    sqlite.prepare(
+      "INSERT INTO library_documents(id,user_id,course_id,name,created_at) VALUES (?,?,?,?,?)",
+    ).run("capacity-doc", user_id, course, "Capacity", "2026-10-17");
+    const seedRevision = sqlite.prepare(
+      `INSERT INTO library_revisions
+       (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+       VALUES (?,'capacity-doc',?,?,?, ?,1,10,'2026-10-17','ready')`,
+    );
+    const largePages = Array.from({ length: 10 }, (_, index) => ({
+      page: index + 1, text: String(index) + "ề".repeat(49_999),
+    }));
+    const saved = sqlite.prepare(
+      "INSERT INTO library_revision_text(revision_id,pages,partial) VALUES (?,?,?)",
+    );
+    for (let index = 0; index < 5; index++) {
+      const id = "capacity-" + index;
+      seedRevision.run(id, user_id, course, id, String(index).repeat(64));
+      if (index < 3) saved.run(id, JSON.stringify(largePages), Number(index !== 0));
+      if (index === 3) saved.run(id, "[]", 1);
+    }
+    const indexPath = (index: number) => `/library/revisions/capacity-${index}/search-text`;
+    const projection = { pages: largePages, partial: false };
+    expect(await (await request(
+      `/library/search?course_id=${course}&query=unmatched`, "GET", undefined, owner,
+    )).json()).toEqual({ hits: [], partial: true });
+    expect((await request(indexPath(3), "PUT", projection, owner)).status).toBe(409);
+    expect((await request(indexPath(4), "PUT", projection, owner)).status).toBe(409);
+    expect((await request(indexPath(0), "PUT", { ...projection, partial: true }, owner)).status).toBe(200);
+    expect(() => sqlite.prepare("UPDATE library_revision_text SET pages=? WHERE revision_id=?")
+      .run(JSON.stringify(largePages), "capacity-3")).toThrow("library_text_capacity");
+    expect(sqlite.prepare("SELECT pages,partial FROM library_revision_text WHERE revision_id=?")
+      .get("capacity-3")).toEqual({ pages: "[]", partial: 1 });
+  });
+
   it("keeps notes and their coordinates on one ready revision and original page", async () => {
     const owner = await account();
     const other = await account("other-notes@example.test");
