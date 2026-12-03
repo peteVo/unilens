@@ -13,9 +13,13 @@ import {
 } from "../../packages/core/library";
 import { availableMaterial } from "../../packages/core/materials";
 import { libraryAnnotations } from "./library-annotations";
+import { libraryContext } from "./library-context";
 import { libraryText } from "./library-text";
 
-type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
+type Environment = {
+  Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string };
+  Variables: { user: string };
+};
 type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
 type PartContent = Uint8Array | number[];
 type DocumentRevisionRow = DocumentSource &
@@ -55,6 +59,7 @@ const uploadInput = z.object({
 
 export const library = new Hono<Environment>();
 library.route("/revisions", libraryAnnotations);
+library.route("/revisions", libraryContext);
 library.route("/", libraryText);
 
 function partSize(total: number, part: number) {
