@@ -19,6 +19,7 @@ import { acquireSource, ingest, syncFeed, checkSources } from "./sync";
 import { restoreRecords } from "./restore";
 import { answerCourse } from "./assistant";
 import { library } from "./library";
+import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes } from "../../packages/core/library";
 import { localQueries } from "./local-queries";
@@ -278,6 +279,7 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 app.route("/api/library", library);
+app.route("/api/library/mapped", mappedOriginal);
 app.get("/api/me", async (c) =>
   c.json(
     await c.env.DB.prepare("SELECT email FROM users WHERE id=?")

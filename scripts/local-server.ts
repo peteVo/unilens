@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
+import { createMappedOriginalHandler } from "./mapped-original";
 
 export function localStatus(req: IncomingMessage, res: ServerResponse) {
   res.setHeader("Content-Type", "application/json");
@@ -33,6 +34,7 @@ export function localStatus(req: IncomingMessage, res: ServerResponse) {
 }
 
 export function createLocalServer(upstreamPort = 8787) {
+  const mappedOriginal = createMappedOriginalHandler(upstreamPort);
   return http.createServer((req, res) => {
     // Reject DNS rebinding: only the app's loopback address is accepted.
     if (req.headers.host !== `127.0.0.1:${req.socket.localPort}`) {
@@ -40,6 +42,7 @@ export function createLocalServer(upstreamPort = 8787) {
       return;
     }
     res.setHeader("X-Gobbler-Build", "production");
+    if (mappedOriginal(req, res)) return;
     if (req.url?.split("?")[0] === "/local-status") {
       localStatus(req, res);
       return;
