@@ -19,6 +19,58 @@
     "de": "Frage zum ausgewählten Bereich stellen",
     "vi": "Hỏi về vùng đã chọn"
   },
+  "Ask about region image": {
+    "de": "Frage zum Bildausschnitt stellen",
+    "vi": "Hỏi về ảnh vùng đã chọn"
+  },
+  "Question about this image crop": {
+    "de": "Frage zu diesem Bildausschnitt",
+    "vi": "Câu hỏi về ảnh cắt này"
+  },
+  "Close image question": {
+    "de": "Bildfrage schließen",
+    "vi": "Đóng câu hỏi về ảnh"
+  },
+  "Preparing the image preview…": {
+    "de": "Bildvorschau wird vorbereitet…",
+    "vi": "Đang chuẩn bị bản xem trước ảnh…"
+  },
+  "This image crop could not be prepared. Select another region and try again.": {
+    "de": "Der Bildausschnitt konnte nicht vorbereitet werden. Wähle einen anderen Bereich und versuche es erneut.",
+    "vi": "Không thể chuẩn bị ảnh cắt này. Hãy chọn một vùng khác rồi thử lại."
+  },
+  "Preview of the selected region": {
+    "de": "Vorschau des ausgewählten Bereichs",
+    "vi": "Bản xem trước của vùng đã chọn"
+  },
+  "Submitting sends this image crop to the local vision model.": {
+    "de": "Beim Absenden wird dieser Bildausschnitt an das lokale Bildmodell gesendet.",
+    "vi": "Khi gửi câu hỏi, ảnh cắt này sẽ được chuyển đến mô hình thị giác cục bộ."
+  },
+  "Ask local AI with this image": {
+    "de": "Lokale KI mit diesem Bild fragen",
+    "vi": "Dùng ảnh này để hỏi AI cục bộ"
+  },
+  "The image question failed. Try asking again.": {
+    "de": "Die Bildfrage ist fehlgeschlagen. Stelle die Frage erneut.",
+    "vi": "Câu hỏi về ảnh không thành công. Hãy hỏi lại."
+  },
+  "The local vision model could not answer from this image crop.": {
+    "de": "Das lokale Bildmodell konnte die Frage anhand dieses Bildausschnitts nicht beantworten.",
+    "vi": "Mô hình thị giác cục bộ không thể trả lời dựa trên ảnh cắt này."
+  },
+  "Visual interpretation": {
+    "de": "Bildinterpretation",
+    "vi": "Diễn giải hình ảnh"
+  },
+  "The model can misread images. Check the cited region on the original page.": {
+    "de": "Das Modell kann Bilder falsch deuten. Prüfe den zitierten Bereich auf der Originalseite.",
+    "vi": "Mô hình có thể hiểu sai hình ảnh. Hãy kiểm tra vùng được dẫn trên trang gốc."
+  },
+  "Show cited region on original page {0}": {
+    "de": "Zitierten Bereich auf Originalseite {0} anzeigen",
+    "vi": "Hiện vùng được dẫn trên trang gốc {0}"
+  },
   "Question about this selection": {
     "de": "Frage zu dieser Auswahl",
     "vi": "Câu hỏi về phần đã chọn"
