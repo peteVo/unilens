@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import type { LibraryContextQuestion } from "../../packages/core/library-context";
 import type { LibraryDocument } from "../../packages/core/library";
 
 test("the module library preserves PDF revisions and reads original pages and legacy excerpts", async ({
@@ -61,22 +62,76 @@ test("the module library preserves PDF revisions and reads original pages and le
   await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible();
   await page.getByText("Page text", { exact: true }).click();
-  const paragraph = page.getByText(/Abgabe bis zum 20.10.2026/);
-  await expect(paragraph).toBeVisible();
-  await paragraph.evaluate((text) => {
-    const range = document.createRange();
-    range.selectNodeContents(text);
-    window.getSelection()!.removeAllRanges();
-    window.getSelection()!.addRange(range);
-  });
+  const paragraph = page.locator(".library-transcript");
+  await expect(paragraph).toContainText("Abgabe bis zum 20.10.2026");
+  async function selectTranscript() {
+    await paragraph.evaluate((text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+    });
+  }
+  await selectTranscript();
   await page.getByRole("button", { name: "Use selected text in a note" }).click();
   const annotations = page.getByRole("region", { name: "Page annotations" });
   await expect(annotations.locator("blockquote")).toContainText("Abgabe bis zum");
+  const context = page.getByRole("region", { name: "Question about this selection" });
+  const askEndpoint = "**/api/library/revisions/*/ask";
+  const ask = context.getByRole("button", { name: "Ask local AI", exact: true });
+  await selectTranscript();
+  await page.getByRole("button", { name: "Ask about selected text" }).click();
+  await expect(context.getByRole("heading")).toBeFocused();
+  await page.route(askEndpoint, (route) => {
+    const input = route.request().postDataJSON() as LibraryContextQuestion;
+    expect(input.page).toBe(1);
+    expect(input.evidence.kind).toBe("text");
+    expect(input.evidence.quotes[0]).toContain("Abgabe bis zum 20.10.2026");
+    const revision = new URL(route.request().url()).pathname.split("/").at(-2);
+    return route.fulfill({ json: {
+      answer: "The exercise is due on 20 October 2026 [1].",
+      supported: true,
+      citations: [{
+        id: "1", revision_id: revision, name: "blank-page.pdf", page: 1,
+        quote: input.evidence.quotes[0].trim(),
+      }],
+    } });
+  }, { times: 1 });
+  await context.getByLabel("Your question").fill("When is the exercise due?");
+  await ask.click();
+  await expect(context.getByText("The exercise is due on 20 October 2026 [1].")).toBeVisible();
+  await context.getByRole("button", { name: /blank-page\.pdf.*Original page 1/ }).click();
+  await expect(page.getByRole("figure", { name: "Original page 1" })).toBeFocused();
+
+  // A real local API request rejects evidence from a different original page before inference.
+  await page.route(askEndpoint, (route) => route.continue({
+    postData: JSON.stringify({ ...route.request().postDataJSON(), page: 2 }),
+  }), { times: 1 });
+  await ask.click();
+  await expect(context.getByText("This selection is unavailable in the PDF text index.")).toBeVisible();
+
   await annotations.getByText("Set region coordinates").click();
-  for (const [label, value] of [
-    ["Left (%)", "10"], ["Top (%)", "20"], ["Width (%)", "30"], ["Height (%)", "40"],
-  ]) await annotations.getByLabel(label).fill(value);
-  await annotations.getByRole("button", { name: "Use this region" }).click();
+  async function chooseRegion(left: string, top: string, width: string, height: string) {
+    for (const [label, value] of [
+      ["Left (%)", left], ["Top (%)", top], ["Width (%)", width], ["Height (%)", height],
+    ]) await annotations.getByLabel(label).fill(value);
+    await annotations.getByRole("button", { name: "Use this region" }).click();
+  }
+  await chooseRegion("5", "5", "75", "15");
+  await page.getByRole("button", { name: "Ask about selected region" }).click();
+  await expect(context.locator("blockquote")).toContainText("Abgabe bis zum 20.10.2026");
+  await page.route(askEndpoint, (route) => {
+    const input = route.request().postDataJSON() as LibraryContextQuestion;
+    expect(input.evidence).toMatchObject({
+      kind: "region", region: { left: 0.05, top: 0.05, width: 0.75, height: 0.15 },
+      quotes: [expect.stringContaining("Abgabe bis zum 20.10.2026")],
+    });
+    return route.fulfill({ json: { answer: "", supported: false, citations: [] } });
+  }, { times: 1 });
+  await context.getByLabel("Your question").fill("What theorem does this explain?");
+  await ask.click();
+  await expect(context.getByText("The selection does not contain enough evidence for an answer.")).toBeVisible();
+  await chooseRegion("10", "20", "30", "40");
   await annotations.getByLabel("Note on this page").fill("Revisit this method");
   await annotations.getByRole("button", { name: "Save annotation" }).click();
   await expect(annotations.getByText("Revisit this method", { exact: true })).toBeVisible();
@@ -95,6 +150,9 @@ test("the module library preserves PDF revisions and reads original pages and le
   await page.mouse.up();
   await expect(page.locator(".pdf-annotation-highlight")).toBeVisible();
   await expect(annotations.getByText("Page region selected.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ask about selected region" }).click();
+  await expect(context.getByText("This region contains no selectable text for the local assistant.")).toBeVisible();
+  await expect(ask).toHaveCount(0);
   await annotations.getByRole("button", { name: "Clear selection" }).click();
 
   const downloadPromise = page.waitForEvent("download");

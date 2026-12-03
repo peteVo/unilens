@@ -1,4 +1,64 @@
 {
+  "Start Ollama with cloud features disabled and try again.": {
+    "de": "Starte Ollama mit deaktivierten Cloud-Funktionen und versuche es erneut.",
+    "vi": "Hãy khởi động Ollama với các tính năng đám mây đã tắt rồi thử lại."
+  },
+  "Local AI is not ready. Start Ollama with cloud features disabled and install the configured model.": {
+    "de": "Die lokale KI ist noch nicht bereit. Starte Ollama mit deaktivierten Cloud-Funktionen und installiere das konfigurierte Modell.",
+    "vi": "AI cục bộ chưa sẵn sàng. Hãy khởi động Ollama với các tính năng đám mây đã tắt và cài đặt mô hình đã cấu hình."
+  },
+  "Local OCR is unavailable. Start Ollama with cloud features disabled and install glm-ocr:latest.": {
+    "de": "Die lokale Texterkennung ist nicht verfügbar. Starte Ollama mit deaktivierten Cloud-Funktionen und installiere glm-ocr:latest.",
+    "vi": "OCR cục bộ chưa sẵn sàng. Hãy khởi động Ollama với các tính năng đám mây đã tắt và cài đặt glm-ocr:latest."
+  },
+  "Ask about selected text": {
+    "de": "Frage zum ausgewählten Text stellen",
+    "vi": "Hỏi về văn bản đã chọn"
+  },
+  "Ask about selected region": {
+    "de": "Frage zum ausgewählten Bereich stellen",
+    "vi": "Hỏi về vùng đã chọn"
+  },
+  "Question about this selection": {
+    "de": "Frage zu dieser Auswahl",
+    "vi": "Câu hỏi về phần đã chọn"
+  },
+  "Reading text in this region…": {
+    "de": "Text im ausgewählten Bereich wird gelesen…",
+    "vi": "Đang đọc văn bản trong vùng này…"
+  },
+  "Text in this region could not be read.": {
+    "de": "Der Text in diesem Bereich konnte nicht gelesen werden.",
+    "vi": "Không thể đọc văn bản trong vùng này."
+  },
+  "This region contains no selectable text for the local assistant.": {
+    "de": "Dieser Bereich enthält keinen auswählbaren Text für den lokalen Assistenten.",
+    "vi": "Vùng này không có văn bản có thể chọn để trợ lý cục bộ sử dụng."
+  },
+  "Cancel question": {
+    "de": "Frage abbrechen",
+    "vi": "Hủy câu hỏi"
+  },
+  "Waiting for the local assistant…": {
+    "de": "Warte auf den lokalen Assistenten…",
+    "vi": "Đang chờ trợ lý cục bộ…"
+  },
+  "Start Ollama with cloud features disabled and install the configured model.": {
+    "de": "Starte Ollama mit deaktivierten Cloud-Funktionen und installiere das konfigurierte Modell.",
+    "vi": "Hãy khởi động Ollama với các tính năng đám mây đã tắt và cài đặt mô hình đã cấu hình."
+  },
+  "An answer could not be verified. Try asking again.": {
+    "de": "Die Antwort konnte nicht überprüft werden. Stelle die Frage erneut.",
+    "vi": "Không thể xác minh câu trả lời. Hãy hỏi lại."
+  },
+  "This selection is unavailable in the PDF text index.": {
+    "de": "Diese Auswahl ist im PDF-Textindex nicht verfügbar.",
+    "vi": "Phần đã chọn không có trong chỉ mục văn bản PDF."
+  },
+  "The selection does not contain enough evidence for an answer.": {
+    "de": "Die Auswahl enthält nicht genügend Belege für eine Antwort.",
+    "vi": "Phần đã chọn không có đủ dẫn chứng để trả lời."
+  },
   "Search mode": {
     "de": "Suchmodus",
     "vi": "Chế độ tìm kiếm"

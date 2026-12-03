@@ -164,7 +164,7 @@ export function Assistant({
                 : ready
                   ? tx("Local AI is ready. Course text stays on this laptop.")
                   : tx(
-                      "Local AI is not ready. Start Ollama and install the configured model, then retry.",
+                      "Local AI is not ready. Start Ollama with cloud features disabled and install the configured model.",
                     )}
             </p>
             <button
@@ -454,7 +454,7 @@ export function Assistant({
                   {f.issue === "ocr_unavailable" && (
                     <p>
                       {tx(
-                        "Local OCR is unavailable. Start Ollama and install glm-ocr:latest, then let UniLens retry.",
+                        "Local OCR is unavailable. Start Ollama with cloud features disabled and install glm-ocr:latest.",
                       )}
                     </p>
                   )}
