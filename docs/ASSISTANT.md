@@ -1,6 +1,6 @@
 # Local course assistant
 
-The Assistant view answers questions using material saved or automatically imported for a selected module. It runs through a local Ollama model, with no AI API key or per-request service charge. Downloading/installing the engine and model requires internet access; inference uses the fixed loopback endpoint `http://127.0.0.1:11434/api/chat`. It does not fall back to a cloud model or provider.
+The Assistant view answers questions using material saved or automatically imported for a selected module. It runs through a local Ollama model, with no AI API key or per-request service charge. Downloading/installing the engine and model requires internet access; inference uses the fixed loopback endpoint `http://127.0.0.1:11434/api/chat`. Before sending coursework to Ollama, UniLens verifies that the daemon reports cloud features disabled.
 
 ## Saved calendar questions
 
@@ -21,7 +21,7 @@ Disconnecting a local source stops its imports without removing original files o
 
 Local file reads do not establish remote freshness. For automatic Windows downloads, enable the official app's **Save**, **Login on program startup**, **Synchronization on startup**, and **Close after synchronization**, then exit it to save settings. Run `./scripts/windows-material-sync.ps1 -AppPath "<installed Sync-my-L2P.exe>"` once. This schedules the official executable at Windows sign-in and every 30 minutes, using its own saved options. It reads no tokens, runs only while the user is signed in, does not wake the laptop and does not duplicate an existing scheduled instance. Expired university authentication or downloader prompts require attention in that app; UniLens does not claim those remote checks succeeded. Remove with `./scripts/windows-material-sync.ps1 -Remove`. Linux/macOS can supply folders from the official downloader, but this Windows scheduling script does not configure their startup.
 
-PDFs are read on the device. The library saves extracted text, not original binaries, in the local account database. The account bound remains 500 material parts and five million serialized characters. Manual browser uploads remain limited to 200 pages, 10 MB and 500,000 characters; automatic OCR/larger imports use connected folders. Editing manually extracted text removes page references. Identical content in the same module is reused. Material is isolated by account and module; deleting a course also deletes its material.
+PDFs are read on the device. Assistant imports save extracted text in the local account database. The Library also supports uploading original PDF revisions. [Module library](LIBRARY.md). The account bound remains 500 material parts and five million serialized characters. Manual browser uploads remain limited to 200 pages, 10 MB and 500,000 characters; automatic OCR/larger imports use connected folders. Editing manually extracted text removes page references. Identical content in the same module is reused. Material is isolated by account and module; deleting a course also deletes its material.
 
 ## Local OCR
 
@@ -49,9 +49,11 @@ Install [Ollama for Windows](https://docs.ollama.com/windows), then download the
 ollama pull qwen3:4b-instruct
 ```
 
-Add `LOCAL_AI_MODEL=qwen3:4b-instruct` to the ignored `.dev.vars` file and use UniLens's local update procedure. Preserve existing session/feed secrets. Keep Ollama bound to loopback. The Windows installer adds its own sign-in shortcut; it is separate from UniLens's runner. On Linux, start `ollama serve` locally and use the same model and setting. Linux GPU inference and Windows reboot with the new engine require separate hardware verification.
+Add `LOCAL_AI_MODEL=qwen3:4b-instruct` to the ignored `.dev.vars` file and use UniLens's local update procedure. Preserve existing session/feed secrets. Keep Ollama bound to loopback. The Windows installer adds its own sign-in shortcut. On Linux, start `ollama serve` locally and use the same model and setting. Linux GPU inference and Windows reboot with the new engine require separate hardware verification.
 
-Assistant → Check local AI checks the configured installed model without loading it. A first answer may take up to a minute to load the model; requests stop after 90 seconds. Generation has bounded context and output, no tools and no mutable workflow access. If Ollama is stopped or the model is missing, saved coursework, reminders and calendar checks continue working. Start the engine and retry; no cloud fallback is attempted.
+Disable Ollama's cloud features before using questions or OCR. Set `OLLAMA_NO_CLOUD=1` for the process that launches Ollama, or add `"disable_ollama_cloud": true` to your existing Ollama `server.json`. Restart Ollama after changing its configuration. UniLens needs a version that reports `cloud.disabled: true` at its local `/api/status` endpoint. If the check fails, update Ollama or check its configuration before retrying. [Ollama local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+Assistant → Check local AI verifies local-only mode and checks whether the configured model is installed. A first answer may take up to a minute to load the model; requests stop after 90 seconds. Generation has bounded context and output, no tools and no mutable workflow access. If Ollama is stopped or the model is missing, saved coursework, reminders and calendar checks continue working. Start the engine and retry; no cloud fallback is attempted.
 
 The local interface follows the account's EN/DE/VI language preference; material text and quotations stay in their original language. The answer requests that language from the model. The existing optional OpenAI deadline-extraction feature remains separate, requires explicit consent and a separately configured provider, and is not used by this assistant.
 

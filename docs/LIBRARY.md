@@ -30,6 +30,12 @@ Open an uploaded PDF and go to the page you want to annotate. Add a note under *
 
 Notes stay on the selected revision and page. **Show annotated region** displays a saved area's outline. Editing a note preserves its quote and region. Removing a PDF removes its annotations. The viewer takes the page number from the parsed original. The API validates the coordinate bounds and account ownership and stores the viewer's page anchor. This annotation workflow applies to uploaded PDFs.
 
+## Ask about a PDF selection
+
+In an uploaded revision, select words under **Page text** and choose **Ask about selected text**. You can also draw an area or enter its coordinates under **Page annotations**, then choose **Ask about selected region**. The question panel previews the selectable text it can use. The PDF.js reader uses the positions of whole text runs inside the selected area. The API checks their text against the indexed page. Scans and diagram graphics without selectable text show an explicit status.
+
+Submit a question to the configured Ollama model with cloud features disabled. UniLens checks the selected quotations against the saved text for the current revision and original page before requesting an answer. Successful answers include quotations linked to the open page. The panel reports unmatched selections and unsupported questions. Questions and answers are held in the viewer for the current selection. [Local assistant setup](ASSISTANT.md#local-setup).
+
 ## Storage and recovery
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.
