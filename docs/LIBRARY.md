@@ -42,6 +42,12 @@ To enable visual questions, set `LOCAL_AI_VISION_MODEL` to an installed Ollama v
 
 The result is a model interpretation with a citation to the selected original page and area. Check the original before relying on labels, equations or diagrams. UniLens keeps the image and answer in the current selection for review. [Ollama vision interface](https://docs.ollama.com/capabilities/vision).
 
+## Translate a PDF page
+
+On an uploaded revision, choose **Show page translation** and select English, German or Vietnamese for the source and target. Choose **Translate page** to translate the indexed text of the current original page through the configured local Ollama model. The reader pairs the translation with the rendered original and stacks the panels on narrow screens. Saved results reopen with the same revision, page and language pair.
+
+The translation keeps recognized notation lines in their source form. It also retains a source line when the model changes its number sequence. The reader labels retained text, uncertainty and partial coverage. Per-page input and generation limits can shorten long pages. Pages with no selectable text need a text source before this workflow can translate them.
+
 ## Storage and recovery
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.
