@@ -11,6 +11,7 @@ import { libraryJson, readLibraryPdf, readMappedPdf } from "./libraryClient";
 import { useText } from "./text";
 import { PdfAnnotations } from "./PdfAnnotations";
 import { PdfContextQuestion } from "./PdfContextQuestion";
+import { PdfVisualQuestion } from "./PdfVisualQuestion";
 import { indexLibraryText, readLibraryPage } from "./libraryText";
 import { libraryTextPageChars } from "../../../packages/core/library-text";
 
@@ -59,15 +60,17 @@ function PageControls({
   );
 }
 
-function PdfPage({ pdf, page, revisionId }: {
+function PdfPage({ pdf, page, revisionId, visualMode }: {
   pdf: PDFDocumentProxy;
   page: number;
   revisionId?: string;
+  visualMode: boolean;
 }) {
   const tx = useText();
   const surface = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLElement>(null);
   const transcript = useRef<HTMLParagraphElement>(null);
+  const visualAction = useRef<HTMLButtonElement>(null);
   const [renderState, setRenderState] = useState<"loading" | "ready" | "error">("loading");
   const [showText, setShowText] = useState(false);
   const [text, setText] = useState<{ value: string; truncated: boolean } | null>(null);
@@ -77,7 +80,7 @@ function PdfPage({ pdf, page, revisionId }: {
   const [region, setRegion] = useState<AnnotationRegion | null>(null);
   const [preview, setPreview] = useState<AnnotationRegion | null>(null);
   const [quoteFailed, setQuoteFailed] = useState(false);
-  const [askSource, setAskSource] = useState<"text" | "region" | null>(null);
+  const [askSource, setAskSource] = useState<"text" | "region" | { canvas: HTMLCanvasElement } | null>(null);
   const pointer = useRef<{ id: number; left: number; top: number } | null>(null);
 
   useEffect(() => {
@@ -273,6 +276,7 @@ function PdfPage({ pdf, page, revisionId }: {
           }}
           onToggleSelection={() => {
             setPreview(null);
+            if (askSource && typeof askSource === "object") setAskSource(null);
             setSelecting((active) => !active);
             surface.current?.scrollIntoView({ block: "nearest" });
           }}
@@ -292,9 +296,26 @@ function PdfPage({ pdf, page, revisionId }: {
         />
       )}
       {revisionId && renderState === "ready" && region && (
-        <button type="button" className="text-button" onClick={() => setAskSource("region")}>
-          {tx("Ask about selected region")}
-        </button>
+        <div className="library-page-toolbar">
+          <button type="button" className="text-button" onClick={() => setAskSource("region")}>
+            {tx("Ask about selected region")}
+          </button>
+          {visualMode && !selecting && (
+            <button type="button" ref={visualAction} className="text-button"
+              aria-expanded={Boolean(askSource && typeof askSource === "object")}
+              onClick={() => {
+                if (askSource && typeof askSource === "object") {
+                  setAskSource(null);
+                  return;
+                }
+                const canvas = surface.current?.querySelector("canvas");
+                if (canvas) {
+                  setPreview(null);
+                  setAskSource({ canvas });
+                }
+              }}>{tx("Ask about region image")}</button>
+          )}
+        </div>
       )}
       {revisionId && context && (
         <PdfContextQuestion
@@ -304,6 +325,23 @@ function PdfPage({ pdf, page, revisionId }: {
           page={page}
           selection={context}
           onShowPage={() => figure.current?.focus()}
+        />
+      )}
+      {visualMode && revisionId && region && askSource && typeof askSource === "object" && (
+        <PdfVisualQuestion
+          key={JSON.stringify(region)}
+          canvas={askSource.canvas}
+          revisionId={revisionId}
+          page={page}
+          region={region}
+          onClose={() => {
+            setAskSource(null);
+            visualAction.current?.focus();
+          }}
+          onShowRegion={(selected) => {
+            setPreview(selected);
+            figure.current?.focus();
+          }}
         />
       )}
     </>
@@ -317,6 +355,7 @@ type PdfSource =
 export function PdfReader({ source }: { source: PdfSource }) {
   const tx = useText();
   const revision = "revision" in source ? source.revision : undefined;
+  const revisionId = revision?.id;
   const materialId = "materialId" in source ? source.materialId : undefined;
   const mappedSha256 = "sha256" in source ? source.sha256 : undefined;
   const name = "revision" in source ? source.revision.name : source.name;
@@ -328,7 +367,20 @@ export function PdfReader({ source }: { source: PdfSource }) {
     revision?.text_indexed ? revision.text_partial ? "partial" : "ready" : "working",
   );
   const [indexAttempt, setIndexAttempt] = useState(0);
+  const [visualRevision, setVisualRevision] = useState<string>();
   const downloadUrl = useRef("");
+
+  useEffect(() => {
+    if (!revisionId) return;
+    const request = new AbortController();
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
+    void libraryJson<{ enabled: boolean }>("/visual-mode", { signal })
+      .then(({ enabled }) => {
+        if (!signal.aborted && enabled === true) setVisualRevision(revisionId);
+      })
+      .catch(() => undefined);
+    return () => request.abort();
+  }, [revisionId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -439,7 +491,8 @@ export function PdfReader({ source }: { source: PdfSource }) {
           )}
         </div>
       )}
-      <PdfPage key={page} pdf={loaded.pdf} page={page} revisionId={revision?.id} />
+      <PdfPage key={page} pdf={loaded.pdf} page={page} revisionId={revisionId}
+        visualMode={Boolean(revisionId && visualRevision === revisionId)} />
     </>
   );
 }

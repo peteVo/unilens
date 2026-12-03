@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { LibraryContextQuestion } from "../../packages/core/library-context";
 import type { LibraryDocument } from "../../packages/core/library";
+import { libraryVisualPngBytes, libraryVisualRegionSide, type LibraryVisualQuestion } from "../../packages/core/library-visual";
 
 test("the module library preserves PDF revisions and reads original pages and legacy excerpts", async ({
   page,
@@ -36,6 +37,12 @@ test("the module library preserves PDF revisions and reads original pages and le
   });
   expect(material.ok()).toBe(true);
   const { id: materialId } = await material.json();
+  let visualModeChecks = 0;
+  await page.route("**/api/library/visual-mode", (route) => {
+    expect(route.request().method()).toBe("GET");
+    visualModeChecks++;
+    return route.fulfill({ json: { enabled: true } });
+  });
 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
@@ -46,6 +53,7 @@ test("the module library preserves PDF revisions and reads original pages and le
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
   await expect(page.getByText("Đồ thị and graph", { exact: true })).toBeVisible();
+  expect(visualModeChecks).toBe(0);
   await titles.clear();
 
   await page.getByText("Import PDF", { exact: true }).click();
@@ -153,6 +161,92 @@ test("the module library preserves PDF revisions and reads original pages and le
   await page.getByRole("button", { name: "Ask about selected region" }).click();
   await expect(context.getByText("This region contains no selectable text for the local assistant.")).toBeVisible();
   await expect(ask).toHaveCount(0);
+
+  await chooseRegion("15", "12.5", "65", "75");
+  const region = { left: 0.15, top: 0.125, width: 0.65, height: 0.75 };
+  const originalFigure = page.getByRole("figure", { name: "Original page 2" });
+  const sourceSize = await originalFigure.locator("canvas").evaluate((canvas: HTMLCanvasElement) => ({
+    width: canvas.width, height: canvas.height,
+  }));
+  const selectionWidth = Math.floor((region.left + region.width) * sourceSize.width) - Math.ceil(region.left * sourceSize.width);
+  const selectionHeight = Math.floor((region.top + region.height) * sourceSize.height) - Math.ceil(region.top * sourceSize.height);
+  const scale = libraryVisualRegionSide / Math.max(selectionWidth, selectionHeight);
+  expect(scale).toBeLessThan(1);
+  const revisionId = await page.getByLabel("PDF revision").inputValue();
+  const imageQuestion = page.getByRole("region", { name: "Question about this image crop" });
+  const imageAskEndpoint = "**/api/library/revisions/*/ask-image";
+  const imageRequests: LibraryVisualQuestion[] = [];
+  let releaseCanceled = () => {};
+  const canceledReply = new Promise<void>((resolve) => { releaseCanceled = resolve; });
+  let markCanceledFinished = () => {};
+  const canceledFinished = new Promise<void>((resolve) => { markCanceledFinished = resolve; });
+  await page.route(imageAskEndpoint, async (route) => {
+    expect(new URL(route.request().url()).pathname).toBe(`/api/library/revisions/${revisionId}/ask-image`);
+    const request = route.request().postDataJSON() as LibraryVisualQuestion;
+    imageRequests.push(request);
+    const canceled = request.question === "This question will be canceled";
+    if (canceled) await canceledReply;
+    try {
+      await route.fulfill({ json: {
+        supported: true,
+        answer: canceled ? "Canceled visual interpretation" : "The crop appears to show a blank area [1].",
+        citation: { id: "1", revision_id: revisionId, name: "blank-page.pdf", page: 2, region },
+      } });
+    } catch (error) {
+      if (!canceled) throw error;
+    } finally {
+      if (canceled) markCanceledFinished();
+    }
+  });
+  try {
+    const openImageQuestion = page.getByRole("button", { name: "Ask about region image" });
+    await openImageQuestion.click();
+    await expect(imageQuestion.getByRole("heading")).toBeFocused();
+    const crop = imageQuestion.getByRole("img", { name: "Preview of the selected region" });
+    await expect(crop).toBeVisible();
+    const preview = await crop.getAttribute("src");
+    expect(preview).toMatch(/^data:image\/png;base64,/);
+    expect(visualModeChecks).toBe(1);
+    const question = imageQuestion.getByLabel("Your question");
+    const submit = imageQuestion.getByRole("button", { name: "Ask local AI with this image" });
+    await question.fill("This question will be canceled");
+    await expect(submit).toBeEnabled();
+    expect(imageRequests).toHaveLength(0);
+    await submit.click();
+    await expect.poll(() => imageRequests.length).toBe(1);
+    await imageQuestion.getByRole("button", { name: "Cancel question" }).click();
+    await expect(question).toBeFocused();
+    await question.fill("What is visible in this region?");
+    await submit.click();
+    await expect(imageQuestion.getByText("The crop appears to show a blank area [1].")).toBeVisible();
+    expect(imageRequests).toHaveLength(2);
+    const [, sent] = imageRequests;
+    expect(sent).toEqual({
+      question: "What is visible in this region?", language: "en", page: 2, region,
+      png_base64: preview!.split(",")[1],
+    });
+    const png = Buffer.from(sent.png_base64, "base64");
+    expect(png.toString("ascii", 12, 16)).toBe("IHDR");
+    expect(png.length).toBeLessThanOrEqual(libraryVisualPngBytes);
+    expect(png.readUInt32BE(16)).toBe(Math.floor(selectionWidth * scale));
+    expect(png.readUInt32BE(20)).toBe(Math.floor(selectionHeight * scale));
+    await expect(imageQuestion.getByRole("heading", { name: "Visual interpretation" })).toBeVisible();
+    await expect(imageQuestion.getByText(/The model can misread images/)).toBeVisible();
+    await expect(imageQuestion.locator("blockquote")).toHaveCount(0);
+    await imageQuestion.getByRole("button", { name: /Show cited region on original page 2/ }).click();
+    await expect(originalFigure).toBeFocused();
+    const highlight = originalFigure.locator(".pdf-annotation-highlight");
+    await expect(highlight).toHaveAttribute("style", /left: 15%; top: 12.5%; width: 65%; height: 75%/);
+    releaseCanceled();
+    await canceledFinished;
+    await expect(imageQuestion.getByText("Canceled visual interpretation")).toHaveCount(0);
+    await expect(imageQuestion.getByText("The crop appears to show a blank area [1].")).toBeVisible();
+    await imageQuestion.getByRole("button", { name: "Close image question" }).click();
+    await expect(imageQuestion).toHaveCount(0);
+    await expect(openImageQuestion).toBeFocused();
+  } finally {
+    releaseCanceled();
+  }
   await annotations.getByRole("button", { name: "Clear selection" }).click();
 
   const downloadPromise = page.waitForEvent("download");
