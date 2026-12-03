@@ -27,6 +27,7 @@ export function Assistant({
   request,
   review,
   showSources,
+  openCitation,
 }: {
   courses: Course[];
   items: Item[];
@@ -35,6 +36,7 @@ export function Assistant({
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   review: (candidate: MaterialCandidate & { target_id?: string }) => void;
   showSources: () => void;
+  openCitation: (courseId: string, materialId: string, page: number | null) => void;
 }) {
   const tx = useText();
   const [course, setCourse] = useState(""),
@@ -334,6 +336,15 @@ export function Assistant({
                   [{c.id}] {c.name}
                   {c.page ? tx(" · Page {0}", c.page) : tx(" · Pasted text")}
                 </cite>
+                <p>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => openCitation(course, c.material_id, c.page)}
+                  >
+                    {c.page === null ? tx("Read cited excerpt") : tx("Read cited page")}
+                  </button>
+                </p>
                 {c.ocr && (
                   <p className="warning-text">
                     {tx(

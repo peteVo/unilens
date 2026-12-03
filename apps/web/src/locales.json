@@ -1,4 +1,16 @@
 {
+  "Read cited page": {
+    "de": "Zitierte Seite lesen",
+    "vi": "Đọc trang được trích dẫn"
+  },
+  "Read cited excerpt": {
+    "de": "Zitierten Auszug lesen",
+    "vi": "Đọc đoạn được trích dẫn"
+  },
+  "This cited material is no longer available.": {
+    "de": "Das zitierte Material ist nicht mehr verfügbar.",
+    "vi": "Tài liệu được trích dẫn không còn có sẵn."
+  },
   "Local OCR could not finish this page. Partial text was rejected; the original is retained and UniLens will retry.": {
     "de": "Lokale OCR konnte diese Seite nicht abschließen. Unvollständiger Text wurde verworfen; das Original bleibt erhalten und UniLens versucht es erneut.",
     "vi": "OCR cục bộ chưa hoàn tất trang này. Văn bản chưa đầy đủ đã bị loại; tệp gốc được giữ lại và UniLens sẽ thử lại."

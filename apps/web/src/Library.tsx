@@ -152,7 +152,15 @@ function searchableTitle(title: string) {
 
 type Catalog = { course: string; documents: LibraryDocument[] };
 
-export function Library({ courses, initialCourse }: { courses: Course[]; initialCourse: string }) {
+export function Library({
+  courses,
+  initialCourse,
+  citation,
+}: {
+  courses: Course[];
+  initialCourse: string;
+  citation?: { materialId: string; page: number | null };
+}) {
   const tx = useText();
   const locale = useLocale();
   const [course, setCourse] = useState(initialCourse);
@@ -161,7 +169,11 @@ export function Library({ courses, initialCourse }: { courses: Course[]; initial
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [failedRequest, setFailedRequest] = useState("");
-  const [selection, setSelection] = useState<{ document: string; revision: string } | null>(null);
+  const [selection, setSelection] = useState<{
+    document: string;
+    revision: string;
+    originalPage?: number | null;
+  } | null>(citation ? { document: citation.materialId, revision: "", originalPage: citation.page } : null);
   const [removing, setRemoving] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
   const deletion = useRef<AbortController | null>(null);
@@ -276,6 +288,9 @@ export function Library({ courses, initialCourse }: { courses: Course[]; initial
           <p className="muted">{terms.length ? tx("No titles match your search.") : tx("This module has no saved documents.")}</p>
         )}
       </section>
+      {catalog?.course === courseId && selection?.originalPage !== undefined && !selected && (
+        <p role="status">{tx("This cited material is no longer available.")}</p>
+      )}
       {selected && (
         <section className="library-reader" aria-label={tx("Document reader")}>
           <div className="library-reader-header">
@@ -300,7 +315,11 @@ export function Library({ courses, initialCourse }: { courses: Course[]; initial
           {revision ? (
             <PdfReader key={revision.id} revision={revision} />
           ) : selected.available && selected.kind === "material" ? (
-            <MaterialReader key={selected.id} materialId={selected.id} />
+            <MaterialReader
+              key={selected.id + "/" + String(selection?.originalPage)}
+              materialId={selected.id}
+              initialPage={selection?.originalPage}
+            />
           ) : (
             <p className="muted">{tx("Source unavailable")}</p>
           )}
