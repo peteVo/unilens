@@ -1,31 +1,29 @@
 import { z } from "zod";
-import {
-  localOllamaOrigin,
-  requireLocalOllama,
-} from "../../packages/core/local-ollama";
 import type { CourseAnswer, Passage } from "../../packages/core/materials";
+import { createLocalOllamaProvider, type GroundedProvider } from "./grounded-provider";
 
-export async function answerCourse(
+export function answerCourse(
   model: string,
   question: string,
   language: string,
   passages: Passage[],
   callerSignal?: AbortSignal,
 ): Promise<CourseAnswer> {
+  return answerGrounded(
+    createLocalOllamaProvider(model), question, language, passages, callerSignal,
+  );
+}
+
+export async function answerGrounded(
+  provider: GroundedProvider,
+  question: string,
+  language: string,
+  passages: Passage[],
+  callerSignal?: AbortSignal,
+): Promise<CourseAnswer> {
   if (!passages.length) return { answer: "", supported: false, citations: [] };
-  await requireLocalOllama(callerSignal);
-  const deadline = AbortSignal.timeout(90000);
-  const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
-  const response = await fetch(localOllamaOrigin + "/api/chat", {
-    method: "POST",
-    redirect: "manual",
-    signal,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      stream: false,
-      keep_alive: "5m",
-      options: { temperature: 0.1, num_ctx: 8192, num_predict: 900 },
+  const completion = await provider.complete(
+    {
       messages: [
         {
           role: "system",
@@ -56,17 +54,9 @@ export async function answerCourse(
         required: ["answer", "supported", "citations"],
         additionalProperties: false,
       },
-    }),
-  });
-  if (!response.ok) throw new Error("Local AI unavailable");
-  const envelope = z
-    .object({
-      done: z.literal(true),
-      done_reason: z.string().optional(),
-      message: z.object({ content: z.string().max(20000) }),
-    })
-    .parse(await response.json());
-  if (envelope.done_reason === "length") throw new Error("Incomplete answer");
+    },
+    callerSignal,
+  );
   const result = z
     .object({
       answer: z.string().max(10000),
@@ -80,7 +70,7 @@ export async function answerCourse(
         )
         .max(8),
     })
-    .parse(JSON.parse(envelope.message.content));
+    .parse(JSON.parse(completion));
   if (!result.supported) return { answer: "", supported: false, citations: [] };
   if (!result.answer.trim() || !result.citations.length)
     throw new Error("Missing evidence");
