@@ -1,6 +1,6 @@
 # Module library
 
-Sign in and open **Library**, or choose **Open module library** from a course. Select a module and search its document titles. Search ignores accents while keeping titles and page text as saved.
+Sign in and open **Library**, or choose **Open module library** from a course. Select a module to browse its documents.
 
 ## Import and read PDFs
 
@@ -11,6 +11,12 @@ Sign in and open **Library**, or choose **Open module library** from a course. S
 Importing identical bytes in the same module opens the existing PDF revision. If you explicitly select a different document as the destination, the app reports a conflict. After a temporary upload interruption, retry the same file to reuse the saved parts. Unfinished uploads stay out of the list. An account can store up to 100 MB across 500 revisions, including up to ten unfinished uploads. Starting a new upload clears unfinished uploads older than 24 hours.
 
 Each revision keeps its original bytes and provenance. The reader counts the actual pages in the selected file. Choosing an older revision opens its own pages and source link. **Remove PDF** asks for confirmation before removing the document and its revisions.
+
+## Search module pages
+
+Choose **Document titles** to filter the catalog, or **Page contents** to search selectable PDF text and saved excerpts in the current module. Both modes ignore accents. Page results quote the saved wording and open the exact revision and original page. OCR excerpts are labeled so you can check them against the original.
+
+When you open an uploaded revision, the browser extracts text with PDF.js and the local API stores a bounded search index. Older uploads become searchable after you open them. A scanned PDF with no selectable text has nothing to index through this workflow. Search reports incomplete results when any revision is unindexed or partially indexed, or more than 30 pages match. You can retry a partial or failed index from the reader. Each revision has limits of 50,000 characters per page and 500,000 characters overall, within a 5 MB account storage limit for the PDF text index.
 
 ## Read saved material
 
@@ -28,4 +34,4 @@ Notes stay on the selected revision and page. **Show annotated region** displays
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.
 
-Full verified database backups retain uploaded PDF bytes and compare their fingerprints on restore. To restore mapped originals, retain the original folders separately and reconnect them on the new machine. The Settings record export covers academic records and has no PDF attachments. [Recovery and local updates](RECOVERY_AND_UPDATES.md).
+Full verified database backups retain uploaded PDF bytes, annotations and search text. The check compares original fingerprints on restore. To restore mapped originals, retain the original folders separately and reconnect them on the new machine. The Settings record export covers academic records and has no PDF attachments. [Recovery and local updates](RECOVERY_AND_UPDATES.md).
