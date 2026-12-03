@@ -162,6 +162,7 @@ test("the module library preserves PDF revisions and reads original pages and le
   await expect(context.getByText("This region contains no selectable text for the local assistant.")).toBeVisible();
   await expect(ask).toHaveCount(0);
 
+  await annotations.getByText("Set region coordinates").click();
   await chooseRegion("15", "12.5", "65", "75");
   const region = { left: 0.15, top: 0.125, width: 0.65, height: 0.75 };
   const originalFigure = page.getByRole("figure", { name: "Original page 2" });
