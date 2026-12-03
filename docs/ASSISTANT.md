@@ -1,6 +1,6 @@
 # Local course assistant
 
-The Assistant view answers questions using material saved or automatically imported for a selected module. It runs through a local Ollama model, with no AI API key or per-request service charge. Downloading/installing the engine and model requires internet access; inference uses the fixed loopback endpoint `http://127.0.0.1:11434/api/chat`. Before sending coursework to Ollama, UniLens verifies that the daemon reports cloud features disabled.
+The Assistant view answers questions using material saved or automatically imported for a selected module. The default Assistant uses a local Ollama model without an AI API key or per-request service charge. Downloading/installing the engine and model requires internet access; inference uses the fixed loopback endpoint `http://127.0.0.1:11434/api/chat`. Before sending coursework to Ollama, UniLens verifies that the daemon reports cloud features disabled.
 
 ## Saved calendar questions
 
@@ -64,6 +64,14 @@ The installed Windows engine completed its first-install automatic update before
 To combine keyword and semantic matches for course questions, add `LOCAL_AI_EMBED_MODEL` with the name of an installed Ollama embedding model to the ignored `.dev.vars` file. UniLens uses one local embedding request for the question and up to 16 excerpts. The shortlist includes keyword results and a bounded sample of other excerpts from the selected module. Coverage depends on that shortlist and the installed model. The same cloud-disabled status check applies before any excerpt is sent.
 
 The embedding request stops after 15 seconds. If it fails, UniLens uses the existing keyword results. Selected excerpts still go through the standard answer and citation checks. Semantic retrieval is off until you configure the embedding model. [Ollama embeddings API](https://docs.ollama.com/api/embed).
+
+## Optional course questions through OpenAI
+
+The optional OpenAI answer path is available when you configure both `COURSE_OPENAI_API_KEY` and `COURSE_OPENAI_MODEL` in the ignored `.dev.vars` file. It uses its own settings. The local Assistant and the existing date-extraction feature have separate controls.
+
+Choose **Preview for OpenAI** to review the question and excerpt text in UniLens. Choose **Send question and excerpts to OpenAI** to authorize that request. OpenAI receives the question and reviewed excerpt text for inference. Original page numbers, document links and account identifiers are used locally. UniLens requests `store: false`. OpenAI's API data policies and charges can still apply. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data).
+
+Each preview expires after five minutes and can authorize one attempt. Reopen the preview after the evidence changes. The limits are three attempts per account and twelve across the workspace in a rolling 24-hour period. The server counts failed attempts once a request is authorized for dispatch. The existing citation checks apply to every answer.
 
 ## Evidence and retrieval
 

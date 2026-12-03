@@ -12,3 +12,7 @@ FEED_SECRET=replace-with-a-different-32-character-secret
 
 # Optional visual questions about selected PDF regions (uses Ollama local-only mode):
 # LOCAL_AI_VISION_MODEL=
+
+# Optional external course answers. Configure both to enable per-request review and consent:
+# COURSE_OPENAI_API_KEY=
+# COURSE_OPENAI_MODEL=
