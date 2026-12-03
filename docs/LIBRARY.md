@@ -36,6 +36,12 @@ In an uploaded revision, select words under **Page text** and choose **Ask about
 
 Submit a question to the configured Ollama model with cloud features disabled. UniLens checks the selected quotations against the saved text for the current revision and original page before requesting an answer. Successful answers include quotations linked to the open page. The panel reports unmatched selections and unsupported questions. Questions and answers are held in the viewer for the current selection. [Local assistant setup](ASSISTANT.md#local-setup).
 
+### Ask about a diagram or scan
+
+To enable visual questions, set `LOCAL_AI_VISION_MODEL` to an installed Ollama vision model in the ignored `.dev.vars` file. Ollama must report cloud features disabled. Select a region in an uploaded revision, choose **Ask about region image**, and review the preview before submitting your question. UniLens sends the previewed region, the question and its language to the local model. The reader crops the displayed PDF after checking its original fingerprint. The API checks the submitted PNG and its declared page and area against the authorized revision.
+
+The result is a model interpretation with a citation to the selected original page and area. Check the original before relying on labels, equations or diagrams. UniLens keeps the image and answer in the current selection for review. [Ollama vision interface](https://docs.ollama.com/capabilities/vision).
+
 ## Storage and recovery
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.

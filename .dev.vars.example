@@ -9,3 +9,6 @@ FEED_SECRET=replace-with-a-different-32-character-secret
 
 # Optional semantic search for course questions (uses Ollama local-only mode):
 # LOCAL_AI_EMBED_MODEL=embeddinggemma
+
+# Optional visual questions about selected PDF regions (uses Ollama local-only mode):
+# LOCAL_AI_VISION_MODEL=
