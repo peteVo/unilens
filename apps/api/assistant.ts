@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { CourseAnswer, Passage } from "../../packages/core/materials";
-import { createLocalOllamaProvider, type GroundedProvider } from "./grounded-provider";
+import {
+  createLocalOllamaProvider,
+  type CompletionRequest,
+  type GroundedProvider,
+} from "./grounded-provider";
 
 export function answerCourse(
   model: string,
@@ -8,9 +12,10 @@ export function answerCourse(
   language: string,
   passages: Passage[],
   callerSignal?: AbortSignal,
+  onProgress?: CompletionRequest["onProgress"],
 ): Promise<CourseAnswer> {
   return answerGrounded(
-    createLocalOllamaProvider(model), question, language, passages, callerSignal,
+    createLocalOllamaProvider(model), question, language, passages, callerSignal, onProgress,
   );
 }
 
@@ -20,6 +25,7 @@ export async function answerGrounded(
   language: string,
   passages: Passage[],
   callerSignal?: AbortSignal,
+  onProgress?: CompletionRequest["onProgress"],
 ): Promise<CourseAnswer> {
   if (!passages.length) return { answer: "", supported: false, citations: [] };
   const completion = await provider.complete(
@@ -54,6 +60,7 @@ export async function answerGrounded(
         required: ["answer", "supported", "citations"],
         additionalProperties: false,
       },
+      ...(onProgress ? { onProgress } : {}),
     },
     callerSignal,
   );
