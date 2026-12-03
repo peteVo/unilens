@@ -6,3 +6,6 @@ FEED_SECRET=replace-with-a-different-32-character-secret
 # OPENAI_MODEL=
 # Optional local course assistant (Ollama on 127.0.0.1:11434):
 # LOCAL_AI_MODEL=qwen3:4b-instruct
+
+# Optional semantic search for course questions (uses Ollama local-only mode):
+# LOCAL_AI_EMBED_MODEL=embeddinggemma

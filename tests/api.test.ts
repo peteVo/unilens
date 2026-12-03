@@ -2420,3 +2420,116 @@ it("keeps automatic material candidates private, omits reviewed dates and exclud
     await (await request("/materials", "GET", undefined, one)).json(),
   ).toEqual([]);
 });
+
+it("uses optional local embeddings only for available material in the owner's selected module", async () => {
+  const owner = await account();
+  const outsider = await account("other-embedding@example.test");
+  const addCourse = async (name: string, cookie: string) => {
+    const response = await request("/courses", "POST", { name }, cookie);
+    expect(response.status).toBe(201);
+    return (await response.json() as { id: string }).id;
+  };
+  const course = await addCourse("Embedding fixture", owner);
+  const otherCourse = await addCourse("Out-of-scope fixture", owner);
+  const outsidersCourse = await addCourse("Other owner's fixture", outsider);
+  const quote = "Dijkstras Algorithmus berechnet kürzeste Wege für nichtnegative Kantengewichte.";
+  for (const [id, cookie, name, text] of [
+    [course, owner, "Graph lecture", quote],
+    [course, owner, "Missing folder entry", "A disconnected folder fixture."],
+    [otherCourse, owner, "Private other module", "Separate module fixture."],
+    [outsidersCourse, outsider, "Private other account", "Separate account fixture."],
+  ]) {
+    expect((await request("/materials", "POST", {
+      course_id: id, name, pages: [{ text, page: 17 }],
+    }, cookie)).status).toBe(201);
+  }
+  sqlite.prepare("UPDATE materials SET managed=1 WHERE course_id=? AND name=?")
+    .run(course, "Missing folder entry");
+  const opts = { ...env(), LOCAL_AI_MODEL: "fixture-chat", LOCAL_AI_EMBED_MODEL: "fixture-embed" };
+  const question = "Đường đi ngắn nhất được tính bằng cách nào?";
+  const ask = (asked = question, cookie = owner, signal?: AbortSignal) =>
+    app.request("http://localhost:8787/api/assistant/ask", {
+    method: "POST",
+    headers: {
+      Origin: "http://localhost:5173", Cookie: cookie, "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ course_id: course, question: asked, language: "vi" }),
+    signal,
+  }, opts);
+  let cloudDisabled = true;
+  let embedReady = true;
+  const provider = vi.fn<typeof fetch>(async (url, init) => {
+    if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: cloudDisabled } });
+    if (url === "http://127.0.0.1:11434/api/embed") {
+      expect(init?.redirect).toBe("manual");
+      const payload = JSON.parse(String(init?.body)) as { input: string[] };
+      expect(payload.input).toEqual([expect.any(String), "Graph lecture\n" + quote]);
+      return embedReady
+        ? Response.json({ embeddings: [[1, 0], [1, 0]] })
+        : new Response("", { status: 503 });
+    }
+    expect(url).toBe("http://127.0.0.1:11434/api/chat");
+    const payload = JSON.parse(String(init?.body));
+    expect(JSON.parse(payload.messages[1].content).excerpts).toEqual([
+      expect.objectContaining({ text: quote, page: 17 }),
+    ]);
+    return Response.json({
+      done: true,
+      message: { content: JSON.stringify({
+        answer: "Dùng thuật toán Dijkstra [1].",
+        supported: true,
+        citations: [{ id: "1" }],
+      }) },
+    });
+  });
+  vi.stubGlobal("fetch", provider);
+  try {
+    expect((await ask(question, outsider)).status).toBe(404);
+    expect(provider).not.toHaveBeenCalled();
+    cloudDisabled = false;
+    expect(await (await ask()).json()).toEqual({ answer: "", supported: false, citations: [] });
+    expect(provider.mock.calls.map(([url]) => url)).toEqual([ollamaStatusUrl]);
+    provider.mockClear();
+    cloudDisabled = true;
+    const result = await ask();
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      supported: true, citations: [{ name: "Graph lecture", quote, page: 17 }],
+    });
+    expect(provider.mock.calls.map(([url]) => url)).toEqual([
+      ollamaStatusUrl, "http://127.0.0.1:11434/api/embed",
+      ollamaStatusUrl, "http://127.0.0.1:11434/api/chat",
+    ]);
+
+    embedReady = false;
+    expect(await (await ask()).json()).toEqual({ answer: "", supported: false, citations: [] });
+    const fallback = await ask("Dijkstras Algorithmus");
+    expect(fallback.status).toBe(200);
+    expect(await fallback.json()).toMatchObject({
+      supported: true, citations: [{ quote, page: 17 }],
+    });
+
+    const abort = new AbortController();
+    let reachedEmbedding!: () => void;
+    const embeddingStarted = new Promise<void>((resolve) => { reachedEmbedding = resolve; });
+    provider.mockReset().mockImplementation(async (url, init) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
+      expect(url).toBe("http://127.0.0.1:11434/api/embed");
+      const signal = init?.signal;
+      if (!signal) throw new Error("Missing embedding signal");
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        reachedEmbedding();
+      });
+    });
+    const canceled = ask("Dijkstras Algorithmus", owner, abort.signal);
+    await embeddingStarted;
+    abort.abort();
+    expect((await canceled).ok).toBe(false);
+    expect(provider.mock.calls.map(([url]) => url)).toEqual([
+      ollamaStatusUrl, "http://127.0.0.1:11434/api/embed",
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
