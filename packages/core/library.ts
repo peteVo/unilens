@@ -16,6 +16,8 @@ export type LibraryRevision = {
   // The uploader reports this value. The reader counts the original PDF pages.
   page_count: number;
   created_at: string;
+  text_indexed?: boolean;
+  text_partial?: boolean;
 };
 
 export type LibraryDocument = {
