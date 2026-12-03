@@ -147,7 +147,7 @@ test("local assistant accepts only complete answers with matching quotations and
   let reason = "stop";
   const provider = vi.fn(async (url: string, init: RequestInit) => {
     if (url === "http://127.0.0.1:11434/api/status") {
-      expect(init.redirect).toBe("error");
+      expect(init.redirect).toBe("manual");
       return Response.json({ cloud: { disabled: true } });
     }
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
