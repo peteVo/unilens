@@ -8,6 +8,8 @@ import type {
 } from "../../../packages/core/materials";
 import { useText } from "./text";
 import { requestAssistantAnswer } from "./assistantRequest";
+import { ExternalCourseReviewPanel, useExternalCourseReview } from "./ExternalCourseReview";
+import type { ExternalCourseInput } from "../../../packages/core/external-course";
 import { MaterialDates } from "./MaterialDates";
 import type { Item } from "../../../packages/core/index";
 import { scheduleKind } from "../../../packages/core/schedule";
@@ -33,7 +35,7 @@ export function Assistant({
   courses: Course[];
   items: Item[];
   signedIn: boolean;
-  language: string;
+  language: ExternalCourseInput["language"];
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   review: (candidate: MaterialCandidate & { target_id?: string }) => void;
   showSources: () => void;
@@ -54,9 +56,20 @@ export function Assistant({
     [text, setText] = useState(""),
     [pages, setPages] = useState<DocumentPage[]>([]);
   const [answer, setAnswer] = useState<CourseAnswer | null>(null);
+  const [externalAnswer, setExternalAnswer] = useState(false);
   const [preparingAnswer, setPreparingAnswer] = useState(false);
   const activeQuestion = useRef<AbortController | null>(null);
   const questionInput = useRef<HTMLTextAreaElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const answerHeading = useRef<HTMLHeadingElement>(null);
+  const external = useExternalCourseReview(signedIn, (result) => {
+    setExternalAnswer(true);
+    setAnswer(result);
+    requestAnimationFrame(() => answerHeading.current?.focus());
+  });
+  const dismissExternal = external.dismiss;
+  const selectedCourse = courses.some(({ id }) => id === course);
+  useEffect(() => { dismissExternal(); }, [language, selectedCourse, dismissExternal]);
   useEffect(() => () => {
     activeQuestion.current?.abort();
     activeQuestion.current = null;
@@ -132,9 +145,12 @@ export function Assistant({
   const calendarQuestion = scheduleKind(question);
   const canAsk = !busy && course !== "" && question.trim() !== "" &&
     (calendarQuestion !== null || ready);
+  const canPreview = external.enabled && selectedCourse && question.trim() !== "" && calendarQuestion === null;
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canAsk || activeQuestion.current) return;
+    dismissExternal();
+    setExternalAnswer(false);
     const controller = new AbortController();
     activeQuestion.current = controller;
     setBusy("asking");
@@ -183,6 +199,7 @@ export function Assistant({
               value={course}
               disabled={!!busy}
               onChange={(e) => {
+                dismissExternal();
                 setCourse(e.target.value);
                 setText("");
                 setPages([]);
@@ -231,6 +248,7 @@ export function Assistant({
               disabled={!!busy}
               value={question}
               onChange={(e) => {
+                dismissExternal();
                 setQuestion(e.target.value);
                 setAnswer(null);
               }}
@@ -251,8 +269,27 @@ export function Assistant({
                 {tx("Cancel question")}
               </button>
             )}
+            {canPreview && (
+              <button type="button" className="secondary" ref={previewButton}
+                aria-expanded={external.state !== null}
+                disabled={!!busy || external.state?.kind === "previewing" || external.state?.kind === "sending"}
+                onClick={() => {
+                  if (activeQuestion.current) return;
+                  setAnswer(null);
+                  setError("");
+                  setNotice("");
+                  void external.preview({ course_id: course, question, language });
+                }}>{tx("Preview for OpenAI")}</button>
+            )}
           </div>
         </form>
+        {canPreview && external.state && (
+          <ExternalCourseReviewPanel state={external.state} send={() => { void external.send(); }}
+            dismiss={() => {
+              dismissExternal();
+              requestAnimationFrame(() => previewButton.current?.focus());
+            }} />
+        )}
         {busy === "asking" && !calendarQuestion && (
           <p role="status" className="small muted">
             {tx(
@@ -278,7 +315,9 @@ export function Assistant({
             className="assistant-answer"
             aria-live="polite"
           >
-            <h3>{tx("Answer")}</h3>
+            <h3 ref={answerHeading} tabIndex={externalAnswer ? -1 : undefined}>
+              {tx(externalAnswer ? "OpenAI answer" : "Answer")}
+            </h3>
             {answer.calendar ? (
               <div className="answer-text">
                 <p>

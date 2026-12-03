@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { defaultPreferences } from "../../packages/core/index";
 import { assistantStreamType, type AssistantStreamEvent } from "../../packages/core/assistant-stream";
+import type { ExternalCourseConsent, ExternalCourseInput, ExternalCourseReview } from "../../packages/core/external-course";
 
 test("course assistant saves PDF pages, cites material, handles missing evidence and engine outages", async ({
   page,
@@ -65,6 +66,7 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
   await page.route("**/api/assistant/status", (r) =>
     r.fulfill({ json: { ready } }),
   );
+  await page.route("**/api/assistant/external/status", (r) => r.fulfill({ json: { enabled: false } }));
   await page.route("**/api/assistant/ask", async (r) => {
     const request = r.request().postDataJSON();
     expect(request.course_id).toBe("c");
@@ -132,6 +134,7 @@ test("course assistant saves PDF pages, cites material, handles missing evidence
   const ask = page.getByRole("button", { name: "Ask local AI", exact: true });
   try {
     await question.fill(pendingQuestion);
+    await expect(page.getByRole("button", { name: "Preview for OpenAI" })).toHaveCount(0);
     const started = page.waitForRequest("**/api/assistant/ask");
     await ask.click();
     const pending = await started;
@@ -425,6 +428,149 @@ test("returning to Assistant refreshes material coverage and local AI readiness 
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+  }
+});
+
+test("OpenAI course questions require an exact local review and explicit send", async ({ page }) => {
+  const rawQuestion = "  How does selective repeat work?  ";
+  const questionText = rawQuestion.trim();
+  const excerpts = [
+    { id: "1", text: "Selective repeat buffers out-of-order frames.\n\nOnly  missing frames are retried.", name: "Networks notes.pdf", page: 4 },
+    { id: "2", text: "The receiver acknowledges individual frames.", name: "Class notes", page: null },
+  ];
+  const previewInputs: ExternalCourseInput[] = [];
+  const consents: ExternalCourseConsent[] = [];
+  let releasePending!: () => void;
+  let finishPending!: () => void;
+  const pendingRelease = new Promise<void>((resolve) => { releasePending = resolve; });
+  const pendingFinished = new Promise<void>((resolve) => { finishPending = resolve; });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case "/api/me": return route.fulfill({ json: { email: "external@example.test" } });
+      case "/api/data": return route.fulfill({ json: {
+        courses: [
+          { id: "other", name: "Other module", color: "sage" },
+          { id: "networks", name: "Networks", color: "sage" },
+        ],
+        items: [], actions: [], sources: [], changes: [], preferences: defaultPreferences,
+      } });
+      case "/api/assistant/status": return route.fulfill({ json: { ready: false } });
+      case "/api/assistant/external/status": {
+        expect(route.request().method()).toBe("GET");
+        return route.fulfill({ json: { enabled: true } });
+      }
+      case "/api/assistant/external/preview": {
+        expect(route.request().method()).toBe("POST");
+        const input = route.request().postDataJSON() as ExternalCourseInput;
+        expect(input).toEqual({ course_id: "networks", question: rawQuestion, language: "en" });
+        previewInputs.push(input);
+        const review: ExternalCourseReview = {
+          kind: "review", ticket: `ticket-${previewInputs.length}`, question: questionText, excerpts,
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        };
+        return route.fulfill({ json: review });
+      }
+      case "/api/assistant/external/ask": {
+        expect(route.request().method()).toBe("POST");
+        consents.push(route.request().postDataJSON());
+        const canceled = consents.length === 1;
+        if (canceled) await pendingRelease;
+        try {
+          await route.fulfill({ json: {
+            answer: canceled ? "Late external response" : "It buffers out-of-order frames [1].",
+            supported: true,
+            citations: [{ ...excerpts[0], material_id: "lecture", source_url: "", quote: "buffers out-of-order frames" }],
+          } });
+        } catch (error) {
+          if (!canceled) throw error;
+        } finally {
+          if (canceled) finishPending();
+        }
+        return;
+      }
+      case "/api/assistant/ask": throw new Error("External flow unexpectedly requested a local answer");
+      case "/api/library": {
+        expect(url.searchParams.get("course_id")).toBe("networks");
+        return route.fulfill({ json: { documents: [{
+          id: "lecture", course_id: "networks", kind: "material", name: excerpts[0].name, source_url: "",
+          available: true, revisions: [], created_at: "2026-10-17",
+        }] } });
+      }
+      case "/api/library/materials/lecture/pages": {
+        expect(url.searchParams.get("original_page")).toBe("4");
+        return route.fulfill({ json: { index: 1, page_count: 1, page: { page: 4, text: excerpts[0].text } } });
+      }
+      default: return route.fulfill({ json: [] });
+    }
+  });
+
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "Assistant", exact: true }).click();
+  const module = page.getByLabel("Module", { exact: true });
+  const question = page.getByLabel("Your question");
+  const preview = page.getByRole("button", { name: "Preview for OpenAI" });
+  const review = page.getByRole("region", { name: "Review an OpenAI question" });
+  const send = review.getByRole("button", { name: "Send question and excerpts to OpenAI" });
+  await question.fill(rawQuestion);
+  await expect(preview).toHaveCount(0);
+  await module.selectOption("networks");
+  await question.fill("When's the next lecture?");
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Check saved calendar" })).toBeEnabled();
+  expect(previewInputs).toHaveLength(0);
+  await question.fill(rawQuestion);
+  await expect(page.getByRole("button", { name: "Ask local AI" })).toBeDisabled();
+  await preview.click();
+  await expect(review.getByRole("heading", { name: "Review an OpenAI question" })).toBeFocused();
+  await expect(review.getByText(questionText, { exact: true })).toBeVisible();
+  await expect(review.getByText(/OpenAI’s API policies apply, and your API account may be charged/)).toBeVisible();
+  await expect(review.getByText("[1] Networks notes.pdf · Page 4")).toBeVisible();
+  await expect(review.getByText("[2] Class notes · Pasted text")).toBeVisible();
+  expect(await review.locator("blockquote p").allTextContents()).toEqual(excerpts.map(({ text }) => text));
+  expect(consents).toHaveLength(0);
+  await review.getByRole("button", { name: "Dismiss OpenAI review" }).click();
+  await expect(preview).toBeFocused();
+  await expect(review).toHaveCount(0);
+  expect(consents).toHaveLength(0);
+
+  await preview.click();
+  await expect(send).toBeEnabled();
+  await question.fill("What is cumulative acknowledgment?");
+  await expect(review).toHaveCount(0);
+  await question.fill(rawQuestion);
+  await preview.click();
+  await expect(send).toBeEnabled();
+  await module.selectOption("other");
+  await expect(review).toHaveCount(0);
+  await module.selectOption("networks");
+  expect(consents).toHaveLength(0);
+
+  const payload = (ticket: string): ExternalCourseConsent => ({
+    course_id: "networks", question: questionText, language: "en", ticket, consent: true,
+  });
+  try {
+    await preview.click();
+    const started = page.waitForRequest("**/api/assistant/external/ask");
+    await send.click();
+    const pending = await started;
+    const stopped = page.waitForEvent("requestfailed", { predicate: (request) => request === pending });
+    await review.getByRole("button", { name: "Stop waiting for OpenAI" }).click();
+    await stopped;
+    await expect(review).toHaveCount(0);
+    await preview.click();
+    await send.click();
+    const answer = page.getByRole("region", { name: "Course answer" });
+    await expect(answer.getByRole("heading", { name: "OpenAI answer" })).toBeFocused();
+    await expect(answer).toContainText("It buffers out-of-order frames [1].");
+    expect(consents).toEqual([payload("ticket-4"), payload("ticket-5")]);
+    releasePending();
+    await pendingFinished;
+    await expect(page.getByText("Late external response", { exact: true })).toHaveCount(0);
+    await answer.getByRole("button", { name: "Read cited page" }).click();
+    await expect(page.getByRole("heading", { name: "Text from original page 4" })).toBeVisible();
+  } finally {
+    releasePending();
   }
 });
 
