@@ -1925,9 +1925,19 @@ textarea {
   touch-action: none;
 }
 .pdf-annotations,
+.pdf-context-question,
+.pdf-context-question form,
 .pdf-annotation-list {
   display: grid;
   gap: 12px;
+}
+.pdf-context-question {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.pdf-context-question blockquote {
+  white-space: pre-wrap;
 }
 .pdf-annotation-list {
   list-style: none;
