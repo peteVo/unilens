@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { libraryMaxPdfPages, mappedPdfMaxPages } from "../../../packages/core/library";
+import { annotationRegion, type AnnotationRegion } from "../../../packages/core/annotations";
 import type {
   LibraryMaterialPage,
   LibraryRevision,
 } from "../../../packages/core/library";
 import { libraryJson, readLibraryPdf, readMappedPdf } from "./libraryClient";
 import { useText } from "./text";
+import { PdfAnnotations } from "./PdfAnnotations";
 
 function PageControls({
   index,
@@ -53,13 +55,24 @@ function PageControls({
   );
 }
 
-function PdfPage({ pdf, page }: { pdf: PDFDocumentProxy; page: number }) {
+function PdfPage({ pdf, page, revisionId }: {
+  pdf: PDFDocumentProxy;
+  page: number;
+  revisionId?: string;
+}) {
   const tx = useText();
   const surface = useRef<HTMLDivElement>(null);
+  const transcript = useRef<HTMLParagraphElement>(null);
   const [renderState, setRenderState] = useState<"loading" | "ready" | "error">("loading");
   const [showText, setShowText] = useState(false);
   const [text, setText] = useState<{ value: string; truncated: boolean } | null>(null);
   const [textFailed, setTextFailed] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [quote, setQuote] = useState("");
+  const [region, setRegion] = useState<AnnotationRegion | null>(null);
+  const [preview, setPreview] = useState<AnnotationRegion | null>(null);
+  const [quoteFailed, setQuoteFailed] = useState(false);
+  const pointer = useRef<{ id: number; left: number; top: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -144,6 +157,43 @@ function PdfPage({ pdf, page }: { pdf: PDFDocumentProxy; page: number }) {
     };
   }, [page, pdf, showText, text, textFailed]);
 
+  function position(event: PointerEvent<HTMLDivElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const withinPage = (value: number) => Math.min(1, Math.max(0, value));
+    return {
+      left: withinPage((event.clientX - box.left) / box.width),
+      top: withinPage((event.clientY - box.top) / box.height),
+    };
+  }
+
+  function updateRegion(event: PointerEvent<HTMLDivElement>) {
+    const start = pointer.current;
+    if (!start || start.id !== event.pointerId) return false;
+    const end = position(event);
+    const selected = annotationRegion.safeParse({
+      left: Math.min(start.left, end.left),
+      top: Math.min(start.top, end.top),
+      width: Math.abs(start.left - end.left),
+      height: Math.abs(start.top - end.top),
+    });
+    if (selected.success) setRegion(selected.data);
+    return selected.success;
+  }
+
+  function attachQuote() {
+    const selection = window.getSelection();
+    const paragraph = transcript.current;
+    const selectedText = selection?.toString() ?? "";
+    if (!paragraph || !selection || !paragraph.contains(selection.anchorNode) ||
+        !paragraph.contains(selection.focusNode) || !selectedText.trim() || selectedText.length > 4000) {
+      setQuoteFailed(true);
+      return;
+    }
+    setQuote(selectedText);
+    setQuoteFailed(false);
+  }
+
+  const highlighted = preview ?? region;
   return (
     <>
       {renderState === "loading" && <p role="status">{tx("Rendering the original page…")}</p>}
@@ -153,7 +203,38 @@ function PdfPage({ pdf, page }: { pdf: PDFDocumentProxy; page: number }) {
         aria-label={tx("Original page {0}", page)}
         hidden={renderState !== "ready"}
       >
-        <div ref={surface} />
+        <div className="library-page-artwork">
+          <div ref={surface} />
+          {highlighted && (
+            <div className="pdf-annotation-highlight" aria-hidden="true"
+              style={{
+                left: highlighted.left * 100 + "%",
+                top: highlighted.top * 100 + "%",
+                width: highlighted.width * 100 + "%",
+                height: highlighted.height * 100 + "%",
+              }} />
+          )}
+          {selecting && (
+            <div className="pdf-annotation-picker" aria-hidden="true"
+              onPointerDown={(event) => {
+                if (!event.isPrimary || event.button !== 0) return;
+                pointer.current = { id: event.pointerId, ...position(event) };
+                setRegion(null);
+                setPreview(null);
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={updateRegion}
+              onPointerCancel={() => {
+                pointer.current = null;
+                setRegion(null);
+                setSelecting(false);
+              }}
+              onPointerUp={(event) => {
+                if (updateRegion(event)) setSelecting(false);
+                pointer.current = null;
+              }} />
+          )}
+        </div>
       </figure>
       <details className="library-page-text" onToggle={(event) => setShowText(event.currentTarget.open)}>
         <summary>{tx("Page text")}</summary>
@@ -164,14 +245,54 @@ function PdfPage({ pdf, page }: { pdf: PDFDocumentProxy; page: number }) {
         ) : (
           <>
             {text.value.trim() ? (
-              <p className="library-transcript">{text.value}</p>
+              <p ref={transcript} className="library-transcript">{text.value}</p>
             ) : (
               <p>{tx("This page has no selectable text.")}</p>
             )}
             {text.truncated && <p>{tx("Only the beginning of this page’s text is shown.")}</p>}
+            {revisionId && text.value.trim() && (
+              <>
+                <button type="button" className="text-button"
+                  onPointerDown={(event) => event.preventDefault()} onClick={attachQuote}>
+                  {tx("Use selected text in a note")}
+                </button>
+                {quoteFailed && <p role="status">{tx("Select up to 4,000 characters in the page text.")}</p>}
+              </>
+            )}
           </>
         )}
       </details>
+      {revisionId && renderState === "ready" && (
+        <PdfAnnotations
+          revisionId={revisionId}
+          page={page}
+          quote={quote}
+          region={region}
+          selecting={selecting}
+          onRegion={(selected) => {
+            setRegion(selected);
+            setPreview(null);
+            setSelecting(false);
+          }}
+          onToggleSelection={() => {
+            setPreview(null);
+            setSelecting((active) => !active);
+            surface.current?.scrollIntoView({ block: "nearest" });
+          }}
+          onPreview={(selected) => {
+            setPreview(selected);
+            setSelecting(false);
+            surface.current?.scrollIntoView({ block: "nearest" });
+          }}
+          onClear={() => {
+            setQuote("");
+            setRegion(null);
+            setPreview(null);
+            setSelecting(false);
+            setQuoteFailed(false);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -263,7 +384,7 @@ export function PdfReader({ source }: { source: PdfSource }) {
         </button>
       </div>
       <PageControls index={page} count={loaded.pdf.numPages} onChange={setPage} />
-      <PdfPage key={page} pdf={loaded.pdf} page={page} />
+      <PdfPage key={page} pdf={loaded.pdf} page={page} revisionId={revision?.id} />
     </>
   );
 }

@@ -47,6 +47,7 @@ it("routes visible app text through the catalogue and checks literal translation
     "Assistant.tsx",
     "Library.tsx",
     "LibraryReader.tsx",
+    "PdfAnnotations.tsx",
   ]) {
     const file = ts.createSourceFile(
       name,

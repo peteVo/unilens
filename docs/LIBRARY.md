@@ -18,6 +18,12 @@ The Library also lists saved text from Assistant and connected course folders. I
 
 In an Assistant answer, choose **Read cited page** or **Read cited excerpt** to open the saved evidence for that module. A page citation opens its original page number even when the saved material contains only part of the document. If the source was removed or cannot be read, the Library shows that the cited material is unavailable.
 
+## Annotate an uploaded revision
+
+Open an uploaded PDF and go to the page you want to annotate. Add a note under **Page annotations**. To attach a quote, expand **Page text**, select text and choose **Use selected text in a note**. To attach an area of the original page, drag with **Select a region on the page**, or enter four percentages using **Set region coordinates**.
+
+Notes stay on the selected revision and page. **Show annotated region** displays a saved area's outline. Editing a note preserves its quote and region. Removing a PDF removes its annotations. The viewer takes the page number from the parsed original. The API validates the coordinate bounds and account ownership and stores the viewer's page anchor. This annotation workflow applies to uploaded PDFs.
+
 ## Storage and recovery
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.

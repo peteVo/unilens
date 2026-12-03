@@ -1,4 +1,108 @@
 {
+  "Page annotations": {
+    "de": "Seitenanmerkungen",
+    "vi": "Chú thích trang"
+  },
+  "Loading annotations…": {
+    "de": "Anmerkungen werden geladen…",
+    "vi": "Đang tải chú thích…"
+  },
+  "The annotations could not be loaded.": {
+    "de": "Die Anmerkungen konnten nicht geladen werden.",
+    "vi": "Không thể tải chú thích."
+  },
+  "The annotation could not be saved or removed.": {
+    "de": "Die Anmerkung konnte nicht gespeichert oder gelöscht werden.",
+    "vi": "Không thể lưu hoặc xóa chú thích."
+  },
+  "Keep the annotation region inside the page.": {
+    "de": "Der markierte Bereich muss innerhalb der Seite liegen.",
+    "vi": "Vùng chú thích phải nằm trong trang."
+  },
+  "Show annotated region": {
+    "de": "Markierten Bereich zeigen",
+    "vi": "Hiện vùng đã chú thích"
+  },
+  "Edit annotation": {
+    "de": "Anmerkung bearbeiten",
+    "vi": "Sửa chú thích"
+  },
+  "Remove annotation": {
+    "de": "Anmerkung löschen",
+    "vi": "Xóa chú thích"
+  },
+  "Remove this annotation?": {
+    "de": "Diese Anmerkung löschen?",
+    "vi": "Xóa chú thích này?"
+  },
+  "Cancel region selection": {
+    "de": "Bereichsauswahl abbrechen",
+    "vi": "Hủy chọn vùng"
+  },
+  "Select a region on the page": {
+    "de": "Einen Bereich auf der Seite markieren",
+    "vi": "Chọn một vùng trên trang"
+  },
+  "Clear selection": {
+    "de": "Auswahl aufheben",
+    "vi": "Bỏ chọn"
+  },
+  "Drag over the original page or enter coordinates below.": {
+    "de": "Ziehe einen Rahmen auf der Originalseite oder gib unten Koordinaten ein.",
+    "vi": "Kéo trên trang gốc hoặc nhập tọa độ bên dưới."
+  },
+  "Page region selected.": {
+    "de": "Seitenbereich ausgewählt.",
+    "vi": "Đã chọn vùng trên trang."
+  },
+  "Set region coordinates": {
+    "de": "Bereichskoordinaten eingeben",
+    "vi": "Nhập tọa độ vùng"
+  },
+  "Left (%)": {
+    "de": "Links (%)",
+    "vi": "Trái (%)"
+  },
+  "Top (%)": {
+    "de": "Oben (%)",
+    "vi": "Trên (%)"
+  },
+  "Width (%)": {
+    "de": "Breite (%)",
+    "vi": "Rộng (%)"
+  },
+  "Height (%)": {
+    "de": "Höhe (%)",
+    "vi": "Cao (%)"
+  },
+  "Use this region": {
+    "de": "Diesen Bereich verwenden",
+    "vi": "Dùng vùng này"
+  },
+  "Edit note": {
+    "de": "Notiz bearbeiten",
+    "vi": "Sửa ghi chú"
+  },
+  "Note on this page": {
+    "de": "Notiz zu dieser Seite",
+    "vi": "Ghi chú cho trang này"
+  },
+  "Save annotation": {
+    "de": "Anmerkung speichern",
+    "vi": "Lưu chú thích"
+  },
+  "Cancel editing": {
+    "de": "Bearbeitung abbrechen",
+    "vi": "Hủy chỉnh sửa"
+  },
+  "Use selected text in a note": {
+    "de": "Markierten Text in einer Notiz verwenden",
+    "vi": "Dùng văn bản đã chọn trong ghi chú"
+  },
+  "Select up to 4,000 characters in the page text.": {
+    "de": "Markiere bis zu 4.000 Zeichen im Seitentext.",
+    "vi": "Chọn tối đa 4.000 ký tự trong văn bản trang."
+  },
   "Open mapped original": {
     "de": "Original aus verbundenem Ordner öffnen",
     "vi": "Mở bản gốc từ thư mục đã kết nối"
