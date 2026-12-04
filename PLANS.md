@@ -45,8 +45,9 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 | M2 | passed | Original PDF library, search, annotations and contextual text or region questions verified. Multimodal evidence continues in M3. |
 | M3 | passed | Local grounding, streaming, hybrid retrieval, visual evidence and opt-in external consent verified on synthetic fixtures. Live model quality, provider usage and costs need separate evidence. |
 | M4 | passed | Local paired translation, image-only page recognition and page-mapped PDF export verified with synthetic fixtures. |
-| M5 | in_progress | Exercise matching passed. Add cited hints, worked explanations and feedback through local Ollama. |
-| M6–M9 | pending | Select slices after verified dependencies. |
+| M5 | passed | Exact exercise matches, local hints, worked explanations and feedback verified with synthetic evidence. |
+| M6 | in_progress | Define deterministic review scheduling, then add editable cited flashcards, quizzes and mastery. |
+| M7–M9 | pending | Select slices after verified dependencies. |
 
 ## Durable session ledger (append/update every checkpoint)
 
@@ -182,3 +183,10 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Passed.** API `939968b` from `/tmp/unilens-m5-matching` merged as `c315752`. Assistant `99686e4` and fixture fix `6f69c9e` from `/tmp/unilens-m5-matching-ui` merged as `53a8ed7`. Matching works with local AI offline, distinguishes ambiguous and missing evidence, and links to the original uploaded revision and page or exact legacy saved list position. The API reads the user's selected module and ranks bounded excerpts from current uploaded revisions and available legacy material. [Assistant guide](docs/ASSISTANT.md#find-course-material-for-an-exercise).
 - **Review and verification.** The independent reviewer found out-of-range uploaded pages could slip through existing Library search. Both paths now apply the same page-count check and mark incomplete coverage when skipping a page. In `/tmp/unilens-m2-integration`, focused API tests passed 54 and `pnpm test` passed 155 with one Windows-only skip. The full Chromium run passed all 40 scenarios with strict TypeScript/Vite after the fixture's annotation response was corrected. Native `node /tmp/unilens-native-exercise-match.mjs` matched both an uploaded revision and a legacy page without model access.
 - **Next.** M5.2 adds explicitly requested local hints, a worked explanation and feedback on a pasted attempt. Validate each selected excerpt against fresh in-module evidence before contacting Ollama. Tutor responses cite the same source and handle ambiguity, unavailable models and missing evidence.
+
+### 2026-12-04 · M5.2 cited local exercise tutor integrated
+
+- **Passed.** API `0851fd9` from `/tmp/unilens-m5-guidance-api` merged as `5dfe498`. Reader `06d8e97` from `/tmp/unilens-m5-guidance-ui` merged as `5341c5d`. Practice offers a first hint, an unlocked next hint, a worked explanation, and feedback on a pasted attempt. The API reloads the exact reviewed excerpt in the user's module and sends only bounded text and a synthetic citation ID to cloud-disabled Ollama. Tutor replies and attempts stay in the open view. [Practice guide](docs/ASSISTANT.md#find-course-material-for-an-exercise).
+- **Review and verification.** The independent reviewer found and rechecked a guard for invented numeric citation groups. The rest of the Assistant keeps its existing validator behavior. In `/tmp/unilens-m2-integration`, focused API, grounding and provider tests passed 84, and `pnpm test` passed 156 with one Windows-only skip. Native `node /tmp/unilens-native-exercise-guidance.mjs` verified success and refusal of stale quotes, cloud-enabled transport and fabricated citation groups with a synthetic daemon.
+- **Browser evidence.** Strict TypeScript/Vite and 38 of 40 Chromium scenarios passed in the full run, including the complete tutor workflow with request boundaries, staged actions, unavailable and unsupported replies, a stale-source refresh, and exact citation navigation. Recovery and workspace signup hit the existing local per-IP allowance, then both passed in a focused rerun with the normal limiter enabled. Real tutoring quality and physical Windows checks remain unverified.
+- **Next.** M6.1 starts with deterministic daily review scheduling and tests around Europe/Berlin midnight and daylight saving time. Use that contract for saved flashcards and quizzes, review history, and a transparent topic estimate.
