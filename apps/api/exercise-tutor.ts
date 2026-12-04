@@ -1,9 +1,12 @@
 import { Hono } from "hono";
+import { exerciseGuidanceInput } from "../../packages/core/exercise-guidance";
 import { exerciseMatchInput, type ExerciseEvidence, type ExerciseMatchResult } from "../../packages/core/exercise-tutor";
+import { OllamaCloudStatusError } from "../../packages/core/local-ollama";
 import { normalizeSearch } from "../../packages/core/search";
+import { guideExercise } from "./exercise-guidance";
 import { listLibraryTextSources, readLibraryTextSources, type LibraryTextSource } from "./library-text-sources";
 
-type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
+type Environment = { Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string }; Variables: { user: string } };
 const maxEvidence = 6;
 const maxMatchBytes = 6_000_000;
 const excerptLength = 720;
@@ -104,11 +107,50 @@ export async function matchExerciseEvidence(
 
 export const exerciseTutor = new Hono<Environment>();
 
+function ownsCourse(db: D1Database, user: string, course: string) {
+  return db.prepare("SELECT id FROM courses WHERE id=? AND user_id=?").bind(course, user).first();
+}
+
 exerciseTutor.post("/match", async (c) => {
   const { course_id, exercise } = exerciseMatchInput.parse(await c.req.json());
   const user = c.get("user");
-  if (!(await c.env.DB.prepare("SELECT id FROM courses WHERE id=? AND user_id=?").bind(course_id, user).first()))
+  if (!(await ownsCourse(c.env.DB, user, course_id)))
     return c.json({ error: "Course not found." }, 404);
   const result = await matchExerciseEvidence(c.env.DB, user, course_id, exercise, c.req.raw.signal);
   return c.json(result);
+});
+
+exerciseTutor.post("/guide", async (c) => {
+  const input = exerciseGuidanceInput.parse(await c.req.json());
+  const { course_id, exercise, source: selected } = input;
+  const user = c.get("user");
+  if (!(await ownsCourse(c.env.DB, user, course_id)))
+    return c.json({ error: "Course not found." }, 404);
+
+  const signal = c.req.raw.signal;
+  const { evidence } = await matchExerciseEvidence(c.env.DB, user, course_id, exercise, signal);
+  const source = evidence.find((current) =>
+    current.document_id === selected.document_id &&
+    current.revision_id === selected.revision_id &&
+    current.page === selected.page &&
+    current.saved_index === selected.saved_index &&
+    current.quote === selected.quote,
+  );
+  if (!source)
+    return c.json({ error: "The selected exercise source has changed. Match the exercise again." }, 409);
+
+  const model = c.env.LOCAL_AI_MODEL?.trim();
+  const unavailable = { error: "The local AI is unavailable." };
+  if (!model) return c.json(unavailable, 503);
+  try {
+    return c.json(await guideExercise(model, input, source, signal));
+  } catch (error) {
+    if (error instanceof OllamaCloudStatusError)
+      return c.json({ error: error.message }, 503);
+    if (error instanceof TypeError ||
+      (error instanceof Error && (error.message === "Local AI unavailable" ||
+        error.name === "TimeoutError" || error.name === "AbortError")))
+      return c.json(unavailable, 503);
+    return c.json({ error: "The exercise guidance could not be verified against the selected evidence." }, 502);
+  }
 });
