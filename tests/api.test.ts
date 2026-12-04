@@ -16,6 +16,7 @@ import {
   type LibraryUpload,
 } from "../packages/core/library";
 import type { LibraryContextQuestion } from "../packages/core/library-context";
+import { exerciseMatchResult } from "../packages/core/exercise-tutor";
 import {
   libraryTranslationJobLimit,
   type LibraryTranslationRequest,
@@ -423,6 +424,76 @@ describe("private PDF library", () => {
       message: { content: JSON.stringify({ units: [{ id: "1", text, uncertain }] }) },
     });
   }
+
+  it("matches an exercise to exact owned original pages or saved excerpts without model calls", async () => {
+    const owner = await account();
+    const outsider = await account("other-exercise@example.test");
+    const { document_id, revision_id: oldRevision, finish, index } = await translationFixture(owner, 2);
+    await finish();
+    await index([{ page: 1, text: "Tiefensuche, Brückenkanten und veraltete Literatur." }], false);
+    const course = sqlite.prepare("SELECT course_id FROM library_revisions WHERE id=?").get(oldRevision)!.course_id;
+    const course_id = String(course);
+    const original = readFileSync("tests/fixtures/translation-export.pdf");
+    const current = await request("/library/uploads", "POST", {
+      course_id, document_id, name: "Vorlesung 3", page_count: 3, byte_length: original.length,
+      sha256: createHash("sha256").update(original).digest("hex"),
+    }, owner);
+    expect(current.status).toBe(201);
+    const { revision_id } = await current.json() as LibraryUpload;
+    const upload = "/library/uploads/" + revision_id;
+    expect((await request(upload + "/parts/0", "PUT", original, owner)).ok).toBe(true);
+    expect((await request(upload + "/finish", "POST", undefined, owner)).ok).toBe(true);
+    const lecture = "Die Tiefensuche erkennt Brückenkanten im Graphen.";
+    expect((await request(`/library/revisions/${revision_id}/search-text`, "PUT", {
+      pages: [{ page: 2, text: lecture }, { page: 9, text: "Brückenkanten Tiefensuche." }], partial: false,
+    }, owner)).ok).toBe(true);
+    const pasted = await request("/materials", "POST", {
+      course_id, name: "Notizen und Scan", source_url: "",
+      pages: [{ page: null, text: "Anmerkung zur Induktion." },
+        { page: null, text: "Tiefensuche im Beispiel.", ocr: true }],
+    }, owner);
+    expect(pasted.status).toBe(201);
+    const { id: pastedId } = await pasted.json() as { id: string };
+    const wrongCourse = await createCourse(owner, "Other exercise module");
+    const wrongAccount = await createCourse(outsider, "Private other account");
+    for (const [otherCourse, cookie] of [[wrongCourse, owner], [wrongAccount, outsider]]) {
+      expect((await request("/materials", "POST", {
+        course_id: otherCourse, name: "Out-of-scope exercise", source_url: "",
+        pages: [{ page: 1, text: lecture + " Falsche Module." }],
+      }, cookie)).status).toBe(201);
+    }
+
+    const exercise = "Erkläre Brückenkanten und Tiefensuche.";
+    function match(text = exercise, cookie = owner, origin?: string) {
+      return request("/tutor/match", "POST", { course_id, exercise: text }, cookie, origin);
+    }
+    const provider = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", provider);
+    try {
+      expect((await match(exercise, outsider)).status).toBe(404);
+      expect((await match(exercise, "")).status).toBe(401);
+      expect((await match(exercise, owner, "https://example.test")).status).toBe(403);
+      expect((await match("x".repeat(2001))).status).toBe(400);
+      const result = exerciseMatchResult.parse(await (await match()).json());
+      expect(result).toEqual({ status: "matched", partial: true, evidence: [
+        { document_id, revision_id, page: 2, saved_index: null, name: "Vorlesung 3", quote: lecture,
+          matched_terms: ["bruckenkanten", "tiefensuche"] },
+        { document_id: pastedId, revision_id: null, page: null, saved_index: 2, name: "Notizen und Scan",
+          quote: "Tiefensuche im Beispiel.", ocr: true, matched_terms: ["tiefensuche"] },
+      ] });
+      expect(exerciseMatchResult.parse(await (await match("Tiefensuche")).json()).status).toBe("ambiguous");
+      expect(await (await match("Calculate mitochondrial drifts.")).json())
+        .toEqual({ status: "unsupported", partial: true, evidence: [] });
+      const search = await request(`/library/search?course_id=${course_id}&query=Brückenkanten`, "GET", undefined, owner);
+      expect(await search.json()).toMatchObject({ partial: true, hits: [
+        { revision_id: oldRevision, page: 1 },
+        { revision_id, page: 2 },
+      ] });
+      expect(provider).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("translates only the owner's exact indexed page and returns revision-bound cached output offline", async () => {
     const owner = await account();

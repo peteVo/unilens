@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { Hono } from "hono";
-import type { DocumentPage } from "../../packages/core/deadlines";
 import { libraryMaxPdfPages } from "../../packages/core/library";
 import {
   libraryTextDocumentChars,
@@ -8,17 +7,10 @@ import {
   type LibrarySearchHit,
   type LibrarySearchResult,
 } from "../../packages/core/library-text";
-import { availableMaterial } from "../../packages/core/materials";
+import { listLibraryTextSources, readLibraryTextSources } from "./library-text-sources";
 import { normalizeSearch } from "../../packages/core/search";
 
 type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
-type Source = {
-  document_id: string;
-  revision_id: string | null;
-  name: string;
-  bytes: number | null;
-  partial: number;
-};
 const idInput = z.string().min(1).max(100);
 const projection = z.object({
   pages: z.array(z.object({
@@ -88,71 +80,26 @@ libraryText.get("/search", async (c) => {
     .bind(course, user).first()))
     return c.json({ error: "Course not found." }, 404);
 
-  const { results } = await db.prepare(
-    `SELECT r.document_id,r.id AS revision_id,r.name,length(CAST(t.pages AS BLOB)) AS bytes,
-         COALESCE(t.partial,1) AS partial
-     FROM library_revisions r LEFT JOIN library_revision_text t ON t.revision_id=r.id
-     WHERE r.user_id=?1 AND r.course_id=?2 AND r.state='ready'
-     UNION ALL SELECT id,NULL,name,length(CAST(pages AS BLOB)),0 FROM materials
-     WHERE user_id=?1 AND course_id=?2 AND ${availableMaterial}
-     ORDER BY name,document_id,revision_id`,
-  ).bind(user, course).all<Source>();
+  const sources = await listLibraryTextSources(db, user, course);
 
   const hits: LibrarySearchHit[] = [];
-  let partial = results.some((source) => source.partial);
+  let partial = sources.some((source) => source.partial);
   if (!terms.length) return c.json<LibrarySearchResult>({ hits, partial });
 
-  const textSources = results.filter(({ bytes }) => bytes !== null && bytes > 2);
-  const readPages = db.prepare(
-    `SELECT t.revision_id AS id,t.pages,1 AS uploaded FROM library_revision_text t
-     JOIN library_revisions r ON r.id=t.revision_id
-     JOIN json_each(?3) AS requested ON r.id=requested.key
-     WHERE r.user_id=?1 AND r.course_id=?2 AND r.state='ready'
-       AND length(CAST(t.pages AS BLOB))<=requested.value
-     UNION ALL SELECT materials.id,pages,0 FROM materials
-     JOIN json_each(?4) AS requested ON materials.id=requested.key
-     WHERE user_id=?1 AND course_id=?2 AND ${availableMaterial}
-       AND length(CAST(pages AS BLOB))<=requested.value`,
-  );
-  for (let offset = 0; offset < textSources.length;) {
-    let end = offset + 1;
-    let bytes = textSources[offset].bytes ?? 0;
-    for (; end < textSources.length; end++) {
-      const next = textSources[end].bytes ?? 0;
-      if (bytes + next > 1_800_000) break;
-      bytes += next;
-    }
-    const group = textSources.slice(offset, end);
-    offset = end;
-    const revisions = new Map<string, number>();
-    const materials = new Map<string, number>();
-    for (const { document_id, revision_id, bytes } of group) {
-      (revision_id ? revisions : materials).set(revision_id ?? document_id, bytes ?? 0);
-    }
-    const { results: rows } = await readPages.bind(user, course,
-      JSON.stringify(Object.fromEntries(revisions)),
-      JSON.stringify(Object.fromEntries(materials)),
-    ).all<{ id: string; pages: string; uploaded: number }>();
-    const byId = new Map(rows.map(({ id, pages, uploaded }) => [uploaded + "/" + id, pages]));
-    for (const { document_id, revision_id, name } of group) {
-      const pages = byId.get(revision_id ? "1/" + revision_id : "0/" + document_id);
-      if (!pages) {
-        partial = true;
-        continue;
-      }
-      for (const page of JSON.parse(pages) as DocumentPage[]) {
-        const searchText = normalizeSearch(page.text);
-        if (!terms.every((term) => searchText.includes(term))) continue;
-        if (hits.length === 30) return c.json<LibrarySearchResult>({ hits, partial: true });
-        hits.push({
-          document_id,
-          revision_id,
-          name,
-          page: page.page,
-          quote: sourceQuote(page.text, searchText.indexOf(terms[0])),
-          ...(page.ocr && { ocr: true }),
-        });
-      }
+  for await (const { source: { document_id, revision_id, name }, pages, partial: incomplete } of readLibraryTextSources(db, user, course, sources)) {
+    partial ||= incomplete;
+    for (const page of pages) {
+      const searchText = normalizeSearch(page.text);
+      if (!terms.every((term) => searchText.includes(term))) continue;
+      if (hits.length === 30) return c.json<LibrarySearchResult>({ hits, partial: true });
+      hits.push({
+        document_id,
+        revision_id,
+        name,
+        page: page.page,
+        quote: sourceQuote(page.text, searchText.indexOf(terms[0])),
+        ...(page.ocr && { ocr: true }),
+      });
     }
   }
   return c.json<LibrarySearchResult>({ hits, partial });
