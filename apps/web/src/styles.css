@@ -1287,6 +1287,36 @@ html{
 .assistant-workspace textarea{
   min-height: 150px;
 }
+.assistant-exercise {
+  margin-top: 24px;
+}
+.assistant-exercise textarea {
+  min-height: 92px;
+}
+.exercise-match-results:not(:empty) {
+  margin-top: 16px;
+}
+.exercise-match-evidence {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+.exercise-match-evidence li {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.exercise-match-evidence blockquote {
+  margin: 0;
+}
+.exercise-match-evidence cite {
+  display: block;
+  color: var(--muted);
+  margin-top: 8px;
+  font-style: normal;
+}
 .assistant-library{
   padding-top: 4px;
 }
