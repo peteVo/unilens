@@ -13,9 +13,15 @@ export type LibraryPageTranslation = LibraryTranslationRequest & (
       partial: boolean;
       preserved: boolean;
       uncertain: boolean;
+      ocr?: true;
     }
   | { status: "untranslated" | "unavailable" | "stale" | "running" | "failed" }
 );
+
+export type LibraryPageOcr = {
+  page: number;
+  status: "ready" | "running" | "failed" | "unavailable";
+};
 
 export const libraryTranslationSourceChars = 6000;
 export const libraryTranslationOutputChars = 16_000;

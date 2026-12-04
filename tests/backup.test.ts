@@ -106,7 +106,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preTranslations = path.join(root, "pre-translation-backups");
     const withoutTranslations = await createBackup(file, preTranslations, secrets, new Date("2026-09-30"));
     expect(withoutTranslations.counts).not.toHaveProperty("library_page_translations");
-    for (const migration of migrations.filter((name) => name >= "0015_"))
+    for (const migration of migrations.filter((name) => name >= "0015_" && name < "0016_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preTranslations, fs.readdirSync(preTranslations)[0])))
       .toEqual(withoutTranslations);
@@ -116,6 +116,14 @@ test("online backups restore data and feed credentials, reject corruption and re
        (revision_id,user_id,page,source_language,target_language,source_hash,status,text,preserved)
        VALUES ('revision','u',1,'en','de',?,'ready','Übungsquelle',1)`,
     ).run(sourceHash);
+    const preOcr = path.join(root, "pre-ocr-backups");
+    const withoutOcr = await createBackup(file, preOcr, secrets, new Date("2026-09-30"));
+    expect(withoutOcr.counts).not.toHaveProperty("library_page_ocr");
+    for (const migration of migrations.filter((name) => name >= "0016_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preOcr, fs.readdirSync(preOcr)[0]))).toEqual(withoutOcr);
+    db.prepare(`INSERT INTO library_page_ocr(revision_id,user_id,page,text,partial)
+      VALUES ('revision','u',1,'Text aus einem Scan',1)`).run();
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -144,6 +152,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       library_revision_text: 1,
       assistant_external_attempts: 1,
       library_page_translations: 1,
+      library_page_ocr: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -176,7 +185,10 @@ test("online backups restore data and feed credentials, reject corruption and re
     expect(restored.prepare("SELECT * FROM assistant_external_attempts").get()).toEqual(attempt);
     expect(restored.prepare("SELECT * FROM library_page_translations").get()).toMatchObject({
       revision_id: "revision", user_id: "u", page: 1, source_language: "en", target_language: "de",
-      source_hash: sourceHash, status: "ready", text: "Übungsquelle", preserved: 1,
+      source_hash: sourceHash, status: "ready", text: "Übungsquelle", preserved: 1, source_ocr: 0,
+    });
+    expect(restored.prepare("SELECT * FROM library_page_ocr").get()).toMatchObject({
+      revision_id: "revision", user_id: "u", page: 1, text: "Text aus einem Scan", partial: 1,
     });
     restored.close();
     const manifestFile = path.join(latest, "manifest.json");

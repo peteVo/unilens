@@ -375,10 +375,11 @@ describe("external course answer consent", () => {
 
 describe("private PDF library", () => {
   const translationInput: LibraryTranslationRequest = { page: 1, source_language: "de", target_language: "en" };
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=";
 
-  async function translationFixture(owner: string, page_count = 2) {
+  async function translationFixture(owner: string, page_count = 2, file = "blank-page.pdf") {
     const course_id = await createCourse(owner, "Translation module");
-    const pdf = readFileSync("tests/fixtures/blank-page.pdf");
+    const pdf = readFileSync("tests/fixtures/" + file);
     const start = await request("/library/uploads", "POST", {
       course_id, name: "Original translation fixture.pdf", page_count, byte_length: pdf.length,
       sha256: createHash("sha256").update(pdf).digest("hex"),
@@ -582,6 +583,109 @@ describe("private PDF library", () => {
     }
   });
 
+  it("recognizes explicitly submitted images for owned pages and marks only OCR translations uncertain", async () => {
+    const owner = await account();
+    const outsider = await account("other-scan@example.test");
+    const { revision, revision_id, translate, finish, index } = await translationFixture(owner, 1, "scanned.pdf");
+    const input = { page: 1, png_base64: png };
+    const read = (body = input, cookie = owner, origin?: string) =>
+      request(revision + "/translation-ocr", "POST", body, cookie, origin);
+    const recognized = "Das Bild zeigt ein Dreieck.";
+    let enabled = false;
+    let truncated = true;
+    const generateUrl = "http://127.0.0.1:11434/api/generate";
+    const provider = vi.fn<typeof fetch>(async (url, options) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: enabled } });
+      if (url === generateUrl) {
+        const reply = Response.json({ done: true, done_reason: truncated ? "length" : "stop", response: recognized });
+        truncated = false;
+        return reply;
+      }
+      expect(url).toBe("http://127.0.0.1:11434/api/chat");
+      return translationReply((String(options?.body).includes("ocr-v1:") ? "ocr-v1: " : "") + "The picture shows a triangle.");
+    });
+    vi.stubGlobal("fetch", provider);
+    try {
+      expect((await read()).status).toBe(404);
+      await finish();
+      expect((await read(input, outsider)).status).toBe(404);
+      expect((await read(input, "")).status).toBe(401);
+      expect((await read(input, owner, "https://example.test")).status).toBe(403);
+      expect((await read({ ...input, page: 2 })).status).toBe(400);
+      expect((await read({ ...input, png_base64: "invalid" })).status).toBe(400);
+      expect(provider).not.toHaveBeenCalled();
+      expect((await read()).status).toBe(503);
+      expect(provider.mock.calls.map(([url, init]) => [url, init?.body]))
+        .toEqual([[ollamaStatusUrl, undefined]]);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_page_ocr").get()?.n).toBe(0);
+
+      enabled = true;
+      expect(await (await read()).json()).toEqual({ page: 1, status: "ready" });
+      const recognition = provider.mock.calls.filter(([url]) => url === generateUrl);
+      expect(recognition.map(([, options]) => JSON.parse(String(options?.body)))).toEqual([1.1, 1.2].map((repeat_penalty) =>
+        expect.objectContaining({ model: "glm-ocr:latest", images: [png], options: expect.objectContaining({ repeat_penalty }) })));
+      expect(recognition.every(([, options]) => options?.redirect === "manual")).toBe(true);
+      expect(await (await read()).json()).toEqual({ page: 1, status: "ready" });
+      expect(provider.mock.calls.filter(([url]) => url === generateUrl)).toHaveLength(2);
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "untranslated" });
+      expect(await (await translate("POST")).json()).toMatchObject({ status: "ready", uncertain: true, ocr: true });
+      const translated = provider.mock.calls.at(-1)?.[1];
+      expect(String(translated?.body)).toContain(recognized);
+      const readProvenance = () => sqlite.prepare(
+        "SELECT source_hash,source_ocr FROM library_page_translations WHERE revision_id=?",
+      ).get(revision_id);
+      const matchingDigest = await hash("ocr-v1:" + recognized);
+      expect(readProvenance()).toEqual({ source_hash: matchingDigest, source_ocr: 1 });
+
+      // Even equal digests must not confuse indexed text with a stored OCR source.
+      await index([{ page: 1, text: "ocr-v1:" + recognized }], false);
+      expect(await (await read()).json()).toEqual({ page: 1, status: "unavailable" });
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "stale" });
+      const ready = await (await translate("POST")).json();
+      expect(ready).toMatchObject({ status: "ready", uncertain: false });
+      expect(ready).not.toHaveProperty("ocr");
+      expect(readProvenance()).toEqual({ source_hash: matchingDigest, source_ocr: 0 });
+      expect(provider.mock.calls.filter(([url]) => url === generateUrl)).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("serializes page recognition with translation and discards recognition when selectable text arrives", async () => {
+    const owner = await account();
+    const { revision, translate, finish, index } = await translationFixture(owner);
+    await finish();
+    await index([{ page: 2, text: "Other page." }], true);
+    const read = () => request(revision + "/translation-ocr", "POST", { page: 1, png_base64: png }, owner);
+    let start!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => { start = resolve; });
+    const waiting = new Promise<void>((resolve) => { release = resolve; });
+    const provider = vi.fn<typeof fetch>(async (url) => {
+      if (url === ollamaStatusUrl) return Response.json({ cloud: { disabled: true } });
+      expect(url).toBe("http://127.0.0.1:11434/api/generate");
+      start();
+      await waiting;
+      return Response.json({ done: true, response: "OCR candidate" });
+    });
+    vi.stubGlobal("fetch", provider);
+    try {
+      const pending = read();
+      await started;
+      expect(await (await read()).json()).toEqual({ page: 1, status: "running" });
+      expect(await (await translate("GET")).json()).toEqual({ ...translationInput, status: "running" });
+      expect((await translate("POST", { ...translationInput, page: 2 })).status).toBe(409);
+      await index([{ page: 1, text: "Actual selectable text" }, { page: 2, text: "Other page." }], false);
+      release();
+      expect(await (await pending).json()).toEqual({ page: 1, status: "unavailable" });
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_page_ocr").get()?.n).toBe(0);
+      expect(provider).toHaveBeenCalledTimes(2);
+    } finally {
+      release();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("uses only an authorized ready visual region and a bounded PNG with the configured local model", async () => {
     const owner = await account();
     const outsider = await account("other-visual@example.test");
@@ -595,7 +699,6 @@ describe("private PDF library", () => {
     expect(uploadResponse.status).toBe(201);
     const { revision_id } = await uploadResponse.json() as LibraryUpload;
     const path = `/library/revisions/${revision_id}/ask-image`;
-    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=";
     const input: LibraryVisualQuestion = {
       question: "Was ist auf dem Ausschnitt sichtbar?",
       language: "de",

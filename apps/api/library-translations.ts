@@ -2,14 +2,18 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { annotationPage } from "../../packages/core/annotations";
 import { libraryTextPageChars } from "../../packages/core/library-text";
+import { libraryVisualPngBytes } from "../../packages/core/library-visual";
 import {
   libraryTranslationJobLimit,
   libraryTranslationOutputChars,
   type LibraryPageTranslation,
+  type LibraryPageOcr,
   type LibraryTranslationRequest,
 } from "../../packages/core/library-translation";
 import { OllamaCloudStatusError } from "../../packages/core/local-ollama";
+import { isBoundedPng } from "./library-png";
 import { translateLibraryPage } from "./page-translator";
+import { LocalOcrUnavailable, recognizeTranslationPage } from "./translation-ocr-provider";
 import { hash } from "./security";
 
 type Environment = {
@@ -20,8 +24,12 @@ type PageRow = {
   page_count: number;
   source_text: string | null;
   index_partial: number | null;
+  ocr_text: string | null;
+  ocr_partial: number | null;
+  ocr_lease: number | null;
   status: "running" | "ready" | "failed" | null;
   source_hash: string | null;
+  source_ocr: number | null;
   lease_until: number | null;
   text: string | null;
   partial: number | null;
@@ -34,6 +42,8 @@ type PageSnapshot =
       code: 200;
       text: string;
       digest: string;
+      sourceCheck: string;
+      ocr: boolean;
       running: boolean;
       translation: LibraryPageTranslation;
     };
@@ -56,14 +66,28 @@ const translationOutput = z.object({
   preserved: z.boolean(),
   uncertain: z.boolean(),
 });
+const ocrInput = z.object({
+  page: annotationPage,
+  png_base64: z.string().min(1).max(4 * Math.ceil(libraryVisualPngBytes / 3)),
+});
 const leaseMs = 125_000;
+const ocrPageQuota = 200;
 
-const sameIndexedPage = `
-  SELECT 1 FROM library_revisions r
-  JOIN library_revision_text t ON t.revision_id=r.id
-  JOIN json_each(t.pages) p ON json_extract(p.value,'$.page')=?3
+const selectableText = "json_extract(p.value,'$.text')";
+const indexed = `length(trim(${selectableText}))>0`;
+const pageSource = `FROM library_revisions r
+  LEFT JOIN library_revision_text t ON t.revision_id=r.id
+  LEFT JOIN json_each(t.pages) p ON json_extract(p.value,'$.page')=?3
+  LEFT JOIN library_page_ocr o ON o.revision_id=r.id AND o.user_id=r.user_id AND o.page=?3`;
+const samePageSource = `
+  SELECT 1 ${pageSource}
   WHERE r.id=?1 AND r.user_id=?2 AND r.state='ready' AND ?3<=r.page_count
-    AND json_extract(p.value,'$.text')=?6
+    AND CASE WHEN ${indexed} THEN 'indexed:'||${selectableText} ELSE 'ocr-v1:'||o.text END=?6
+`;
+const emptyOwnedPage = `
+  SELECT 1 ${pageSource}
+  WHERE r.id=?1 AND r.user_id=?2 AND r.state='ready' AND ?3<=r.page_count
+    AND NOT COALESCE(${indexed},0)
 `;
 const jobKey = "revision_id=?1 AND user_id=?2 AND page=?3 AND source_language=?4 AND target_language=?5";
 
@@ -71,35 +95,42 @@ function jobParameters(revision: string, user: string, input: LibraryTranslation
   return [revision, user, input.page, input.source_language, input.target_language] as const;
 }
 
+function usableText(text: string | null) {
+  return typeof text === "string" && text.length <= libraryTextPageChars && text.trim() ? text : "";
+}
+
 async function readPage(c: Context<Environment>, revision: string, input: LibraryTranslationRequest): Promise<PageSnapshot> {
   const row = await c.env.DB.prepare(
-    `SELECT r.page_count,json_extract(p.value,'$.text') AS source_text,t.partial AS index_partial,
-            j.status,j.source_hash,j.lease_until,j.text,j.partial,j.preserved,j.uncertain
-     FROM library_revisions r
-     LEFT JOIN library_revision_text t ON t.revision_id=r.id
-     LEFT JOIN json_each(t.pages) p ON json_extract(p.value,'$.page')=?3
+    `SELECT r.page_count,${selectableText} AS source_text,t.partial AS index_partial,
+            o.text AS ocr_text,o.partial AS ocr_partial,o.lease_until AS ocr_lease,
+            j.status,j.source_hash,j.source_ocr,j.lease_until,j.text,j.partial,j.preserved,j.uncertain
+     ${pageSource}
      LEFT JOIN library_page_translations j ON j.revision_id=r.id AND j.user_id=r.user_id
        AND j.page=?3 AND j.source_language=?4 AND j.target_language=?5
      WHERE r.id=?1 AND r.user_id=?2 AND r.state='ready'`,
   ).bind(...jobParameters(revision, c.get("user"), input)).first<PageRow>();
   if (!row) return { code: 404, error: "PDF revision not found." };
   if (input.page > row.page_count) return { code: 400, error: "The selected page is outside this PDF revision." };
-  const text = typeof row.source_text === "string" && row.source_text.length <= libraryTextPageChars &&
-    row.source_text.trim() ? row.source_text : "";
-  const digest = text ? await hash(text) : "";
-  const running = row.status === "running" && (row.lease_until ?? 0) > Date.now();
-  const partial = !!row.index_partial;
+  const selectable = usableText(row.source_text);
+  const text = selectable || usableText(row.ocr_text);
+  const ocr = !!text && !selectable;
+  const sourceCheck = (ocr ? "ocr-v1:" : "indexed:") + text;
+  const digest = text ? await hash(ocr ? sourceCheck : text) : "";
+  const now = Date.now();
+  const running = row.status === "running" && (row.lease_until ?? 0) > now;
+  const partial = ocr ? !!row.ocr_partial : !!row.index_partial;
   let translation: LibraryPageTranslation;
-  if (!digest) translation = { ...input, status: "unavailable" };
+  if (!digest) translation = { ...input, status: (row.ocr_lease ?? 0) > now ? "running" : "unavailable" };
   else if (!row.status) translation = { ...input, status: "untranslated" };
-  else if (row.source_hash !== digest) translation = { ...input, status: "stale" };
+  else if (row.source_hash !== digest || !!row.source_ocr !== ocr) translation = { ...input, status: "stale" };
   else if (row.status === "ready" && row.text) {
     translation = {
       ...input, status: "ready", text: row.text, partial: !!row.partial || partial,
-      preserved: !!row.preserved, uncertain: !!row.uncertain,
+      preserved: !!row.preserved, uncertain: ocr || !!row.uncertain,
+      ...(ocr ? { ocr: true } : {}),
     };
   } else translation = { ...input, status: running ? "running" : "failed" };
-  return { code: 200, text, digest, running, translation };
+  return { code: 200, text, digest, sourceCheck, ocr, running, translation };
 }
 
 export const libraryTranslations = new Hono<Environment>();
@@ -133,24 +164,27 @@ libraryTranslations.post("/:revision/translation", async (c) => {
   const token = crypto.randomUUID();
   const claim = await db.prepare(
     `INSERT INTO library_page_translations(
-       revision_id,user_id,page,source_language,target_language,source_hash,status,attempt_token,lease_until
+       revision_id,user_id,page,source_language,target_language,source_hash,status,attempt_token,lease_until,source_ocr
      )
-     SELECT ?1,?2,?3,?4,?5,?7,'running',?8,?9
-     WHERE EXISTS (${sameIndexedPage})
+     SELECT ?1,?2,?3,?4,?5,?7,'running',?8,?9,?12
+     WHERE EXISTS (${samePageSource})
        AND NOT EXISTS (SELECT 1 FROM library_page_translations WHERE user_id=?2 AND lease_until>?10)
+       AND NOT EXISTS (SELECT 1 FROM library_page_ocr WHERE user_id=?2 AND lease_until>?10)
        AND (EXISTS (SELECT 1 FROM library_page_translations WHERE ${jobKey})
             OR (SELECT COUNT(*) FROM library_page_translations WHERE user_id=?2)<?11)
      ON CONFLICT(revision_id,page,source_language,target_language) DO UPDATE SET
-       source_hash=excluded.source_hash,status='running',attempt_token=excluded.attempt_token,
+       source_hash=excluded.source_hash,source_ocr=excluded.source_ocr,status='running',attempt_token=excluded.attempt_token,
        lease_until=excluded.lease_until,text='',partial=0,preserved=0,uncertain=0
      WHERE library_page_translations.status<>'ready'
-       OR library_page_translations.source_hash<>excluded.source_hash`,
-  ).bind(...params, source.text, source.digest, token, now + leaseMs, now, libraryTranslationJobLimit).run();
+       OR library_page_translations.source_hash<>excluded.source_hash
+       OR library_page_translations.source_ocr<>excluded.source_ocr`,
+  ).bind(...params, source.sourceCheck, source.digest, token, now + leaseMs, now,
+    libraryTranslationJobLimit, Number(source.ocr)).run();
   if (!claim.meta.changes) {
     const latest = await readPage(c, revision, input);
     if (latest.code !== 200) return c.json({ error: latest.error }, latest.code);
     if (latest.running) return c.json<LibraryPageTranslation>(running);
-    if (latest.translation.status === "ready" || latest.digest !== source.digest)
+    if (latest.translation.status === "ready" || latest.digest !== source.digest || latest.ocr !== source.ocr)
       return c.json<LibraryPageTranslation>(latest.translation);
     return c.json({ error: "Another translation is running or this account has reached its translation limit." }, 409);
   }
@@ -171,8 +205,8 @@ libraryTranslations.post("/:revision/translation", async (c) => {
       `UPDATE library_page_translations SET status='ready',attempt_token=NULL,lease_until=NULL,
          text=?9,partial=?10,preserved=?11,uncertain=?12
        WHERE ${jobKey} AND status='running' AND attempt_token=?7 AND lease_until>?8
-         AND EXISTS (${sameIndexedPage})`,
-    ).bind(...params, source.text, token, Date.now(), translated.text,
+         AND EXISTS (${samePageSource})`,
+    ).bind(...params, source.sourceCheck, token, Date.now(), translated.text,
       Number(translated.partial), Number(translated.preserved), Number(translated.uncertain)).run();
     published = !!saved.meta.changes;
   } catch (error) {
@@ -186,4 +220,70 @@ libraryTranslations.post("/:revision/translation", async (c) => {
   return latest.code === 200
     ? c.json<LibraryPageTranslation>(latest.translation)
     : c.json({ error: latest.error }, latest.code);
+});
+
+libraryTranslations.post("/:revision/translation-ocr", async (c) => {
+  const revision = idInput.parse(c.req.param("revision"));
+  const { page, png_base64 } = ocrInput.parse(await c.req.json());
+  const owner = c.get("user");
+  const db = c.env.DB;
+  const params = [revision, owner, page] as const;
+  function readSource() {
+    return db.prepare(
+      `SELECT r.page_count,${selectableText} AS source_text,o.text AS ocr_text,o.lease_until AS ocr_lease
+       ${pageSource}
+       WHERE r.id=?1 AND r.user_id=?2 AND r.state='ready'`,
+    ).bind(...params).first<Pick<PageRow, "page_count" | "source_text" | "ocr_text" | "ocr_lease">>();
+  }
+  const source = await readSource();
+  if (!source) return c.json({ error: "PDF revision not found." }, 404);
+  if (page > source.page_count) return c.json({ error: "The selected page is outside this PDF revision." }, 400);
+  if (usableText(source.source_text)) return c.json<LibraryPageOcr>({ page, status: "unavailable" });
+  if (usableText(source.ocr_text)) return c.json<LibraryPageOcr>({ page, status: "ready" });
+  const now = Date.now();
+  if ((source.ocr_lease ?? 0) > now) return c.json<LibraryPageOcr>({ page, status: "running" });
+  if (!isBoundedPng(png_base64)) return c.json({ error: "The image must be a valid PNG within the size limits." }, 400);
+  const signal = c.req.raw.signal;
+  if (signal.aborted) return c.json({ error: "Request cancelled." }, 408);
+
+  const token = crypto.randomUUID();
+  const key = "revision_id=?1 AND user_id=?2 AND page=?3";
+  const claim = await db.prepare(
+    `INSERT INTO library_page_ocr(revision_id,user_id,page,attempt_token,lease_until)
+     SELECT ?1,?2,?3,?4,?5 WHERE EXISTS (${emptyOwnedPage})
+       AND NOT EXISTS (SELECT 1 FROM library_page_ocr WHERE user_id=?2 AND lease_until>?6)
+       AND NOT EXISTS (SELECT 1 FROM library_page_translations WHERE user_id=?2 AND lease_until>?6)
+       AND (SELECT COUNT(*) FROM library_page_ocr WHERE lease_until>?6)<2
+       AND (EXISTS (SELECT 1 FROM library_page_ocr WHERE ${key})
+            OR (SELECT COUNT(*) FROM library_page_ocr WHERE user_id=?2)<?7)
+     ON CONFLICT(revision_id,page) DO UPDATE SET attempt_token=excluded.attempt_token,lease_until=excluded.lease_until
+     WHERE library_page_ocr.lease_until<=?6`,
+  ).bind(...params, token, now + leaseMs, now, ocrPageQuota).run();
+  if (!claim.meta.changes) {
+    const latest = await readSource();
+    if (!latest) return c.json({ error: "PDF revision not found." }, 404);
+    if (usableText(latest.source_text)) return c.json<LibraryPageOcr>({ page, status: "unavailable" });
+    if (usableText(latest.ocr_text)) return c.json<LibraryPageOcr>({ page, status: "ready" });
+    if ((latest.ocr_lease ?? 0) > Date.now()) return c.json<LibraryPageOcr>({ page, status: "running" });
+    return c.json({ error: "The OCR job could not start. Another job may be active or the OCR storage limit may have been reached." }, 409);
+  }
+
+  try {
+    const recognized = await recognizeTranslationPage(png_base64, signal);
+    signal.throwIfAborted();
+    const saved = await db.prepare(
+      `UPDATE library_page_ocr SET text=?6,partial=?7,attempt_token=NULL,lease_until=NULL
+       WHERE ${key} AND attempt_token=?4 AND lease_until>?5 AND EXISTS (${emptyOwnedPage})`,
+    ).bind(...params, token, Date.now(), recognized.text, Number(recognized.partial)).run();
+    if (saved.meta.changes) return c.json<LibraryPageOcr>({ page, status: "ready" });
+  } catch (error) {
+    if (error instanceof OllamaCloudStatusError || error instanceof LocalOcrUnavailable)
+      return c.json({ error: error.message }, 503);
+  } finally {
+    await db.prepare(`DELETE FROM library_page_ocr WHERE ${key} AND attempt_token=?4`).bind(...params, token).run();
+  }
+  const latest = await readSource();
+  if (!latest) return c.json({ error: "PDF revision not found." }, 404);
+  return c.json<LibraryPageOcr>({ page, status: usableText(latest.source_text) ? "unavailable"
+    : usableText(latest.ocr_text) ? "ready" : (latest.ocr_lease ?? 0) > Date.now() ? "running" : "failed" });
 });
