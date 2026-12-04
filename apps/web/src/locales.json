@@ -1,4 +1,84 @@
 {
+  "Choose a source for guidance": {
+    "de": "Quelle für die Lernhilfe auswählen",
+    "vi": "Chọn nguồn để nhận hướng dẫn"
+  },
+  "Use this excerpt for guidance": {
+    "de": "Diesen Auszug für die Lernhilfe verwenden",
+    "vi": "Dùng đoạn trích này để nhận hướng dẫn"
+  },
+  "Local exercise guidance": {
+    "de": "Lokale Lernhilfe zur Übung",
+    "vi": "Hướng dẫn bài tập trên thiết bị"
+  },
+  "Get first hint": {
+    "de": "Ersten Hinweis abrufen",
+    "vi": "Nhận gợi ý đầu tiên"
+  },
+  "Get next hint": {
+    "de": "Nächsten Hinweis abrufen",
+    "vi": "Nhận gợi ý tiếp theo"
+  },
+  "First hint": {
+    "de": "Erster Hinweis",
+    "vi": "Gợi ý đầu tiên"
+  },
+  "Next hint": {
+    "de": "Nächster Hinweis",
+    "vi": "Gợi ý tiếp theo"
+  },
+  "Show worked explanation": {
+    "de": "Lösungsweg anzeigen",
+    "vi": "Hiện lời giải theo từng bước"
+  },
+  "Worked explanation": {
+    "de": "Lösungsweg",
+    "vi": "Lời giải theo từng bước"
+  },
+  "Your attempt": {
+    "de": "Dein Lösungsversuch",
+    "vi": "Bài làm thử của bạn"
+  },
+  "Get feedback": {
+    "de": "Rückmeldung abrufen",
+    "vi": "Nhận phản hồi"
+  },
+  "Feedback on your attempt": {
+    "de": "Rückmeldung zu deinem Lösungsversuch",
+    "vi": "Phản hồi về bài làm thử"
+  },
+  "Preparing local exercise guidance…": {
+    "de": "Die Lernhilfe wird lokal vorbereitet…",
+    "vi": "Đang chuẩn bị hướng dẫn trên thiết bị…"
+  },
+  "Stop waiting for guidance": {
+    "de": "Warten auf Lernhilfe beenden",
+    "vi": "Ngừng chờ hướng dẫn"
+  },
+  "This exercise source changed. Match the exercise again before requesting guidance.": {
+    "de": "Diese Quelle hat sich geändert. Suche erneut passendes Material, bevor du Lernhilfe anforderst.",
+    "vi": "Nguồn này đã thay đổi. Hãy tìm lại tài liệu phù hợp trước khi yêu cầu hướng dẫn."
+  },
+  "Refresh exercise matches": {
+    "de": "Passendes Material erneut suchen",
+    "vi": "Tìm lại tài liệu phù hợp"
+  },
+  "Local guidance could not be verified. Try again.": {
+    "de": "Die lokale Lernhilfe konnte nicht überprüft werden. Versuche es erneut.",
+    "vi": "Không thể xác minh hướng dẫn trên thiết bị. Hãy thử lại."
+  },
+  "Retry guidance": {
+    "de": "Lernhilfe erneut anfordern",
+    "vi": "Yêu cầu lại hướng dẫn"
+  },
+  "The selected excerpt does not support this guidance.": {
+    "de": "Der ausgewählte Auszug bietet keine Grundlage für diese Lernhilfe.",
+    "vi": "Đoạn trích đã chọn không đủ căn cứ cho hướng dẫn này."
+  },
+  "Read guidance source": {
+    "de": "Quelle der Lernhilfe lesen",
+    "vi": "Đọc nguồn của hướng dẫn"
+  },
   "Practice an exercise": {
     "de": "Mit einer Übung lernen",
     "vi": "Luyện một bài tập"
