@@ -634,6 +634,10 @@ test("a module without PDFs can check its saved calendar even when the AI is off
     }
     if (path === "/api/library/revisions/older/parts/0")
       return route.fulfill({ contentType: "application/octet-stream", body: pdf });
+    if (path === "/api/library/revisions/older/annotations") {
+      expect(url.searchParams.get("page")).toBe("2");
+      return route.fulfill({ json: { annotations: [] } });
+    }
     const json =
       path === "/api/me"
         ? { email: "calendar@test.invalid" }
