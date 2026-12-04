@@ -2867,6 +2867,38 @@
     "de": "OCR-Text · mit dem Original prüfen",
     "vi": "Văn bản OCR · đối chiếu với bản gốc"
   },
+  "Topic recall estimates": {
+    "de": "Geschätzter Lernerfolg nach Thema",
+    "vi": "Ước tính khả năng ghi nhớ theo chủ đề"
+  },
+  "Topic estimates could not be loaded.": {
+    "de": "Die Schätzungen nach Thema konnten nicht geladen werden.",
+    "vi": "Không thể tải ước tính theo chủ đề."
+  },
+  "Loading topic estimates…": {
+    "de": "Schätzungen nach Thema werden geladen…",
+    "vi": "Đang tải ước tính theo chủ đề…"
+  },
+  "Estimates use the latest review of each active card over the past {0} days. Each topic needs at least {1} reviewed cards for an estimate.": {
+    "de": "Die Schätzung verwendet die letzte Wiederholung jeder aktiven Karte innerhalb der letzten {0} Tage. Pro Thema müssen mindestens {1} Karten wiederholt worden sein.",
+    "vi": "Ước tính dựa trên lần ôn tập gần nhất của mỗi thẻ đang dùng trong {0} ngày qua. Mỗi chủ đề cần ít nhất {1} thẻ đã được ôn tập để có ước tính."
+  },
+  "Reviewed {0} of {1} active cards. Remembered {2}.": {
+    "de": "{0} von {1} aktiven Karten wiederholt. Davon {2} gewusst.",
+    "vi": "Đã ôn {0} trong số {1} thẻ đang dùng. Ghi nhớ được {2} thẻ."
+  },
+  "More reviews needed for an estimate.": {
+    "de": "Für eine Schätzung sind weitere Wiederholungen nötig.",
+    "vi": "Cần ôn thêm để có ước tính."
+  },
+  "Recent recall estimate · {0}%": {
+    "de": "Geschätzte aktuelle Erinnerungsquote · {0} %",
+    "vi": "Ước tính tỷ lệ ghi nhớ gần đây · {0}%"
+  },
+  "Add study cards to see their topics here.": {
+    "de": "Füge Lernkarten hinzu, um ihre Themen hier zu sehen.",
+    "vi": "Thêm thẻ học để xem các chủ đề ở đây."
+  },
   "Opening saved text…": {
     "de": "Gespeicherter Text wird geöffnet…",
     "vi": "Đang mở văn bản đã lưu…"
