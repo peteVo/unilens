@@ -6,6 +6,29 @@ import {
   type GroundedProvider,
 } from "./grounded-provider";
 
+export function groundedAnswerFormat(passages: readonly { id: string }[]) {
+  return {
+    type: "object",
+    properties: {
+      answer: { type: "string" },
+      supported: { type: "boolean" },
+      citations: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", enum: passages.map((p) => p.id) },
+          },
+          required: ["id"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["answer", "supported", "citations"],
+    additionalProperties: false,
+  };
+}
+
 export function answerCourse(
   model: string,
   question: string,
@@ -40,30 +63,17 @@ export async function answerGrounded(
           content: JSON.stringify({ question, excerpts: passages }),
         },
       ],
-      format: {
-        type: "object",
-        properties: {
-          answer: { type: "string" },
-          supported: { type: "boolean" },
-          citations: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                id: { type: "string", enum: passages.map((p) => p.id) },
-              },
-              required: ["id"],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ["answer", "supported", "citations"],
-        additionalProperties: false,
-      },
+      format: groundedAnswerFormat(passages),
       ...(onProgress ? { onProgress } : {}),
     },
     callerSignal,
   );
+  return validateGroundedCompletion(completion, passages);
+}
+
+export function validateGroundedCompletion<T extends { id: string; text: string }>(
+  completion: string, passages: readonly T[],
+): { answer: string; supported: boolean; citations: (T & { quote: string })[] } {
   const result = z
     .object({
       answer: z.string().max(10000),
