@@ -438,7 +438,8 @@ export function Assistant({
         )}
         <details className="material-upload assistant-exercise">
           <summary>{tx("Practice an exercise")}</summary>
-          {selectedCourse ? <ExerciseMatch key={course} courseId={course} openCitation={(citation) => openCitation(course, citation)} />
+          {selectedCourse ? <ExerciseMatch key={course} courseId={course} language={language}
+            openCitation={(citation) => openCitation(course, citation)} />
             : <p>{tx("Choose a module to match an exercise.")}</p>}
         </details>
       </section>

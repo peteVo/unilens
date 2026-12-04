@@ -5,6 +5,7 @@ import { defaultPreferences } from "../../packages/core/index";
 import { assistantStreamType, type AssistantStreamEvent } from "../../packages/core/assistant-stream";
 import type { ExternalCourseConsent, ExternalCourseInput, ExternalCourseReview } from "../../packages/core/external-course";
 import type { ExerciseMatchInput, ExerciseMatchResult } from "../../packages/core/exercise-tutor";
+import type { ExerciseGuidanceInput, ExerciseGuidanceResult } from "../../packages/core/exercise-guidance";
 
 test("course assistant saves PDF pages, cites material, handles missing evidence and engine outages", async ({
   page,
@@ -583,6 +584,14 @@ test("a module without PDFs can check its saved calendar even when the AI is off
   let missing = false;
   const exerciseText = "  Compare camera projections.\nExplain the difference.  ";
   const requests: ExerciseMatchInput[] = [];
+  const guides: ExerciseGuidanceInput[] = [];
+  const attemptText = "  A perspective projection changes size with depth.  ";
+  const guideAnswers = {
+    first_hint: "Start by comparing the camera models.",
+    next_hint: "Consider how depth changes the apparent size.",
+    worked: "Compare how both models project the same point.",
+    feedback: "Your attempt identifies depth. Explain how each model uses it.",
+  };
   const exerciseEvidence: ExerciseMatchResult = {
     status: "ambiguous", partial: true, evidence: [
       { document_id: "notes", revision_id: null, name: "Projection notes", page: 17, saved_index: 2,
@@ -616,6 +625,21 @@ test("a module without PDFs can check its saved calendar even when the AI is off
         return;
       }
       return route.fulfill({ json: exerciseEvidence });
+    }
+    if (path === "/api/tutor/guide") {
+      expect(route.request().method()).toBe("POST");
+      const request = route.request().postDataJSON() as ExerciseGuidanceInput;
+      guides.push(request);
+      if (guides.length === 1) return route.fulfill({ json: { supported: false, answer: "", evidence: null } });
+      if (request.stage === "worked" && guides.filter(({ stage }) => stage === "worked").length === 1)
+        return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+      if (request.source.revision_id === "older" && guides.filter(({ source }) => source.revision_id === "older").length === 1)
+        return route.fulfill({ status: 409, json: { error: "Stale match" } });
+      const result: ExerciseGuidanceResult = {
+        supported: true, answer: `${guideAnswers[request.stage]} [1]`,
+        evidence: { ...request.source, name: request.source.name + " (verified)" },
+      };
+      return route.fulfill({ json: result });
     }
     if (path === "/api/library") {
       expect(url.searchParams.get("course_id")).toBe("c");
@@ -744,7 +768,40 @@ test("a module without PDFs can check its saved calendar even when the AI is off
     await expect(page.getByText("OCR-derived text · check the original page", { exact: false })).toBeVisible();
     expect(requests).toEqual(Array.from({ length: 4 }, () => ({ course_id: "c", exercise: exerciseText })));
     const legacy = page.getByRole("listitem").filter({ hasText: "Projection notes · Page 17" });
-    await legacy.getByRole("button", { name: "Read cited page" }).click();
+    const guidance = page.getByRole("region", { name: "Local exercise guidance" });
+    const first = guidance.getByRole("button", { name: "Get first hint" });
+    const next = guidance.getByRole("button", { name: "Get next hint" });
+    const feedback = guidance.getByRole("button", { name: "Get feedback" });
+    await expect(guidance).toHaveCount(0);
+    expect(guides).toHaveLength(0);
+    await legacy.getByRole("radio", { name: "Use this excerpt for guidance" }).check();
+    await expect(next).toBeDisabled();
+    await expect(feedback).toBeDisabled();
+    expect(guides).toHaveLength(0);
+    await first.click();
+    await expect(guidance.getByText("The selected excerpt does not support this guidance.")).toBeVisible();
+    await expect(next).toBeDisabled();
+    await first.click();
+    await expect(guidance.getByText(guideAnswers.first_hint)).toBeVisible();
+    await next.click();
+    await expect(guidance.getByText(guideAnswers.next_hint)).toBeVisible();
+    await expect(guidance.getByText(guideAnswers.first_hint)).toBeVisible();
+    await guidance.getByRole("button", { name: "Show worked explanation" }).click();
+    await expect(guidance.getByRole("alert")).toContainText("Local AI is not ready.");
+    await guidance.getByRole("button", { name: "Retry guidance" }).click();
+    await expect(guidance.getByText(guideAnswers.worked)).toBeVisible();
+    await guidance.getByLabel("Your attempt").fill(attemptText);
+    expect(guides).toHaveLength(5);
+    await feedback.click();
+    await expect(guidance.getByText(guideAnswers.feedback)).toBeVisible();
+    expect(guides).toEqual((["first_hint", "first_hint", "next_hint", "worked", "worked", "feedback"] as const)
+      .map((stage) => ({
+        course_id: "c", exercise: exerciseText, language: "en", stage, source: exerciseEvidence.evidence[0],
+        ...(stage === "feedback" && { attempt: attemptText }),
+      })));
+    await expect(guidance.getByText("Projection notes (verified) · Page 17")).toBeVisible();
+    await expect(guidance.getByText("OCR-derived text · check the original page", { exact: false })).toBeVisible();
+    await guidance.getByRole("button", { name: "Read guidance source" }).click();
     await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
     await expect(page.getByText("This is the second saved excerpt on page 17.")).toBeVisible();
     await page.getByRole("navigation").getByRole("button", { name: "Assistant", exact: true }).click();
@@ -753,7 +810,21 @@ test("a module without PDFs can check its saved calendar even when the AI is off
     await exercise.fill(exerciseText);
     await match.click();
     const uploaded = page.getByRole("listitem").filter({ hasText: "Projection slides.pdf · Page 2" });
-    await uploaded.getByRole("button", { name: "Read cited page" }).click();
+    const pickUploaded = uploaded.getByRole("radio", { name: "Use this excerpt for guidance" });
+    await pickUploaded.check();
+    await first.click();
+    await expect(guidance.getByRole("alert")).toContainText("This exercise source changed.");
+    await expect(guidance.getByRole("button", { name: "Read guidance source" })).toHaveCount(0);
+    await guidance.getByRole("button", { name: "Refresh exercise matches" }).click();
+    await expect(pickUploaded).not.toBeChecked();
+    expect(guides).toHaveLength(7);
+    await pickUploaded.check();
+    await first.click();
+    await expect(guidance.getByText("Projection slides.pdf (verified) · Page 2")).toBeVisible();
+    expect(guides.at(-1)).toEqual({
+      course_id: "c", exercise: exerciseText, language: "en", stage: "first_hint", source: exerciseEvidence.evidence[1],
+    });
+    await guidance.getByRole("button", { name: "Read guidance source" }).click();
     await expect(page.getByLabel("PDF revision")).toHaveValue("older");
     await expect(page.getByRole("figure", { name: "Original page 2" })).toBeVisible();
   } finally {

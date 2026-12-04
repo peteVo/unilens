@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   exerciseMatchInput,
   exerciseMatchResult,
+  type ExerciseEvidence,
   type ExerciseMatchInput,
   type ExerciseMatchResult,
 } from "../../../packages/core/exercise-tutor";
+import type { ExerciseGuidanceInput } from "../../../packages/core/exercise-guidance";
 import { readBoundedText } from "../../../packages/core/ndjson";
+import { ExerciseGuidance } from "./ExerciseGuidance";
 import type { LibraryCitation } from "./Library";
 import { useText } from "./text";
 
@@ -35,17 +38,20 @@ async function findExerciseMatches(input: ExerciseMatchInput, signal: AbortSigna
   return exerciseMatchResult.parse(JSON.parse(json));
 }
 
-export function ExerciseMatch({ courseId, openCitation }: {
+export function ExerciseMatch({ courseId, language, openCitation }: {
   courseId: string;
+  language: ExerciseGuidanceInput["language"];
   openCitation: (citation: LibraryCitation) => void;
 }) {
   const tx = useText();
   const active = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const sourceGroup = useId();
   const [exercise, setExercise] = useState("");
   const [result, setResult] = useState<ExerciseMatchResult | null>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [selectedSource, setSelectedSource] = useState<number | null>(null);
 
   useEffect(() => () => {
     active.current?.abort();
@@ -54,6 +60,12 @@ export function ExerciseMatch({ courseId, openCitation }: {
 
   const input: ExerciseMatchInput = { course_id: courseId, exercise };
   const canMatch = exerciseMatchInput.safeParse(input).success;
+  const source = selectedSource === null ? undefined : result?.evidence[selectedSource];
+
+  function openEvidence(evidence: ExerciseEvidence) {
+    openCitation({ documentId: evidence.document_id, revisionId: evidence.revision_id,
+      page: evidence.page, savedIndex: evidence.saved_index });
+  }
 
   function cancelMatch() {
     active.current?.abort();
@@ -61,17 +73,20 @@ export function ExerciseMatch({ courseId, openCitation }: {
     setPending(false);
   }
 
-  async function match(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function match() {
     if (!canMatch || active.current) return;
     const request = new AbortController();
     active.current = request;
     setPending(true);
     setFailed(false);
     setResult(null);
+    setSelectedSource(null);
     try {
       const matches = await findExerciseMatches(input, AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]));
-      if (active.current === request) setResult(matches);
+      if (active.current === request) {
+        setResult(matches);
+        if (matches.status === "matched") setSelectedSource(0);
+      }
     } catch {
       if (active.current === request) setFailed(true);
     } finally {
@@ -84,13 +99,14 @@ export function ExerciseMatch({ courseId, openCitation }: {
 
   return (
     <>
-      <form onSubmit={match}>
+      <form onSubmit={(event) => { event.preventDefault(); void match(); }}>
         <label>
           {tx("Exercise text")}
           <textarea ref={inputRef} rows={3} maxLength={2000} required value={exercise} onChange={(event) => {
             cancelMatch();
             setExercise(event.currentTarget.value);
             setResult(null);
+            setSelectedSource(null);
             setFailed(false);
           }} />
         </label>
@@ -112,26 +128,38 @@ export function ExerciseMatch({ courseId, openCitation }: {
             <p>{tx(messages[result.status])}</p>
             {result.partial && <p className="warning-text">{tx("The match covers only part of this module’s saved material.")}</p>}
             {result.evidence.length > 0 && (
-              <ul className="exercise-match-evidence">
-                {result.evidence.map((evidence, index) => (
-                  <li key={`${evidence.document_id}/${evidence.revision_id}/${evidence.saved_index}/${evidence.page}/${index}`}>
-                    <blockquote>
-                      <p className="library-transcript">{evidence.quote}</p>
-                      <cite>{evidence.name}{evidence.page === null ? tx(" · Pasted text") : tx(" · Page {0}", evidence.page)}</cite>
-                    </blockquote>
-                    <p className="small muted">{tx("Matched terms")} <span>{evidence.matched_terms.join(" · ")}</span></p>
-                    {evidence.ocr && <p className="warning-text">{tx("OCR-derived text · check the original page, especially formulas and handwriting.")}</p>}
-                    <button type="button" className="text-button" onClick={() => openCitation({
-                      documentId: evidence.document_id, revisionId: evidence.revision_id,
-                      page: evidence.page, savedIndex: evidence.saved_index,
-                    })}>{tx(evidence.page === null ? "Read cited excerpt" : "Read cited page")}</button>
-                  </li>
-                ))}
-              </ul>
+              <fieldset className="exercise-guidance-choices">
+                <legend>{tx("Choose a source for guidance")}</legend>
+                <ul className="exercise-match-evidence">
+                  {result.evidence.map((evidence, index) => {
+                    const quoteId = `${sourceGroup}-${index}`;
+                    return <li key={`${evidence.document_id}/${evidence.revision_id}/${evidence.saved_index}/${evidence.page}/${index}`}>
+                      <blockquote>
+                        <p id={quoteId} className="library-transcript">{evidence.quote}</p>
+                        <cite>{evidence.name}{evidence.page === null ? tx(" · Pasted text") : tx(" · Page {0}", evidence.page)}</cite>
+                      </blockquote>
+                      <p className="small muted">{tx("Matched terms")} <span>{evidence.matched_terms.join(" · ")}</span></p>
+                      {evidence.ocr && <p className="warning-text">{tx("OCR-derived text · check the original page, especially formulas and handwriting.")}</p>}
+                      <div className="field-row exercise-guidance-actions">
+                        <label className="exercise-guidance-choice">
+                          <input type="radio" name={sourceGroup} aria-describedby={quoteId} checked={selectedSource === index}
+                            onChange={() => setSelectedSource(index)} />
+                          {tx("Use this excerpt for guidance")}
+                        </label>
+                        <button type="button" className="text-button" onClick={() => openEvidence(evidence)}>
+                          {tx(evidence.page === null ? "Read cited excerpt" : "Read cited page")}
+                        </button>
+                      </div>
+                    </li>;
+                  })}
+                </ul>
+              </fieldset>
             )}
           </>
         )}
       </div>
+      {source && <ExerciseGuidance key={`${selectedSource}/${language}`} input={input} source={source} language={language}
+        refreshMatches={() => void match()} openEvidence={openEvidence} />}
     </>
   );
 }

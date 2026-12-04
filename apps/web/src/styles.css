@@ -1317,6 +1317,53 @@ html{
   margin-top: 8px;
   font-style: normal;
 }
+.exercise-guidance-choices {
+  border: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.exercise-guidance-choices legend {
+  font-weight: 600;
+  padding: 0;
+}
+.exercise-guidance-choice {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  min-height: 44px;
+}
+.exercise-guidance-choice input {
+  width: auto;
+  flex: none;
+}
+.exercise-guidance {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.assistant-workspace .exercise-guidance form {
+  margin: 0;
+}
+.exercise-guidance-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.exercise-guidance-actions button {
+  min-height: 44px;
+}
+.exercise-guidance-result:not(:empty) {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.exercise-guidance-result h4 {
+  margin: 0 0 4px;
+}
+.exercise-guidance-source blockquote {
+  margin: 0 0 8px;
+}
 .assistant-library{
   padding-top: 4px;
 }
