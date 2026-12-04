@@ -515,18 +515,21 @@ export function PdfReader({ source }: { source: PdfSource }) {
 export function MaterialReader({
   materialId,
   initialPage,
+  initialIndex,
   mapped,
 }: {
   materialId: string;
   initialPage?: number | null;
+  initialIndex?: number;
   mapped?: { name: string; sha256: string };
 }) {
   const tx = useText();
   const [index, setIndex] = useState<number>();
   const [mappedPage, setMappedPage] = useState<number | null>(null);
-  const query = index === undefined && initialPage !== undefined
+  const citedIndex = index === undefined ? initialIndex : undefined;
+  const query = index === undefined && citedIndex === undefined && initialPage !== undefined
     ? "original_page=" + (initialPage ?? "text")
-    : "index=" + (index ?? 1);
+    : "index=" + (index ?? citedIndex ?? 1);
   const [result, setResult] = useState<{ query: string; value: LibraryMaterialPage } | null>(null);
   const [failedQuery, setFailedQuery] = useState("");
 
@@ -538,6 +541,10 @@ export function MaterialReader({
       { signal },
     ).then((value) => {
       if (!signal.aborted) {
+        if (citedIndex !== undefined && (value.index !== citedIndex || (initialPage !== undefined && value.page.page !== initialPage))) {
+          setFailedQuery(query);
+          return;
+        }
         setResult({ query, value });
         setFailedQuery("");
       }
@@ -545,7 +552,7 @@ export function MaterialReader({
       if (!controller.signal.aborted) setFailedQuery(query);
     });
     return () => controller.abort();
-  }, [query, materialId]);
+  }, [query, materialId, citedIndex, initialPage]);
 
   const current = result?.query === query ? result.value : null;
   if (mappedPage !== null && mapped) return (

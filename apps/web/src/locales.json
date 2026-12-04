@@ -1,4 +1,56 @@
 {
+  "Practice an exercise": {
+    "de": "Mit einer Übung lernen",
+    "vi": "Luyện một bài tập"
+  },
+  "Choose a module to match an exercise.": {
+    "de": "Wähle ein Modul, um Material zu einer Übung zu finden.",
+    "vi": "Hãy chọn một học phần để tìm tài liệu phù hợp với bài tập."
+  },
+  "Exercise text": {
+    "de": "Aufgabentext",
+    "vi": "Nội dung bài tập"
+  },
+  "Find matching course material": {
+    "de": "Passendes Kursmaterial finden",
+    "vi": "Tìm tài liệu học phần phù hợp"
+  },
+  "Retry matching": {
+    "de": "Suche erneut versuchen",
+    "vi": "Thử tìm lại"
+  },
+  "Cancel matching": {
+    "de": "Suche abbrechen",
+    "vi": "Hủy tìm kiếm"
+  },
+  "Course material could not be matched. Try again.": {
+    "de": "Die Suche nach passendem Kursmaterial ist fehlgeschlagen. Versuche es erneut.",
+    "vi": "Không thể tìm tài liệu học phần phù hợp. Hãy thử lại."
+  },
+  "Looking for matching course material…": {
+    "de": "Passendes Kursmaterial wird gesucht…",
+    "vi": "Đang tìm tài liệu học phần phù hợp…"
+  },
+  "Relevant course excerpts found.": {
+    "de": "Passende Kursauszüge gefunden.",
+    "vi": "Đã tìm thấy các đoạn trích phù hợp trong học phần."
+  },
+  "Several sources match. Compare the excerpts to see which applies.": {
+    "de": "Mehrere Quellen passen. Vergleiche die Auszüge, um den passenden zu finden.",
+    "vi": "Có nhiều nguồn phù hợp. Hãy đối chiếu các đoạn trích để xem đoạn nào áp dụng được."
+  },
+  "No saved course excerpts match this exercise.": {
+    "de": "Keine gespeicherten Kursauszüge passen zu dieser Übung.",
+    "vi": "Không có đoạn trích đã lưu nào phù hợp với bài tập này."
+  },
+  "The match covers only part of this module’s saved material.": {
+    "de": "Die Suche deckt nur einen Teil des gespeicherten Materials dieses Moduls ab.",
+    "vi": "Kết quả chỉ bao quát một phần tài liệu đã lưu của học phần này."
+  },
+  "Matched terms": {
+    "de": "Passende Begriffe",
+    "vi": "Từ khóa trùng khớp"
+  },
   "Show page translation": {
     "de": "Seitenübersetzung anzeigen",
     "vi": "Hiện bản dịch trang"

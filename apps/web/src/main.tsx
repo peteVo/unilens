@@ -56,7 +56,7 @@ import { useReminders } from "./reminders";
 import { Restore } from "./Restore";
 import { MaterialDates } from "./MaterialDates";
 import { Assistant } from "./Assistant";
-import { Library } from "./Library";
+import { Library, type LibraryCitation } from "./Library";
 import "./styles.css";
 
 async function api<T = Record<string, any>>(
@@ -132,7 +132,7 @@ function App() {
   const [selectedAction, setSelectedAction] = useState("");
   const [selectedSource, setSelectedSource] = useState("");
   const [libraryModule, setLibraryModule] = useState("");
-  const [libraryCitation, setLibraryCitation] = useState<{ materialId: string; page: number | null }>();
+  const [libraryCitation, setLibraryCitation] = useState<LibraryCitation>();
   const searching = Boolean(search.trim());
   const dialog = useRef<HTMLDialogElement>(null),
     previousFocus = useRef<HTMLElement | null>(null);
@@ -1442,9 +1442,9 @@ function App() {
                     request={api}
                     review={(d) => reviewDocument(d, d)}
                     showSources={() => setPage("sources")}
-                    openCitation={(courseId, materialId, page) => {
+                    openCitation={(courseId, citation) => {
                       setLibraryModule(courseId);
-                      setLibraryCitation({ materialId, page });
+                      setLibraryCitation(citation);
                       setPage("library");
                       requestAnimationFrame(() =>
                         document.getElementById("main")?.focus(),

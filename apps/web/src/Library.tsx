@@ -152,6 +152,12 @@ function searchableTitle(title: string) {
 }
 
 type Catalog = { course: string; documents: LibraryDocument[] };
+export type LibraryCitation = {
+  documentId: string;
+  revisionId?: string | null;
+  page: number | null;
+  savedIndex?: number | null;
+};
 
 export function Library({
   courses,
@@ -160,7 +166,7 @@ export function Library({
 }: {
   courses: Course[];
   initialCourse: string;
-  citation?: { materialId: string; page: number | null };
+  citation?: LibraryCitation;
 }) {
   const tx = useText();
   const locale = useLocale();
@@ -178,8 +184,12 @@ export function Library({
     document: string;
     revision: string;
     originalPage?: number | null;
+    savedIndex?: number | null;
     visit?: number;
-  } | null>(citation ? { document: citation.materialId, revision: "", originalPage: citation.page } : null);
+  } | null>(citation ? {
+    document: citation.documentId, revision: citation.revisionId ?? "",
+    originalPage: citation.page, savedIndex: citation.savedIndex,
+  } : null);
   const [removing, setRemoving] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
   const deletion = useRef<AbortController | null>(null);
@@ -226,7 +236,7 @@ export function Library({
   const revision = selection?.revision
     ? selected?.revisions.find(({ id }) => id === selection.revision)
     : selected?.revisions[0];
-  const source = revision?.source_url ?? selected?.source_url;
+  const source = selection?.revision && !revision ? undefined : revision?.source_url ?? selected?.source_url;
 
   function selectDocument(document: LibraryDocument) {
     setSelection({ document: document.id, revision: "" });
@@ -401,9 +411,10 @@ export function Library({
               source={{ revision, page: selection?.originalPage ?? undefined }} />
           ) : selected.available && selected.kind === "material" ? (
             <MaterialReader
-              key={selected.id + "/" + String(selection?.originalPage) + "/" + String(selection?.visit)}
+              key={selected.id + "/" + String(selection?.originalPage) + "/" + String(selection?.savedIndex) + "/" + String(selection?.visit)}
               materialId={selected.id}
               initialPage={selection?.originalPage}
+              initialIndex={selection?.savedIndex ?? undefined}
               mapped={selected.mapped_sha256 ? {
                 name: selected.name, sha256: selected.mapped_sha256,
               } : undefined}

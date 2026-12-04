@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { defaultPreferences } from "../../packages/core/index";
 import { assistantStreamType, type AssistantStreamEvent } from "../../packages/core/assistant-stream";
 import type { ExternalCourseConsent, ExternalCourseInput, ExternalCourseReview } from "../../packages/core/external-course";
+import type { ExerciseMatchInput, ExerciseMatchResult } from "../../packages/core/exercise-tutor";
 
 test("course assistant saves PDF pages, cites material, handles missing evidence and engine outages", async ({
   page,
@@ -578,8 +581,59 @@ test("a module without PDFs can check its saved calendar even when the AI is off
   page,
 }) => {
   let missing = false;
-  await page.route("**/api/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
+  const exerciseText = "  Compare camera projections.\nExplain the difference.  ";
+  const requests: ExerciseMatchInput[] = [];
+  const exerciseEvidence: ExerciseMatchResult = {
+    status: "ambiguous", partial: true, evidence: [
+      { document_id: "notes", revision_id: null, name: "Projection notes", page: 17, saved_index: 2,
+        quote: "Compare camera projections on this page.", matched_terms: ["camera", "projections"], ocr: true },
+      { document_id: "lecture", revision_id: "older", name: "Projection slides.pdf", page: 2, saved_index: null,
+        quote: "Compare the two projection methods.", matched_terms: ["projections"] },
+    ],
+  };
+  const pdf = readFileSync("tests/fixtures/blank-page.pdf");
+  const older = {
+    id: "older", name: "Projection slides.pdf", source_url: "", page_count: 2,
+    sha256: createHash("sha256").update(pdf).digest("hex"), byte_length: pdf.length,
+    created_at: "2026-10-17", text_indexed: true,
+  };
+  let releasePending!: () => void;
+  let finishPending!: () => void;
+  const pendingRelease = new Promise<void>((resolve) => { releasePending = resolve; });
+  const pendingFinished = new Promise<void>((resolve) => { finishPending = resolve; });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/tutor/match") {
+      expect(route.request().method()).toBe("POST");
+      requests.push(route.request().postDataJSON());
+      if (requests.length === 1) return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+      if (requests.length === 2) return route.fulfill({ json: { status: "unsupported", partial: false, evidence: [] } });
+      if (requests.length === 3) {
+        await pendingRelease;
+        await route.fulfill({ json: exerciseEvidence }).catch(() => undefined);
+        finishPending();
+        return;
+      }
+      return route.fulfill({ json: exerciseEvidence });
+    }
+    if (path === "/api/library") {
+      expect(url.searchParams.get("course_id")).toBe("c");
+      return route.fulfill({ json: { documents: [
+        { id: "notes", name: "Projection notes", course_id: "c", kind: "material", source_url: "",
+          available: true, created_at: "2026-10-16", revisions: [] },
+        { id: "lecture", name: "Projection slides", course_id: "c", kind: "pdf", source_url: "",
+          available: true, created_at: "2026-10-17", revisions: [{ ...older, id: "newer", created_at: "2026-10-18" }, older] },
+      ] } });
+    }
+    if (path === "/api/library/materials/notes/pages") {
+      expect(url.search).toBe("?index=2");
+      return route.fulfill({ json: {
+        index: 2, page_count: 2, page: { page: 17, text: "This is the second saved excerpt on page 17." },
+      } });
+    }
+    if (path === "/api/library/revisions/older/parts/0")
+      return route.fulfill({ contentType: "application/octet-stream", body: pdf });
     const json =
       path === "/api/me"
         ? { email: "calendar@test.invalid" }
@@ -587,6 +641,7 @@ test("a module without PDFs can check its saved calendar even when the AI is off
           ? {
               courses: [
                 { id: "c", name: "Computer Vision", code: "CV", color: "sage" },
+                { id: "other", name: "Other module", color: "sage" },
               ],
               items: [],
               actions: [],
@@ -651,6 +706,55 @@ test("a module without PDFs can check its saved calendar even when the AI is off
   await expect(
     page.getByRole("region", { name: "Course answer" }),
   ).not.toContainText("Vision lecture");
+
+  const chooseModule = page.getByLabel("Module", { exact: true });
+  const openPractice = page.getByText("Practice an exercise", { exact: true });
+  const exercise = page.getByLabel("Exercise text");
+  const match = page.getByRole("button", { name: "Find matching course material" });
+  await openPractice.click();
+  await exercise.fill(exerciseText);
+  expect(requests).toHaveLength(0);
+  await match.click();
+  await expect(page.getByRole("alert")).toHaveText("Course material could not be matched. Try again.");
+  await page.getByRole("button", { name: "Retry matching" }).click();
+  await expect(page.getByText("No saved course excerpts match this exercise.")).toBeVisible();
+  await expect(exercise).toHaveValue(exerciseText);
+
+  try {
+    const started = page.waitForRequest("**/api/tutor/match");
+    await match.click();
+    const pending = await started;
+    await expect.poll(() => requests.length).toBe(3);
+    const aborted = page.waitForEvent("requestfailed", { predicate: (request) => request === pending });
+    await chooseModule.selectOption("other");
+    await aborted;
+    await expect(exercise).toHaveValue("");
+    releasePending();
+    await pendingFinished;
+    await expect(page.getByText("Several sources match.", { exact: false })).toHaveCount(0);
+    await chooseModule.selectOption("c");
+    await exercise.fill(exerciseText);
+    await match.click();
+    await expect(page.getByText("Several sources match.", { exact: false })).toBeVisible();
+    await expect(page.getByText("The match covers only part of this module’s saved material.")).toBeVisible();
+    await expect(page.getByText("OCR-derived text · check the original page", { exact: false })).toBeVisible();
+    expect(requests).toEqual(Array.from({ length: 4 }, () => ({ course_id: "c", exercise: exerciseText })));
+    const legacy = page.getByRole("listitem").filter({ hasText: "Projection notes · Page 17" });
+    await legacy.getByRole("button", { name: "Read cited page" }).click();
+    await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
+    await expect(page.getByText("This is the second saved excerpt on page 17.")).toBeVisible();
+    await page.getByRole("navigation").getByRole("button", { name: "Assistant", exact: true }).click();
+    await chooseModule.selectOption("c");
+    await openPractice.click();
+    await exercise.fill(exerciseText);
+    await match.click();
+    const uploaded = page.getByRole("listitem").filter({ hasText: "Projection slides.pdf · Page 2" });
+    await uploaded.getByRole("button", { name: "Read cited page" }).click();
+    await expect(page.getByLabel("PDF revision")).toHaveValue("older");
+    await expect(page.getByRole("figure", { name: "Original page 2" })).toBeVisible();
+  } finally {
+    releasePending();
+  }
 });
 
 test("keyboard users can skip navigation, identify dialogs and dismiss mobile navigation", async ({

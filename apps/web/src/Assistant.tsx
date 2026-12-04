@@ -11,6 +11,8 @@ import { requestAssistantAnswer } from "./assistantRequest";
 import { ExternalCourseReviewPanel, useExternalCourseReview } from "./ExternalCourseReview";
 import type { ExternalCourseInput } from "../../../packages/core/external-course";
 import { MaterialDates } from "./MaterialDates";
+import { ExerciseMatch } from "./ExerciseMatch";
+import type { LibraryCitation } from "./Library";
 import type { Item } from "../../../packages/core/index";
 import { scheduleKind } from "../../../packages/core/schedule";
 type FileIssue = {
@@ -39,7 +41,7 @@ export function Assistant({
   request: <T>(path: string, method?: string, body?: unknown) => Promise<T>;
   review: (candidate: MaterialCandidate & { target_id?: string }) => void;
   showSources: () => void;
-  openCitation: (courseId: string, materialId: string, page: number | null) => void;
+  openCitation: (courseId: string, citation: LibraryCitation) => void;
 }) {
   const tx = useText();
   const [course, setCourse] = useState(""),
@@ -406,7 +408,7 @@ export function Assistant({
                   <button
                     type="button"
                     className="text-button"
-                    onClick={() => openCitation(course, c.material_id, c.page)}
+                    onClick={() => openCitation(course, { documentId: c.material_id, page: c.page })}
                   >
                     {c.page === null ? tx("Read cited excerpt") : tx("Read cited page")}
                   </button>
@@ -434,6 +436,11 @@ export function Assistant({
             </p>
           </section>
         )}
+        <details className="material-upload assistant-exercise">
+          <summary>{tx("Practice an exercise")}</summary>
+          {selectedCourse ? <ExerciseMatch key={course} courseId={course} openCitation={(citation) => openCitation(course, citation)} />
+            : <p>{tx("Choose a module to match an exercise.")}</p>}
+        </details>
       </section>
       <section className="assistant-library">
         <h2>{tx("Course material")}</h2>
