@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { z } from "zod";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { LibraryRevision } from "../../../packages/core/library";
 import {
   libraryTranslationOutputChars,
   type LibraryPageTranslation,
@@ -7,6 +9,7 @@ import {
   type LibraryTranslationRequest,
 } from "../../../packages/core/library-translation";
 import { LibraryHttpError, libraryJson } from "./libraryClient";
+import { PdfTranslationExport } from "./PdfTranslationExport";
 import { useText } from "./text";
 
 export type TranslationLanguages = Pick<LibraryTranslationRequest, "source_language" | "target_language">;
@@ -42,8 +45,26 @@ const statusMessage = {
   failed: "This page could not be translated.",
 };
 
-function TranslationResult({ revisionId, page, source_language, target_language }: LibraryTranslationRequest & {
-  revisionId: string;
+async function requestTranslation(revisionId: string, input: LibraryTranslationRequest, method: "GET" | "POST", signal: AbortSignal) {
+  const { page, source_language, target_language } = input;
+  const base = "/revisions/" + encodeURIComponent(revisionId) + "/translation";
+  const query = new URLSearchParams({ page: String(page), source_language, target_language });
+  const response = await libraryJson<unknown>(method === "POST" ? base : base + "?" + query, method === "POST" ? {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+    signal,
+  } : { signal });
+  signal.throwIfAborted();
+  const result: LibraryPageTranslation = translationResponse.parse(response);
+  if (result.page !== page || result.source_language !== source_language || result.target_language !== target_language)
+    throw new Error("Translation context changed");
+  return result;
+}
+
+function TranslationResult({ revision, pdf, page, source_language, target_language }: LibraryTranslationRequest & {
+  revision: LibraryRevision;
+  pdf: PDFDocumentProxy;
 }) {
   const tx = useText();
   const [view, setView] = useState<View>({ status: "loading" });
@@ -61,19 +82,8 @@ function TranslationResult({ revisionId, page, source_language, target_language 
     active.current = request;
     setView({ status: posting ? "requesting" : "loading" });
     const input: LibraryTranslationRequest = { page, source_language, target_language };
-    const base = "/revisions/" + encodeURIComponent(revisionId) + "/translation";
-    const query = new URLSearchParams({ page: String(page), source_language, target_language });
     try {
-      const response = await libraryJson<unknown>(posting ? base : base + "?" + query, posting ? {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-        signal,
-      } : { signal });
-      signal.throwIfAborted();
-      const result: LibraryPageTranslation = translationResponse.parse(response);
-      if (result.page !== page || result.source_language !== source_language || result.target_language !== target_language)
-        throw new Error("Translation context changed");
+      const result = await requestTranslation(revision.id, input, method, signal);
       if (active.current === request) setView(result);
     } catch (error) {
       if (active.current !== request) return;
@@ -90,23 +100,33 @@ function TranslationResult({ revisionId, page, source_language, target_language 
     } finally {
       if (active.current === request) active.current = null;
     }
-  }, [page, revisionId, source_language, target_language]);
+  }, [page, revision.id, source_language, target_language]);
 
   useEffect(() => {
     void run("GET");
     return abort;
   }, [run, abort]);
 
+  function notices(result: Extract<LibraryPageTranslation, { status: "ready" }>) {
+    if (!result.partial && !result.uncertain && !result.preserved) return null;
+    return (
+      <ul className="library-translation-notes">
+        {result.partial && <li>{tx("This translation covers only part of the original page.")}</li>}
+        {result.uncertain && <li>{tx("Some of the translation is uncertain. Check the original page.")}</li>}
+        {result.preserved && <li>{tx("Some source text or notation was preserved.")}</li>}
+      </ul>
+    );
+  }
+
   if (view.status === "ready") return (
     <>
       <p className="library-transcript" lang={target_language}>{view.text}</p>
-      {(view.partial || view.uncertain || view.preserved) && (
-        <ul className="library-translation-notes">
-          {view.partial && <li>{tx("This translation covers only part of the original page.")}</li>}
-          {view.uncertain && <li>{tx("Some of the translation is uncertain. Check the original page.")}</li>}
-          {view.preserved && <li>{tx("Some source text or notation was preserved.")}</li>}
-        </ul>
-      )}
+      {notices(view)}
+      <PdfTranslationExport revision={revision} pdf={pdf} originalPage={page}
+        languagePair={tx("{0} to {1}", tx(languageNames[source_language]), tx(languageNames[target_language]))}
+        readTranslation={(page, signal) =>
+          requestTranslation(revision.id, { page, source_language, target_language }, "GET", signal)}
+        renderNotices={notices} />
     </>
   );
 
@@ -133,8 +153,9 @@ function TranslationResult({ revisionId, page, source_language, target_language 
   );
 }
 
-export function PdfPageTranslation({ revisionId, page, pair, onChange, heading, id }: {
-  revisionId: string;
+export function PdfPageTranslation({ revision, pdf, page, pair, onChange, heading, id }: {
+  revision: LibraryRevision;
+  pdf: PDFDocumentProxy;
   page: number;
   pair: TranslationLanguages;
   onChange: (pair: TranslationLanguages) => void;
@@ -158,8 +179,8 @@ export function PdfPageTranslation({ revisionId, page, pair, onChange, heading, 
       <div className="library-translation-content" aria-live="polite">
         {pair.source_language === pair.target_language
           ? <p>{tx("Choose different source and target languages.")}</p>
-          : <TranslationResult key={`${revisionId}/${page}/${pair.source_language}/${pair.target_language}`}
-            revisionId={revisionId} page={page} {...pair} />}
+          : <TranslationResult key={`${revision.id}/${page}/${pair.source_language}/${pair.target_language}`}
+            revision={revision} pdf={pdf} page={page} {...pair} />}
       </div>
     </section>
   );

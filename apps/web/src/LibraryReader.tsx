@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type PointerEvent } from "react";
-import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { libraryMaxPdfPages, mappedPdfMaxPages } from "../../../packages/core/library";
 import { annotationRegion, type AnnotationRegion } from "../../../packages/core/annotations";
 import { libraryContextQuoteChars } from "../../../packages/core/library-context";
@@ -14,6 +14,7 @@ import { PdfContextQuestion } from "./PdfContextQuestion";
 import { PdfVisualQuestion } from "./PdfVisualQuestion";
 import { PdfPageTranslation, type TranslationLanguages } from "./PdfPageTranslation";
 import { indexLibraryText, readLibraryPage } from "./libraryText";
+import { renderPdfPage } from "./pdf-page-render";
 import { libraryTextPageChars } from "../../../packages/core/library-text";
 
 function PageControls({
@@ -61,10 +62,10 @@ function PageControls({
   );
 }
 
-function PdfPage({ pdf, page, revisionId, visualMode, translation }: {
+function PdfPage({ pdf, page, revision, visualMode, translation }: {
   pdf: PDFDocumentProxy;
   page: number;
-  revisionId?: string;
+  revision?: LibraryRevision;
   visualMode: boolean;
   translation?: {
     open: boolean;
@@ -74,6 +75,7 @@ function PdfPage({ pdf, page, revisionId, visualMode, translation }: {
   };
 }) {
   const tx = useText();
+  const revisionId = revision?.id;
   const surface = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLElement>(null);
   const transcript = useRef<HTMLParagraphElement>(null);
@@ -93,44 +95,23 @@ function PdfPage({ pdf, page, revisionId, visualMode, translation }: {
   const pointer = useRef<{ id: number; left: number; top: number } | null>(null);
 
   useEffect(() => {
-    let active = true;
-    let render: RenderTask | undefined;
+    const request = new AbortController();
     const timeout = window.setTimeout(() => {
-      active = false;
-      render?.cancel();
+      request.abort();
       setRenderState("error");
     }, 20_000);
-    void (async () => {
-      try {
-        const original = await pdf.getPage(page);
-        if (!active) return;
-        const dimensions = original.getViewport({ scale: 1 });
-        const largestSide = Math.max(dimensions.width, dimensions.height);
-        if (!Number.isFinite(largestSide) || largestSide <= 0)
-          throw new Error("Invalid page size");
-
-        const viewport = original.getViewport({ scale: Math.min(2, 2048 / largestSide) });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.ceil(viewport.width));
-        canvas.height = Math.max(1, Math.ceil(viewport.height));
+    void renderPdfPage(pdf, page, request.signal)
+      .then((canvas) => {
+        request.signal.throwIfAborted();
         canvas.setAttribute("aria-hidden", "true");
-        // Paint appearances on the canvas without an HTML annotation or scripting layer.
-        render = original.render({ canvas, viewport });
-        await render.promise;
-        if (active) {
-          surface.current?.replaceChildren(canvas);
-          setRenderState("ready");
-        }
-      } catch {
-        if (active) setRenderState("error");
-      } finally {
-        window.clearTimeout(timeout);
-      }
-    })();
+        surface.current?.replaceChildren(canvas);
+        setRenderState("ready");
+      })
+      .catch(() => { if (!request.signal.aborted) setRenderState("error"); })
+      .finally(() => window.clearTimeout(timeout));
     return () => {
-      active = false;
+      request.abort();
       window.clearTimeout(timeout);
-      render?.cancel();
     };
   }, [page, pdf]);
 
@@ -251,8 +232,8 @@ function PdfPage({ pdf, page, revisionId, visualMode, translation }: {
             )}
           </div>
         </figure>
-        {paired && revisionId && canTranslate && (
-          <PdfPageTranslation revisionId={revisionId} page={page} pair={canTranslate.pair} onChange={canTranslate.setPair}
+        {paired && revision && canTranslate && (
+          <PdfPageTranslation revision={revision} pdf={pdf} page={page} pair={canTranslate.pair} onChange={canTranslate.setPair}
             heading={translationHeading} id={translationId} />
         )}
       </div>
@@ -523,7 +504,7 @@ export function PdfReader({ source }: { source: PdfSource }) {
           )}
         </div>
       )}
-      <PdfPage key={page} pdf={loaded.pdf} page={page} revisionId={revisionId}
+      <PdfPage key={page} pdf={loaded.pdf} page={page} revision={revision}
         visualMode={Boolean(revisionId && visualRevision === revisionId)}
         translation={revisionId ? { open: translationOpen, pair: translationPair, setOpen: setTranslationOpen, setPair: setTranslationPair }
           : undefined} />

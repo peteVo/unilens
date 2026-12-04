@@ -18,7 +18,7 @@ test("page translation preserves the original and uses the selected page and lan
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
   await page.getByText("Import PDF", { exact: true }).click();
-  await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles("tests/fixtures/blank-page.pdf");
+  await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles("tests/fixtures/translation-export.pdf");
   await page.getByRole("button", { name: "Save PDF", exact: true }).click();
   await expect(page.getByText("PDF saved in this module.", { exact: true })).toBeVisible();
   const original = page.getByRole("figure", { name: "Original page 1" });
@@ -30,6 +30,12 @@ test("page translation preserves the original and uses the selected page and lan
   const requested: LibraryTranslationRequest = { page: 1, source_language: "en", target_language: "vi" };
   const saved = {
     status: "ready", text: "Nộp bài trước ngày 20.10.2026.\n\nx² + y² = 1", partial: true, uncertain: true, preserved: true,
+  } as const;
+  const scanEnding = "Đây là dòng cuối của bản dịch từ ảnh quét.";
+  const savedScan = {
+    status: "ready",
+    text: Array.from({ length: 95 }, () => "Đoạn giải thích phương trình trên trang gốc.").concat(scanEnding).join("\n"),
+    partial: false, uncertain: true, preserved: false,
   } as const;
   let state: LibraryPageTranslation["status"] = "stale";
   const lookups: LibraryTranslationRequest[] = [];
@@ -49,6 +55,7 @@ test("page translation preserves the original and uses the selected page and lan
       lookups.push(input);
       if (input.page === 2) return route.fulfill({ json: { ...input, status: "unavailable" } });
       if (input.target_language === "en") return route.fulfill({ json: { ...input, status: "untranslated" } });
+      if (input.page === 3) return route.fulfill({ json: { ...input, ...savedScan } });
       expect(input).toEqual(requested);
       return route.fulfill({ json: { ...input, ...(state === "ready" ? saved : { status: state }) } });
     }
@@ -118,6 +125,61 @@ test("page translation preserves the original and uses the selected page and lan
     expect(translationMobile!.y).toBeGreaterThan(originalMobile!.y + originalMobile!.height);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
+    await page.evaluate(() => { window.print = () => { document.body.dataset.exportPrint = "called"; }; });
+    const exportButton = translation.getByRole("button", { name: "Export translated PDF pages" });
+    await exportButton.click();
+    const dialog = page.getByRole("dialog", { name: "Export translated PDF pages" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("First original page")).toHaveValue("1");
+    await dialog.getByLabel("Last original page").fill("3");
+    await dialog.getByRole("button", { name: "Prepare preview" }).click();
+    await expect(dialog.getByText("Pages without a saved translation: 2")).toBeVisible();
+    const images = dialog.getByRole("img", { name: /^Original page/ });
+    await expect(images).toHaveCount(2);
+    await expect(images.first()).toHaveAttribute("src", originalPixels);
+    await expect(dialog.getByRole("img", { name: "Original page 3" })).toHaveJSProperty("naturalWidth", 1200);
+    expect(await dialog.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(lookups.slice(-3)).toEqual([1, 2, 3].map((page) => ({ ...requested, page })));
+    expect(posts).toEqual([requested, requested]);
+    const print = dialog.getByRole("button", { name: "Print or save PDF" });
+    await expect(print).toBeFocused();
+    await print.click();
+    await expect(page.locator("body")).toHaveAttribute("data-export-print", "called");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const bytes = await page.pdf({ format: "A4", printBackground: true });
+    await test.info().attach("synthetic translation export", { body: bytes, contentType: "application/pdf" });
+    const { getDocument, OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const printed = getDocument({ data: new Uint8Array(bytes), useSystemFonts: false });
+    try {
+      const pdf = await printed.promise;
+      const text: string[] = [];
+      const imagePages: number[] = [];
+      for (let index = 1; index <= pdf.numPages; index++) {
+        const outputPage = await pdf.getPage(index);
+        const content = await outputPage.getTextContent();
+        text.push(content.items.flatMap((item) => "str" in item ? [item.str] : []).join(" "));
+        const operators = await outputPage.getOperatorList();
+        if (operators.fnArray.some((op) => op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject))
+          imagePages.push(index);
+      }
+      expect(pdf.numPages).toBeGreaterThan(2);
+      expect(imagePages).toEqual([1, 2]);
+      expect(text[0]).toContain("Original page 1");
+      expect(text[0]).toContain(revision);
+      expect(text[0]).toContain("Nộp bài trước ngày 20.10.2026.");
+      expect(text[0]).toContain("x² + y² = 1");
+      expect(text[0]).toContain("Some source text or notation was preserved.");
+      expect(text[1]).toContain("Original page 3");
+      expect(text.at(-1)).toContain(scanEnding);
+      expect(text.join(" ")).not.toMatch(/Original page 2|Prepare preview|Translation module/);
+    } finally {
+      await printed.destroy();
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(exportButton).toBeFocused();
     await page.getByRole("button", { name: "Next page", exact: true }).click();
     const blankPage = page.getByRole("region", { name: "Page 2 translation" });
     await expect(blankPage.getByLabel("Source language")).toHaveValue("en");

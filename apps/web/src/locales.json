@@ -2579,6 +2579,62 @@
     "de": "Originalseite {0}",
     "vi": "Trang gốc {0}"
   },
+  "Export translated PDF pages": {
+    "de": "Übersetzte PDF-Seiten exportieren",
+    "vi": "Xuất các trang PDF đã dịch"
+  },
+  "Close": {
+    "de": "Schließen",
+    "vi": "Đóng"
+  },
+  "Choose up to {0} consecutive pages. The export includes only saved translations for {1}.": {
+    "de": "Wähle bis zu {0} aufeinanderfolgende Seiten. Der Export enthält nur gespeicherte Übersetzungen für {1}.",
+    "vi": "Chọn tối đa {0} trang liên tiếp. Bản xuất chỉ gồm các bản dịch đã lưu cho {1}."
+  },
+  "Original pages are printed as images. Long translations continue on additional pages.": {
+    "de": "Originalseiten werden als Bilder gedruckt. Lange Übersetzungen werden auf weiteren Seiten fortgesetzt.",
+    "vi": "Các trang gốc được in dưới dạng ảnh. Bản dịch dài sẽ tiếp tục trên các trang tiếp theo."
+  },
+  "First original page": {
+    "de": "Erste Originalseite",
+    "vi": "Trang gốc đầu tiên"
+  },
+  "Last original page": {
+    "de": "Letzte Originalseite",
+    "vi": "Trang gốc cuối cùng"
+  },
+  "Prepare preview": {
+    "de": "Vorschau vorbereiten",
+    "vi": "Chuẩn bị bản xem trước"
+  },
+  "Choose a range of up to {0} original pages.": {
+    "de": "Wähle einen Bereich mit höchstens {0} Originalseiten.",
+    "vi": "Chọn một phạm vi tối đa {0} trang gốc."
+  },
+  "Preparing PDF export…": {
+    "de": "PDF-Export wird vorbereitet…",
+    "vi": "Đang chuẩn bị bản PDF xuất…"
+  },
+  "Pages without a saved translation: {0}": {
+    "de": "Seiten ohne gespeicherte Übersetzung: {0}",
+    "vi": "Các trang chưa có bản dịch đã lưu: {0}"
+  },
+  "Pages that could not be prepared: {0}": {
+    "de": "Seiten konnten nicht vorbereitet werden: {0}",
+    "vi": "Không thể chuẩn bị các trang: {0}"
+  },
+  "Print or save PDF": {
+    "de": "Drucken oder PDF speichern",
+    "vi": "In hoặc lưu PDF"
+  },
+  "PDF revision {0}": {
+    "de": "PDF-Version {0}",
+    "vi": "Phiên bản PDF {0}"
+  },
+  "{0} to {1}": {
+    "de": "{0} nach {1}",
+    "vi": "{0} sang {1}"
+  },
   "Page text": {
     "de": "Seitentext",
     "vi": "Văn bản của trang"

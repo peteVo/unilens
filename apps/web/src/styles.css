@@ -1944,6 +1944,107 @@ textarea {
   margin: 0;
   padding-inline-start: 20px;
 }
+.translation-export-dialog {
+  width: min(810px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(12px, 3vw, 24px);
+  color: var(--ink);
+  background: var(--surface);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.translation-export-dialog::backdrop {
+  background: var(--overlay);
+}
+.translation-export-dialog > header,
+.translation-export-range {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+}
+.translation-export-dialog button {
+  min-height: 44px;
+}
+.translation-export-range label {
+  flex: 1 1 120px;
+  margin: 0;
+}
+.translation-export-page {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.translation-export-revision {
+  color: var(--muted);
+}
+.translation-export-image {
+  display: block;
+  max-width: 100%;
+  max-height: 650px;
+  margin: 12px auto;
+  object-fit: contain;
+  background: #fff;
+}
+@media print {
+  body:has(> .translation-export-dialog[open]) {
+    background: white;
+  }
+  body:has(> .translation-export-dialog[open]) > :not(.translation-export-dialog[open]),
+  .translation-export-dialog[open] .translation-export-controls,
+  .translation-export-dialog[open]::backdrop {
+    display: none;
+  }
+  .translation-export-dialog[open] {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 8mm;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: #000;
+    background: white;
+    color-scheme: light;
+    /* A single font for Latin and Vietnamese keeps accented words intact in PDF text. */
+    font-family: Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+  .translation-export-page {
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+  .translation-export-page + .translation-export-page {
+    break-before: page;
+  }
+  .translation-export-page header,
+  .translation-export-page h4 {
+    break-after: avoid;
+  }
+  .translation-export-page h3,
+  .translation-export-page h4 {
+    font-family: inherit;
+  }
+  .translation-export-image {
+    height: auto;
+    width: auto;
+    max-height: 145mm;
+    margin: 3mm auto;
+    break-inside: avoid;
+  }
+  .translation-export-revision,
+  .translation-export-dialog .library-translation-notes {
+    color: #222;
+  }
+}
 .pdf-annotation-highlight,
 .pdf-annotation-picker {
   position: absolute;
