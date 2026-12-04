@@ -1,15 +1,12 @@
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AnnotationRegion } from "../../../packages/core/annotations";
 import {
-  libraryVisualPngBytes,
-  libraryVisualRegionSide,
   type LibraryVisualAnswer,
   type LibraryVisualQuestion,
 } from "../../../packages/core/library-visual";
 import { LibraryHttpError, libraryJson } from "./libraryClient";
+import { boundedPdfImage, pngPrefix } from "./pdf-page-image";
 import { LanguageContext, useText } from "./text";
-
-const pngPrefix = "data:image/png;base64,";
 
 async function previewCrop(source: HTMLCanvasElement, region: AnnotationRegion, signal: AbortSignal) {
   // Round inward so exported pixels stay within the selection on the rendered page.
@@ -25,34 +22,10 @@ async function previewCrop(source: HTMLCanvasElement, region: AnnotationRegion, 
   selected.height = height;
   const sourceContext = source.getContext("2d");
   const selectionContext = selected.getContext("2d");
-  const crop = document.createElement("canvas");
-  const context = crop.getContext("2d");
-  if (!sourceContext || !selectionContext || !context) throw new Error("Image preview is unavailable");
+  if (!sourceContext || !selectionContext) throw new Error("Image preview is unavailable");
   selectionContext.putImageData(sourceContext.getImageData(left, top, width, height), 0, 0);
 
-  let scale = Math.min(1, libraryVisualRegionSide / Math.max(width, height));
-  for (let attempt = 0; attempt < 8; attempt++) {
-    signal.throwIfAborted();
-    crop.width = Math.max(1, Math.floor(width * scale));
-    crop.height = Math.max(1, Math.floor(height * scale));
-    context.drawImage(selected, 0, 0, crop.width, crop.height);
-    const png = await new Promise<Blob | null>((resolve) => crop.toBlob(resolve, "image/png"));
-    signal.throwIfAborted();
-    if (!png || png.type !== "image/png") throw new Error("Could not encode the image crop");
-    if (png.size <= libraryVisualPngBytes) {
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("Could not read the image crop"));
-        reader.readAsDataURL(png);
-      });
-      signal.throwIfAborted();
-      if (!data.startsWith(pngPrefix)) throw new Error("Invalid image preview");
-      return data;
-    }
-    scale *= 0.75;
-  }
-  throw new Error("Image crop exceeds the size limit");
+  return boundedPdfImage(selected, signal);
 }
 
 export function PdfVisualQuestion({ canvas, revisionId, page, region, onClose, onShowRegion }: {

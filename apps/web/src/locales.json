@@ -2579,6 +2579,54 @@
     "de": "Originalseite {0}",
     "vi": "Trang gốc {0}"
   },
+  "This page has selectable text. Check the translation status after indexing.": {
+    "de": "Diese Seite enthält auswählbaren Text. Prüfe den Übersetzungsstatus nach der Indexierung.",
+    "vi": "Trang này có văn bản có thể chọn. Hãy kiểm tra trạng thái bản dịch sau khi lập chỉ mục."
+  },
+  "The scanned page preview could not be prepared.": {
+    "de": "Die Vorschau der gescannten Seite konnte nicht erstellt werden.",
+    "vi": "Không thể chuẩn bị bản xem trước của trang quét."
+  },
+  "Recognition is running. Check the translation status shortly.": {
+    "de": "Die Texterkennung läuft. Prüfe den Übersetzungsstatus in Kürze.",
+    "vi": "Đang nhận dạng văn bản. Hãy kiểm tra lại trạng thái bản dịch sau giây lát."
+  },
+  "OCR did not return readable text. Check the original or try again.": {
+    "de": "Die Texterkennung hat keinen lesbaren Text geliefert. Prüfe das Original oder versuche es erneut.",
+    "vi": "OCR không trả về văn bản có thể đọc được. Hãy kiểm tra bản gốc hoặc thử lại."
+  },
+  "Local OCR is unavailable. Start Ollama with cloud features disabled and install glm-ocr:latest.": {
+    "de": "Die lokale Texterkennung ist nicht verfügbar. Starte Ollama mit deaktivierten Cloud-Funktionen und installiere glm-ocr:latest.",
+    "vi": "OCR cục bộ không khả dụng. Hãy khởi động Ollama với tính năng đám mây đã tắt và cài đặt glm-ocr:latest."
+  },
+  "The scanned page could not be recognized. Try again.": {
+    "de": "Der Text auf der gescannten Seite konnte nicht erkannt werden. Versuche es erneut.",
+    "vi": "Không thể nhận dạng văn bản trên trang quét. Hãy thử lại."
+  },
+  "Close scanned page preview": {
+    "de": "Vorschau der gescannten Seite schließen",
+    "vi": "Đóng bản xem trước của trang quét"
+  },
+  "Preview scanned page": {
+    "de": "Gescannten Seiteninhalt ansehen",
+    "vi": "Xem trước trang quét"
+  },
+  "Preview of scanned original page {0}": {
+    "de": "Vorschau der gescannten Originalseite {0}",
+    "vi": "Bản xem trước của trang gốc đã quét {0}"
+  },
+  "Recognize this page with local OCR before translating. Check recognized text against the original.": {
+    "de": "Erkenne den Text dieser Seite vor der Übersetzung mit der lokalen OCR. Vergleiche den erkannten Text mit dem Original.",
+    "vi": "Dùng OCR cục bộ để nhận dạng văn bản trên trang này trước khi dịch. Hãy đối chiếu văn bản đã nhận dạng với bản gốc."
+  },
+  "Recognize page text locally": {
+    "de": "Seitentext lokal erkennen",
+    "vi": "Nhận dạng văn bản của trang trên thiết bị"
+  },
+  "Recognizing text from this scanned page…": {
+    "de": "Text auf dieser gescannten Seite wird erkannt…",
+    "vi": "Đang nhận dạng văn bản trên trang quét này…"
+  },
   "Export translated PDF pages": {
     "de": "Übersetzte PDF-Seiten exportieren",
     "vi": "Xuất các trang PDF đã dịch"

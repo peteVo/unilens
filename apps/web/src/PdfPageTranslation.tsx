@@ -9,6 +9,7 @@ import {
   type LibraryTranslationRequest,
 } from "../../../packages/core/library-translation";
 import { LibraryHttpError, libraryJson } from "./libraryClient";
+import { PdfScanTranslation } from "./PdfScanTranslation";
 import { PdfTranslationExport } from "./PdfTranslationExport";
 import { useText } from "./text";
 
@@ -24,7 +25,7 @@ const translationResponse = z.object({
   z.object({
     status: z.literal("ready"),
     text: z.string().min(1).max(libraryTranslationOutputChars),
-    partial: z.boolean(), preserved: z.boolean(), uncertain: z.boolean(),
+    partial: z.boolean(), preserved: z.boolean(), uncertain: z.boolean(), ocr: z.literal(true).optional(),
   }),
   z.object({ status: z.enum(["untranslated", "unavailable", "stale", "running", "failed"]) }),
 ]));
@@ -62,14 +63,17 @@ async function requestTranslation(revisionId: string, input: LibraryTranslationR
   return result;
 }
 
-function TranslationResult({ revision, pdf, page, source_language, target_language }: LibraryTranslationRequest & {
+function TranslationResult({ revision, pdf, page, source_language, target_language, getOriginalCanvas }: LibraryTranslationRequest & {
   revision: LibraryRevision;
   pdf: PDFDocumentProxy;
+  getOriginalCanvas: () => HTMLCanvasElement | null;
 }) {
   const tx = useText();
   const [view, setView] = useState<View>({ status: "loading" });
   const active = useRef<AbortController | null>(null);
   const checkAction = useRef<HTMLButtonElement>(null);
+  const translateAction = useRef<HTMLButtonElement>(null);
+  const focusAfterOcr = useRef(false);
   const abort = useCallback(() => {
     active.current?.abort();
     active.current = null;
@@ -107,10 +111,17 @@ function TranslationResult({ revision, pdf, page, source_language, target_langua
     return abort;
   }, [run, abort]);
 
+  useEffect(() => {
+    if (!focusAfterOcr.current || view.status === "loading") return;
+    focusAfterOcr.current = false;
+    (translateAction.current ?? checkAction.current)?.focus();
+  }, [view.status]);
+
   function notices(result: Extract<LibraryPageTranslation, { status: "ready" }>) {
-    if (!result.partial && !result.uncertain && !result.preserved) return null;
+    if (!result.partial && !result.uncertain && !result.preserved && !result.ocr) return null;
     return (
       <ul className="library-translation-notes">
+        {result.ocr && <li>{tx("OCR text · check against the original")}</li>}
         {result.partial && <li>{tx("This translation covers only part of the original page.")}</li>}
         {result.uncertain && <li>{tx("Some of the translation is uncertain. Check the original page.")}</li>}
         {result.preserved && <li>{tx("Some source text or notation was preserved.")}</li>}
@@ -138,12 +149,17 @@ function TranslationResult({ revision, pdf, page, source_language, target_langua
       <p role={status === "request-error" || status === "load-error" || status === "failed" ? "alert" : "status"}>
         {tx(status === "request-error" ? view.message : statusMessage[status])}
       </p>
-      {translate && <button type="button" className="secondary" onClick={() => void run("POST")}>
+      {translate && <button type="button" className="secondary" ref={translateAction} onClick={() => void run("POST")}>
         {tx(status === "failed" || status === "request-error" ? "Retry translation" : "Translate page")}
       </button>}
       {check && <button type="button" className="secondary" ref={checkAction} onClick={() => void run("GET")}>
         {tx("Check translation status")}
       </button>}
+      {status === "unavailable" && <PdfScanTranslation revisionId={revision.id} pdf={pdf} page={page}
+        getOriginalCanvas={getOriginalCanvas} refreshTranslation={() => {
+          focusAfterOcr.current = true;
+          void run("GET");
+        }} />}
       {status === "requesting" && <button type="button" className="text-button" autoFocus onClick={() => {
         abort();
         setView({ status: "stopped" });
@@ -153,7 +169,7 @@ function TranslationResult({ revision, pdf, page, source_language, target_langua
   );
 }
 
-export function PdfPageTranslation({ revision, pdf, page, pair, onChange, heading, id }: {
+export function PdfPageTranslation({ revision, pdf, page, pair, onChange, heading, id, getOriginalCanvas }: {
   revision: LibraryRevision;
   pdf: PDFDocumentProxy;
   page: number;
@@ -161,6 +177,7 @@ export function PdfPageTranslation({ revision, pdf, page, pair, onChange, headin
   onChange: (pair: TranslationLanguages) => void;
   heading: RefObject<HTMLHeadingElement | null>;
   id: string;
+  getOriginalCanvas: () => HTMLCanvasElement | null;
 }) {
   const tx = useText();
   return (
@@ -180,7 +197,7 @@ export function PdfPageTranslation({ revision, pdf, page, pair, onChange, headin
         {pair.source_language === pair.target_language
           ? <p>{tx("Choose different source and target languages.")}</p>
           : <TranslationResult key={`${revision.id}/${page}/${pair.source_language}/${pair.target_language}`}
-            revision={revision} pdf={pdf} page={page} {...pair} />}
+            revision={revision} pdf={pdf} page={page} getOriginalCanvas={getOriginalCanvas} {...pair} />}
       </div>
     </section>
   );
