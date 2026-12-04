@@ -48,6 +48,12 @@ On an uploaded revision, choose **Show page translation** and select English, Ge
 
 The translation keeps recognized notation lines in their source form. It also retains a source line when the model changes its number sequence. The reader labels retained text, uncertainty and partial coverage. Per-page input and generation limits can shorten long pages. Pages with no selectable text need a text source before this workflow can translate them.
 
+## Export translated PDF pages
+
+From a saved page translation, choose **Export translated PDF pages**. Choose a range of up to eight consecutive original pages and prepare the preview. UniLens includes the saved translations for the current revision and language pair. The preview lists skipped or unreadable pages, and preparing it never requests a translation.
+
+Choose **Print or save PDF**, then select **Save as PDF** in the browser's print dialog. Each section identifies the document revision and original page. The export keeps the page's graphics, layout and equations in a bounded-resolution image. Translated text is selectable and continues on additional sheets as needed. Partial or uncertain coverage and preserved notation are labeled in the PDF.
+
 ## Storage and recovery
 
 Uploaded bytes stay in the account's existing local database. The upload uses bounded parts and completes after the API verifies the part lengths and file fingerprint. The browser uses PDF.js to read the pages and does not run interactive PDF actions. Private library responses stay out of the offline shell cache.
