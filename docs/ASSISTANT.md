@@ -78,3 +78,9 @@ Each preview expires after five minutes and can authorize one attempt. Reopen th
 Numbered lecture filenames such as `segmentation1` are tokenized into topic words and numbers. Matching document titles add a bounded ranking bonus while actual text matches remain stronger. The local model selects existing excerpt IDs; UniLens supplies the original excerpt text itself rather than asking the model to retype formulas. Invalid IDs, missing references, provider failures and truncated answers are rejected. Original PDF page numbers and OCR warnings remain attached. Exact excerpt identity does not prove that every claim in a generated explanation is supported; compare the answer with its source.
 
 Excerpts with no topic-word match in their text or document title are omitted. When nothing matches, the API returns an unsupported answer without calling the model, even if Ollama is offline. This keeps unrelated material out of the model context; synonyms or cross-language questions can still require a more specific question in the source's language.
+
+## Find course material for an exercise
+
+Choose a module in Assistant, open **Practice an exercise**, paste the problem, and choose **Find matching course material**. Matching uses the exercise's terms to rank text from the module's current uploaded revisions and available excerpts. It works while Ollama is offline.
+
+Open a cited result to read its original PDF page or saved excerpt. Compare the results when several passages match or the match is weak. Partial coverage can reflect an unfinished index, image-only pages or the matching limit. For a problem written in a different language from the source, try its terms in the source language.
