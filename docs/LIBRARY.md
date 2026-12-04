@@ -46,7 +46,9 @@ The result is a model interpretation with a citation to the selected original pa
 
 On an uploaded revision, choose **Show page translation** and select English, German or Vietnamese for the source and target. Choose **Translate page** to translate the indexed text of the current original page through the configured local Ollama model. The reader pairs the translation with the rendered original and stacks the panels on narrow screens. Saved results reopen with the same revision, page and language pair.
 
-The translation keeps recognized notation lines in their source form. It also retains a source line when the model changes its number sequence. The reader labels retained text, uncertainty and partial coverage. Per-page input and generation limits can shorten long pages. Pages with no selectable text need a text source before this workflow can translate them.
+The translation keeps recognized notation lines in their source form. It also retains a source line when the model changes its number sequence. The reader labels retained text, uncertainty and partial coverage. Per-page input and generation limits can shorten long pages.
+
+On an image-only page, choose **Preview scanned page** to inspect the image and **Recognize page text locally** to send that bounded image to Ollama. This step uses `glm-ocr:latest` and requires cloud features to be disabled. Choose **Translate page** separately once the text is ready. Translations based on OCR carry an uncertainty notice in the reader and PDF export. Check the original closely when the page contains handwriting, equations, or small text.
 
 ## Export translated PDF pages
 

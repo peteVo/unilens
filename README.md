@@ -35,7 +35,7 @@ For daily Linux or Windows use, the local runner serves the finished build, chec
 
 ## What works
 
-- The module Library saves original PDFs in the local workspace, keeps revisions and source links, renders original pages, and shows saved source text with available page numbers. See [Module library](docs/LIBRARY.md).
+- The module Library keeps original PDFs, revisions and page links. Read the original alongside a saved EN/DE/VI translation, use local OCR for image-only pages, or print a PDF with the original images and translated text. See [Module library](docs/LIBRARY.md).
 
 - Local course Q&A in Assistant: save a module's PDF text or pasted material, ask questions through Ollama and inspect supporting quotations/page references. Account/module isolation, duplicate uploads, explicit unsupported answers and engine failures are handled. No AI API charge. Mapped folders from the official RWTH downloader supply new/changed PDFs automatically, with unavailable-file coverage and dates offered for review. See [local assistant setup and limits](docs/ASSISTANT.md).
 
