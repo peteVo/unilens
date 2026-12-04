@@ -28,6 +28,7 @@ test("page translation preserves the original and uses the selected page and lan
   const revision = await page.getByLabel("PDF revision").inputValue();
   const path = `/api/library/revisions/${revision}/translation`;
   const requested: LibraryTranslationRequest = { page: 1, source_language: "en", target_language: "vi" };
+  const requestedScan = { ...requested, page: 3 };
   const saved = {
     status: "ready", text: "Nộp bài trước ngày 20.10.2026.\n\nx² + y² = 1", partial: true, uncertain: true, preserved: true,
   } as const;
@@ -35,11 +36,22 @@ test("page translation preserves the original and uses the selected page and lan
   const savedScan = {
     status: "ready",
     text: Array.from({ length: 95 }, () => "Đoạn giải thích phương trình trên trang gốc.").concat(scanEnding).join("\n"),
-    partial: false, uncertain: true, preserved: false,
+    partial: false, uncertain: true, preserved: false, ocr: true,
   } as const;
   let state: LibraryPageTranslation["status"] = "stale";
+  let scanState: LibraryPageTranslation["status"] = "unavailable";
   const lookups: LibraryTranslationRequest[] = [];
   const posts: LibraryTranslationRequest[] = [];
+  const scans: { page: number; png_base64: string }[] = [];
+  await page.route(path + "-ocr", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    const scan = route.request().postDataJSON() as typeof scans[number];
+    expect(scan.page).toBe(3);
+    scans.push(scan);
+    if (scans.length === 1) return route.fulfill({ status: 503, json: { error: "Local OCR is unavailable." } });
+    scanState = "untranslated";
+    return route.fulfill({ json: { page: 3, status: "ready" } });
+  });
   let releaseCanceled!: () => void;
   let finishCanceled!: () => void;
   const pendingRelease = new Promise<void>((resolve) => { releaseCanceled = resolve; });
@@ -55,13 +67,21 @@ test("page translation preserves the original and uses the selected page and lan
       lookups.push(input);
       if (input.page === 2) return route.fulfill({ json: { ...input, status: "unavailable" } });
       if (input.target_language === "en") return route.fulfill({ json: { ...input, status: "untranslated" } });
-      if (input.page === 3) return route.fulfill({ json: { ...input, ...savedScan } });
+      if (input.page === 3)
+        return route.fulfill({ json: { ...input, ...(scanState === "ready" ? savedScan : { status: scanState }) } });
       expect(input).toEqual(requested);
       return route.fulfill({ json: { ...input, ...(state === "ready" ? saved : { status: state }) } });
     }
     expect(route.request().method()).toBe("POST");
     expect(url.search).toBe("");
     const input = route.request().postDataJSON() as LibraryTranslationRequest;
+    if (input.page === 3) {
+      expect(input).toEqual(requestedScan);
+      expect(scanState).toBe("untranslated");
+      posts.push(input);
+      scanState = "ready";
+      return route.fulfill({ json: { ...input, ...savedScan } });
+    }
     expect(input).toEqual(requested);
     posts.push(input);
     if (posts.length === 1) {
@@ -125,6 +145,38 @@ test("page translation preserves the original and uses the selected page and lan
     expect(translationMobile!.y).toBeGreaterThan(originalMobile!.y + originalMobile!.height);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
+    await page.getByLabel("Go to page").selectOption("3");
+    const scanned = page.getByRole("region", { name: "Page 3 translation" });
+    const previewScan = scanned.getByRole("button", { name: "Preview scanned page" });
+    await previewScan.click();
+    const scanPreview = scanned.getByRole("img", { name: "Preview of scanned original page 3" });
+    await expect(scanPreview).toBeVisible();
+    expect(scans).toHaveLength(0);
+    await scanned.getByRole("button", { name: "Close scanned page preview" }).click();
+    await expect(scanPreview).toHaveCount(0);
+    await expect(previewScan).toBeFocused();
+    await previewScan.click();
+    const recognize = scanned.getByRole("button", { name: "Recognize page text locally" });
+    await expect(recognize).toBeEnabled();
+    const previewUri = await scanPreview.getAttribute("src");
+    const png = Buffer.from(previewUri!.split(",")[1], "base64");
+    expect(png.toString("ascii", 12, 16)).toBe("IHDR");
+    expect(png.readUInt32BE(16)).toBeLessThanOrEqual(libraryVisualRegionSide);
+    expect(png.length).toBeLessThanOrEqual(libraryVisualPngBytes);
+    expect(scans).toHaveLength(0);
+    await recognize.click();
+    await expect(scanned.getByRole("alert")).toContainText("Local OCR is unavailable.");
+    await recognize.click();
+    const translateScan = scanned.getByRole("button", { name: "Translate page" });
+    await expect(translateScan).toBeFocused();
+    expect(scans).toEqual(Array.from({ length: 2 }, () => ({ page: 3, png_base64: previewUri!.split(",")[1] })));
+    expect(posts).toEqual([requested, requested]);
+    await translateScan.click();
+    await expect(scanned.getByText("OCR text · check against the original")).toBeVisible();
+    await expect(scanned.getByText(/Some of the translation is uncertain/)).toBeVisible();
+    await page.getByLabel("Go to page").selectOption("1");
+    await expect(translatedText).toBeVisible();
+
     await page.evaluate(() => { window.print = () => { document.body.dataset.exportPrint = "called"; }; });
     const exportButton = translation.getByRole("button", { name: "Export translated PDF pages" });
     await exportButton.click();
@@ -140,7 +192,7 @@ test("page translation preserves the original and uses the selected page and lan
     await expect(dialog.getByRole("img", { name: "Original page 3" })).toHaveJSProperty("naturalWidth", 1200);
     expect(await dialog.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(390);
     expect(lookups.slice(-3)).toEqual([1, 2, 3].map((page) => ({ ...requested, page })));
-    expect(posts).toEqual([requested, requested]);
+    expect(posts).toEqual([requested, requested, requestedScan]);
     const print = dialog.getByRole("button", { name: "Print or save PDF" });
     await expect(print).toBeFocused();
     await print.click();
@@ -171,6 +223,7 @@ test("page translation preserves the original and uses the selected page and lan
       expect(text[0]).toContain("x² + y² = 1");
       expect(text[0]).toContain("Some source text or notation was preserved.");
       expect(text[1]).toContain("Original page 3");
+      expect(text[1]).toContain("OCR text");
       expect(text.at(-1)).toContain(scanEnding);
       expect(text.join(" ")).not.toMatch(/Original page 2|Prepare preview|Translation module/);
     } finally {
@@ -189,7 +242,7 @@ test("page translation preserves the original and uses the selected page and lan
     await expect(blankPage.getByText("Selectable text for this page is unavailable.")).toBeVisible();
     await page.getByRole("button", { name: "Previous page", exact: true }).click();
     await expect(translatedText).toBeVisible();
-    expect(posts).toEqual([requested, requested]);
+    expect(posts).toEqual([requested, requested, requestedScan]);
     expect(lookups.at(-1)).toEqual(requested);
   } finally {
     releaseCanceled();

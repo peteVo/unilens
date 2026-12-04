@@ -234,7 +234,7 @@ function PdfPage({ pdf, page, revision, visualMode, translation }: {
         </figure>
         {paired && revision && canTranslate && (
           <PdfPageTranslation revision={revision} pdf={pdf} page={page} pair={canTranslate.pair} onChange={canTranslate.setPair}
-            heading={translationHeading} id={translationId} />
+            heading={translationHeading} id={translationId} getOriginalCanvas={() => surface.current?.querySelector("canvas") ?? null} />
         )}
       </div>
       <details className="library-page-text" onToggle={(event) => setShowText(event.currentTarget.open)}>
