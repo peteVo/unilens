@@ -13,7 +13,7 @@ const flashcard = z.object({
   prompt,
   answer: z.string().trim().min(1).max(1500),
 });
-const quiz = z.object({
+export const studyQuizContent = z.object({
   kind: z.literal("quiz"),
   topic,
   prompt,
@@ -22,7 +22,7 @@ const quiz = z.object({
   explanation: z.string().trim().max(1500),
 }).refine(({ choices, correct_choice }) => correct_choice < choices.length && new Set(choices).size === choices.length);
 
-export const studyContent = z.discriminatedUnion("kind", [flashcard, quiz]);
+export const studyContent = z.discriminatedUnion("kind", [flashcard, studyQuizContent]);
 export const studyCreateInput = z.object({
   course_id: studyCourseId,
   source: libraryPageEvidence,
