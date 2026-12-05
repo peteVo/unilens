@@ -18,6 +18,7 @@ import {
 import type { LibraryContextQuestion } from "../packages/core/library-context";
 import { exerciseGuidanceResult, type ExerciseGuidanceInput } from "../packages/core/exercise-guidance";
 import { exerciseMatchResult } from "../packages/core/exercise-tutor";
+import { pastExam, pastExamIndex, pastExamLimit, type PastExamImport } from "../packages/core/past-exams";
 import {
   studyCard,
   studyCardLimit,
@@ -1587,6 +1588,131 @@ describe("private PDF library", () => {
     };
     expect(ambiguous.documents[0].available).toBe(true);
     expect(ambiguous.documents[0].mapped_sha256).toBeUndefined();
+  });
+});
+
+describe("private past exam index", () => {
+  async function original(
+    owner: string, course_id: string, file: string, name: string, page_count: number,
+    document_id?: string,
+  ) {
+    const pdf = readFileSync("tests/fixtures/" + file);
+    const sha256 = createHash("sha256").update(pdf).digest("hex");
+    const source_url = "https://example.test/course/" + encodeURIComponent(name);
+    const saved = await request("/library/uploads", "POST", {
+      course_id, document_id, name, source_url, sha256, byte_length: pdf.length, page_count,
+    }, owner);
+    expect(saved.status).toBe(201);
+    const upload = await saved.json() as LibraryUpload;
+    return {
+      ...upload, sha256, name, source_url,
+      async finish() {
+        const path = `/library/uploads/${upload.revision_id}`;
+        expect((await request(path + "/parts/0", "PUT", pdf, owner)).status).toBe(200);
+        expect((await request(path + "/finish", "POST", undefined, owner)).status).toBe(200);
+      },
+    };
+  }
+
+  it("pins metadata to an owned ready original and keeps unavailable records across re-imports", async () => {
+    const owner = await account();
+    const other = await account("other-exam@example.test");
+    const course_id = await createCourse(owner, "Exam module");
+    const wrongCourse = await createCourse(owner, "Other module");
+    const outsiderCourse = await createCourse(other, "Outsider module");
+    const first = await original(owner, course_id, "blank-page.pdf", "First exam original.pdf", 2);
+    const input: PastExamImport = {
+      course_id, revision_id: first.revision_id, page: 2, title: "Winter sitting", sitting_day: "2026-02-04",
+      provenance_note: "Authorized local PDF fixture.",
+    };
+    const path = "/study/exams";
+    const list = (course = course_id, cookie = owner) => request(`${path}?course_id=${course}`, "GET", undefined, cookie);
+    const add = (value = input, cookie = owner) => request(path, "POST", value, cookie);
+    expect((await list(course_id, "")).status).toBe(401);
+    expect((await list(course_id, other)).status).toBe(404);
+    expect(pastExamIndex.parse(await (await list(outsiderCourse, other)).json())).toEqual({ exams: [] });
+    expect((await add()).status).toBe(404);
+    await first.finish();
+    expect((await add({ ...input, course_id: wrongCourse })).status).toBe(404);
+    expect((await add(input, other)).status).toBe(404);
+    expect((await add({ ...input, course_id: outsiderCourse }, other)).status).toBe(404);
+    expect((await add({ ...input, page: 3 })).status).toBe(400);
+    expect((await request(path, "POST", input, owner, "https://other.example.test")).status).toBe(403);
+
+    const forged = {
+      ...input, document_id: "forged", source_name: "Untrusted", source_url: "https://other.example.test/",
+      sha256: "f".repeat(64), archived: true, available: false, version: 500,
+    };
+    const duplicates = await Promise.all([add(forged), add(forged)]);
+    expect(duplicates.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const createdResponse = duplicates.find(({ status }) => status === 201)!;
+    expect(createdResponse.headers.get("Cache-Control")).toBe("no-store");
+    const saved = pastExam.parse(await createdResponse.json());
+    expect(saved).toMatchObject({
+      ...input, document_id: first.document_id, source_name: first.name, source_url: first.source_url,
+      sha256: first.sha256, available: true, archived: false, version: 1,
+    });
+
+    const newer = await original(owner, course_id, "exercise.pdf", "Later revision.pdf", 1, first.document_id);
+    await newer.finish();
+    const itemPath = `${path}/${saved.id}`;
+    const patch = {
+      expected_version: saved.version, title: "Reviewed title", sitting_day: null,
+      provenance_note: "Updated origin note", archived: true,
+    };
+    expect((await request(itemPath, "PATCH", patch, other)).status).toBe(404);
+    const edited = pastExam.parse(await (await request(itemPath, "PATCH", {
+      ...patch, revision_id: newer.revision_id, source_url: newer.source_url, page: 1,
+    }, owner)).json());
+    expect(edited).toMatchObject({
+      revision_id: first.revision_id, source_name: first.name, source_url: first.source_url, page: 2,
+      title: patch.title, sitting_day: null, archived: true, provenance_note: patch.provenance_note, version: 2, available: true,
+    });
+    expect((await request(itemPath, "PATCH", patch, owner)).status).toBe(409);
+    expect((await add({ ...input, page: 1 })).status).toBe(409);
+    const laterImport = await add({ ...input, revision_id: newer.revision_id, page: 1, title: "Later revision review" });
+    expect(laterImport.status).toBe(201);
+    const later = pastExam.parse(await laterImport.json());
+    expect(later).toMatchObject({ document_id: first.document_id, revision_id: newer.revision_id, source_name: newer.name, page: 1 });
+    const reviewedList = pastExamIndex.parse(await (await list()).json());
+    expect(reviewedList.exams).toEqual([later, edited]);
+
+    const remove = await request(`/library/documents/${first.document_id}`, "DELETE", undefined, owner);
+    expect(remove.status).toBe(200);
+    const replacement = await original(owner, course_id, "blank-page.pdf", first.name, 2);
+    await replacement.finish();
+    expect(replacement.sha256).toBe(first.sha256);
+    expect(replacement.revision_id).not.toBe(first.revision_id);
+    expect(pastExamIndex.parse(await (await list()).json()).exams)
+      .toEqual([later, edited].map((exam) => ({ ...exam, available: false })));
+    const restored = pastExam.parse(await (await request(itemPath, "PATCH", {
+      ...patch, expected_version: edited.version, archived: false,
+    }, owner)).json());
+    expect(restored).toMatchObject({ archived: false, available: false, revision_id: first.revision_id });
+  });
+
+  it("enforces account capacity across modules and simultaneous last-slot imports", async () => {
+    const owner = await account();
+    const course_id = await createCourse(owner, "New exam module");
+    const archiveCourse = await createCourse(owner, "Archived exam module");
+    const first = await original(owner, course_id, "blank-page.pdf", "Exam A.pdf", 2);
+    const second = await original(owner, course_id, "exercise.pdf", "Exam B.pdf", 1);
+    await first.finish();
+    await second.finish();
+    const seed = sqlite.prepare(
+      `INSERT INTO past_exams(id,user_id,course_id,document_id,revision_id,page,source_name,source_url,
+        sha256,title,provenance_note,archived,created_at,updated_at)
+       SELECT ?,user_id,id,'removed-document',?,1,'Synthetic archived source','',?,'Past exam','',1,?,?
+       FROM courses WHERE id=?`,
+    );
+    const timestamp = new Date().toISOString();
+    for (let count = 0; count < pastExamLimit - 1; count++)
+      seed.run(crypto.randomUUID(), `removed-revision-${count}`, first.sha256, timestamp, timestamp, archiveCourse);
+    const results = await Promise.all([first, second].map(({ revision_id }) => request("/study/exams", "POST", {
+      course_id, revision_id, page: 1, title: "Exam", sitting_day: null, provenance_note: "",
+    }, owner)));
+    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM past_exams").get()?.n).toBe(pastExamLimit);
   });
 });
 

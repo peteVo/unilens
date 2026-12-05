@@ -128,7 +128,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const withoutStudy = await createBackup(file, preStudy, secrets, new Date("2026-09-30"));
     expect(withoutStudy.counts).not.toHaveProperty("study_cards");
     expect(withoutStudy.counts).not.toHaveProperty("study_reviews");
-    for (const migration of migrations.filter((name) => name >= "0017_"))
+    for (const migration of migrations.filter((name) => name >= "0017_" && name < "0018_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preStudy, fs.readdirSync(preStudy)[0]))).toEqual(withoutStudy);
     const studySource = {
@@ -140,6 +140,16 @@ test("online backups restore data and feed credentials, reject corruption and re
       .run(JSON.stringify(studySource), JSON.stringify(studyContent));
     db.prepare(`INSERT INTO study_reviews(id,card_id,user_id,course_id,expected_version,outcome,reviewed_at,review_day,due_day,box,interval_days)
       VALUES ('fixture-review','fixture-card','u','c',1,'remembered','2026-10-01T10:30:00.000Z','2026-10-01','2026-10-02',1,1)`).run();
+    const preExams = path.join(root, "pre-exams-backups");
+    const withoutExams = await createBackup(file, preExams, secrets, new Date("2026-09-30"));
+    expect(withoutExams.counts).not.toHaveProperty("past_exams");
+    for (const migration of migrations.filter((name) => name >= "0018_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preExams, fs.readdirSync(preExams)[0]))).toEqual(withoutExams);
+    db.prepare(`INSERT INTO past_exams(id,user_id,course_id,document_id,revision_id,page,source_name,
+      source_url,sha256,title,sitting_day,provenance_note,created_at,updated_at)
+      VALUES ('fixture-exam','u','c','doc','revision',1,'Exercise','',?,'Mock sitting','2026-02-04',
+        'Authorized local PDF fixture','2026-10-01T10:00:00.000Z','2026-10-01T10:00:00.000Z')`).run(hash);
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -171,6 +181,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       library_page_ocr: 1,
       study_cards: 1,
       study_reviews: 1,
+      past_exams: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -216,6 +227,11 @@ test("online backups restore data and feed credentials, reject corruption and re
       id: "fixture-review", card_id: "fixture-card", user_id: "u", course_id: "c", expected_version: 1,
       outcome: "remembered", review_day: "2026-10-01", due_day: "2026-10-02",
     });
+    expect(restored.prepare("SELECT * FROM past_exams").get()).toMatchObject({
+      id: "fixture-exam", user_id: "u", course_id: "c", document_id: "doc", revision_id: "revision",
+      page: 1, sha256: hash, title: "Mock sitting", sitting_day: "2026-02-04", version: 1,
+      provenance_note: "Authorized local PDF fixture",
+    });
     restored.close();
     const manifestFile = path.join(latest, "manifest.json");
     const manifest = fs.readFileSync(manifestFile, "utf8");
@@ -227,6 +243,10 @@ test("online backups restore data and feed credentials, reject corruption and re
     delete missingReviewCount.counts.study_reviews;
     fs.writeFileSync(manifestFile, JSON.stringify(missingReviewCount));
     await expect(verifyBackup(latest)).rejects.toThrow("Backup manifest is missing study_reviews");
+    const missingExamCount = JSON.parse(manifest);
+    delete missingExamCount.counts.past_exams;
+    fs.writeFileSync(manifestFile, JSON.stringify(missingExamCount));
+    await expect(verifyBackup(latest)).rejects.toThrow("Backup manifest is missing past_exams");
     fs.writeFileSync(manifestFile, manifest);
     await expect(
       createBackup(
