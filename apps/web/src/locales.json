@@ -1,4 +1,220 @@
 {
+  "Study": {
+    "de": "Lernen",
+    "vi": "Ôn tập"
+  },
+  "Study module": {
+    "de": "Modul zum Lernen",
+    "vi": "Học phần ôn tập"
+  },
+  "Choose a module to study its cards.": {
+    "de": "Wähle ein Modul aus, um seine Karten zu lernen.",
+    "vi": "Chọn một học phần để ôn các thẻ của học phần đó."
+  },
+  "Study cards": {
+    "de": "Lernkarten",
+    "vi": "Thẻ ôn tập"
+  },
+  "Study card filters": {
+    "de": "Lernkarten filtern",
+    "vi": "Bộ lọc thẻ ôn tập"
+  },
+  "Due for review": {
+    "de": "Zur Wiederholung fällig",
+    "vi": "Đến hạn ôn tập"
+  },
+  "Active cards": {
+    "de": "Aktive Karten",
+    "vi": "Thẻ đang dùng"
+  },
+  "Archived cards": {
+    "de": "Archivierte Karten",
+    "vi": "Thẻ đã lưu trữ"
+  },
+  "Create study card": {
+    "de": "Lernkarte erstellen",
+    "vi": "Tạo thẻ ôn tập"
+  },
+  "New study card": {
+    "de": "Neue Lernkarte",
+    "vi": "Thẻ ôn tập mới"
+  },
+  "Edit study card": {
+    "de": "Lernkarte bearbeiten",
+    "vi": "Sửa thẻ ôn tập"
+  },
+  "Save study card": {
+    "de": "Lernkarte speichern",
+    "vi": "Lưu thẻ ôn tập"
+  },
+  "Archive study card": {
+    "de": "Lernkarte archivieren",
+    "vi": "Lưu trữ thẻ ôn tập"
+  },
+  "Restore study card": {
+    "de": "Lernkarte wiederherstellen",
+    "vi": "Khôi phục thẻ ôn tập"
+  },
+  "Study topic": {
+    "de": "Lernthema",
+    "vi": "Chủ đề ôn tập"
+  },
+  "Study prompt": {
+    "de": "Lernfrage",
+    "vi": "Câu hỏi ôn tập"
+  },
+  "Card type": {
+    "de": "Kartentyp",
+    "vi": "Loại thẻ"
+  },
+  "Flashcard": {
+    "de": "Abfragekarte",
+    "vi": "Thẻ ghi nhớ"
+  },
+  "Quiz question": {
+    "de": "Quizfrage",
+    "vi": "Câu hỏi trắc nghiệm"
+  },
+  "Quiz answers": {
+    "de": "Quizantworten",
+    "vi": "Đáp án trắc nghiệm"
+  },
+  "Choice {0}": {
+    "de": "Antwortmöglichkeit {0}",
+    "vi": "Lựa chọn {0}"
+  },
+  "Correct choice": {
+    "de": "Richtige Antwortmöglichkeit",
+    "vi": "Lựa chọn đúng"
+  },
+  "Choose the correct answer": {
+    "de": "Richtige Antwort auswählen",
+    "vi": "Chọn đáp án đúng"
+  },
+  "Explanation (optional)": {
+    "de": "Erklärung (optional)",
+    "vi": "Giải thích (không bắt buộc)"
+  },
+  "Enter a topic, a prompt, at least two different choices and one correct choice.": {
+    "de": "Gib ein Thema, eine Frage und mindestens zwei verschiedene Antwortmöglichkeiten an. Markiere eine Antwort als richtig.",
+    "vi": "Nhập chủ đề, câu hỏi, ít nhất hai lựa chọn khác nhau và chọn một đáp án đúng."
+  },
+  "Enter a topic, a prompt and an answer.": {
+    "de": "Gib ein Thema, eine Frage und eine Antwort an.",
+    "vi": "Nhập chủ đề, câu hỏi và câu trả lời."
+  },
+  "Review card": {
+    "de": "Karte wiederholen",
+    "vi": "Ôn thẻ"
+  },
+  "Review quiz question": {
+    "de": "Quizfrage wiederholen",
+    "vi": "Ôn câu trắc nghiệm"
+  },
+  "Review flashcard": {
+    "de": "Abfragekarte wiederholen",
+    "vi": "Ôn thẻ ghi nhớ"
+  },
+  "Reveal answer": {
+    "de": "Antwort aufdecken",
+    "vi": "Hiện đáp án"
+  },
+  "Choose your answer": {
+    "de": "Wähle deine Antwort aus",
+    "vi": "Chọn câu trả lời của bạn"
+  },
+  "Check answer": {
+    "de": "Antwort prüfen",
+    "vi": "Kiểm tra câu trả lời"
+  },
+  "Review again": {
+    "de": "Erneut üben",
+    "vi": "Cần ôn lại"
+  },
+  "Remembered": {
+    "de": "Gewusst",
+    "vi": "Đã nhớ"
+  },
+  "Saving review…": {
+    "de": "Wiederholung wird gespeichert…",
+    "vi": "Đang lưu lượt ôn…"
+  },
+  "This card changed. Reload your study cards before continuing.": {
+    "de": "Diese Karte wurde geändert. Lade deine Lernkarten neu, um fortzufahren.",
+    "vi": "Thẻ này đã thay đổi. Tải lại các thẻ ôn tập để tiếp tục."
+  },
+  "Reload study cards": {
+    "de": "Lernkarten neu laden",
+    "vi": "Tải lại thẻ ôn tập"
+  },
+  "The review could not be confirmed. Retry to check the same review.": {
+    "de": "Die Wiederholung konnte nicht bestätigt werden. Versuche es erneut, um dieselbe Wiederholung zu prüfen.",
+    "vi": "Chưa thể xác nhận lượt ôn. Thử lại để kiểm tra chính lượt ôn đó."
+  },
+  "Retry review": {
+    "de": "Wiederholung erneut versuchen",
+    "vi": "Thử lại lượt ôn"
+  },
+  "Correct answer": {
+    "de": "Richtig geantwortet",
+    "vi": "Trả lời đúng"
+  },
+  "Incorrect answer": {
+    "de": "Falsch geantwortet",
+    "vi": "Trả lời sai"
+  },
+  "Correct choice · {0}": {
+    "de": "Richtige Antwort · {0}",
+    "vi": "Đáp án đúng · {0}"
+  },
+  "Next review · {0}": {
+    "de": "Nächste Wiederholung · {0}",
+    "vi": "Lần ôn tiếp theo · {0}"
+  },
+  "Close review": {
+    "de": "Wiederholung schließen",
+    "vi": "Đóng lượt ôn"
+  },
+  "Review history": {
+    "de": "Wiederholungsverlauf",
+    "vi": "Lịch sử ôn tập"
+  },
+  "Loading review history…": {
+    "de": "Wiederholungsverlauf wird geladen…",
+    "vi": "Đang tải lịch sử ôn tập…"
+  },
+  "Review history could not be loaded.": {
+    "de": "Der Wiederholungsverlauf konnte nicht geladen werden.",
+    "vi": "Không tải được lịch sử ôn tập."
+  },
+  "No reviews yet.": {
+    "de": "Bisher keine Wiederholungen.",
+    "vi": "Chưa có lượt ôn nào."
+  },
+  "Close history": {
+    "de": "Verlauf schließen",
+    "vi": "Đóng lịch sử"
+  },
+  "Loading study cards…": {
+    "de": "Lernkarten werden geladen…",
+    "vi": "Đang tải thẻ ôn tập…"
+  },
+  "Study cards could not be loaded.": {
+    "de": "Die Lernkarten konnten nicht geladen werden.",
+    "vi": "Không tải được thẻ ôn tập."
+  },
+  "The study card could not be saved. Check its source and try again.": {
+    "de": "Die Lernkarte konnte nicht gespeichert werden. Prüfe die Quelle und versuche es erneut.",
+    "vi": "Không lưu được thẻ ôn tập. Hãy kiểm tra nguồn và thử lại."
+  },
+  "Start with a source excerpt in the exercise tutor.": {
+    "de": "Wähle zunächst einen Quellenauszug in der Übungshilfe aus.",
+    "vi": "Bắt đầu bằng cách chọn một đoạn trích nguồn trong phần luyện bài tập."
+  },
+  "No cards in this view.": {
+    "de": "In dieser Ansicht sind keine Karten vorhanden.",
+    "vi": "Không có thẻ nào trong chế độ xem này."
+  },
   "Choose a source for guidance": {
     "de": "Quelle für die Lernhilfe auswählen",
     "vi": "Chọn nguồn để nhận hướng dẫn"
@@ -1139,9 +1355,9 @@
     "de": "Kurs löschen",
     "vi": "Xóa môn học"
   },
-  "Delete course? Its tasks will remain without a course.": {
-    "de": "Kurs löschen? Die Aufgaben bleiben ohne Kurszuordnung erhalten.",
-    "vi": "Xóa môn học? Các bài tập vẫn được giữ nhưng không còn gắn với môn."
+  "Delete course and its study cards and reviews? Tasks and calendar events will remain without a course.": {
+    "de": "Kurs sowie seine Lernkarten und Wiederholungen löschen? Aufgaben und Kalendereinträge bleiben ohne Kurszuordnung erhalten.",
+    "vi": "Xóa môn học cùng các thẻ và lượt ôn tập? Bài tập và sự kiện lịch vẫn được giữ nhưng không còn gắn với môn."
   },
   "Delete item": {
     "de": "Eintrag löschen",

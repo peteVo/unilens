@@ -10,6 +10,7 @@ import type { ExerciseGuidanceInput } from "../../../packages/core/exercise-guid
 import { readBoundedText } from "../../../packages/core/ndjson";
 import { ExerciseGuidance } from "./ExerciseGuidance";
 import type { LibraryCitation } from "./Library";
+import type { StudyDraft } from "./StudyEditor";
 import { useText } from "./text";
 
 const messages = {
@@ -38,10 +39,11 @@ async function findExerciseMatches(input: ExerciseMatchInput, signal: AbortSigna
   return exerciseMatchResult.parse(JSON.parse(json));
 }
 
-export function ExerciseMatch({ courseId, language, openCitation }: {
+export function ExerciseMatch({ courseId, language, openCitation, openStudy }: {
   courseId: string;
   language: ExerciseGuidanceInput["language"];
   openCitation: (citation: LibraryCitation) => void;
+  openStudy: (draft: StudyDraft) => void;
 }) {
   const tx = useText();
   const active = useRef<AbortController | null>(null);
@@ -158,8 +160,13 @@ export function ExerciseMatch({ courseId, language, openCitation }: {
           </>
         )}
       </div>
-      {source && <ExerciseGuidance key={`${selectedSource}/${language}`} input={input} source={source} language={language}
-        refreshMatches={() => void match()} openEvidence={openEvidence} />}
+      {source && <>
+        <button type="button" className="secondary" onClick={() => openStudy({ courseId, source, prompt: exercise })}>
+          {tx("Create study card")}
+        </button>
+        <ExerciseGuidance key={`${selectedSource}/${language}`} input={input} source={source} language={language}
+          refreshMatches={() => void match()} openEvidence={openEvidence} />
+      </>}
     </>
   );
 }
