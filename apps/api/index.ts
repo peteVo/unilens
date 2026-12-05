@@ -20,6 +20,7 @@ import { restoreRecords } from "./restore";
 import { answerCourse } from "./assistant";
 import { assistantExternal } from "./assistant-external";
 import { library } from "./library";
+import { study } from "./study";
 import { exerciseTutor } from "./exercise-tutor";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
@@ -294,6 +295,7 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 app.route("/api/library", library);
+app.route("/api/study", study);
 app.route("/api/tutor", exerciseTutor);
 app.route("/api/library/mapped", mappedOriginal);
 app.route("/api/assistant/external", assistantExternal);

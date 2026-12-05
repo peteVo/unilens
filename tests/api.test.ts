@@ -19,6 +19,16 @@ import type { LibraryContextQuestion } from "../packages/core/library-context";
 import { exerciseGuidanceResult, type ExerciseGuidanceInput } from "../packages/core/exercise-guidance";
 import { exerciseMatchResult } from "../packages/core/exercise-tutor";
 import {
+  studyCard,
+  studyCardLimit,
+  studyHistory,
+  studyReviewResult,
+  studyWorkspace,
+  type StudyCreateInput,
+  type StudyReviewInput,
+} from "../packages/core/study";
+import { studyReviewSchedule } from "../packages/core/study-schedule";
+import {
   libraryTranslationJobLimit,
   type LibraryTranslationRequest,
 } from "../packages/core/library-translation";
@@ -425,6 +435,29 @@ describe("private PDF library", () => {
       message: { content: JSON.stringify({ units: [{ id: "1", text, uncertain }] }) },
     });
   }
+
+  it("binds Study cards to an exact ready PDF revision and original page", async () => {
+    const owner = await account();
+    const { document_id, revision_id, finish, index } = await translationFixture(owner);
+    const course_id = String(sqlite.prepare("SELECT course_id FROM library_revisions WHERE id=?").get(revision_id)!.course_id);
+    const source = {
+      document_id, revision_id, name: "untrusted title", page: 2, saved_index: null, quote: "A TCP handshake", ocr: true as const,
+    };
+    const add = (evidence = source) => request("/study/cards", "POST", {
+      course_id, source: evidence, content: { kind: "flashcard", topic: "Networking", prompt: "What opens TCP?", answer: "A handshake" },
+    }, owner);
+    expect((await add()).status).toBe(409);
+    await finish();
+    await index([{ page: 1, text: "A different protocol" }, { page: 2, text: "A TCP handshake opens the connection." }], false);
+    expect((await add({ ...source, document_id: "another-document" })).status).toBe(409);
+    expect((await add({ ...source, page: 1 })).status).toBe(409);
+    expect((await add({ ...source, page: 3 })).status).toBe(409);
+    const saved = await add();
+    expect(saved.status).toBe(201);
+    expect(studyCard.parse(await saved.json()).source).toEqual({
+      document_id, revision_id, page: 2, saved_index: null, quote: source.quote, name: "Original translation fixture.pdf",
+    });
+  });
 
   it("matches an exercise to exact owned original pages or saved excerpts without model calls", async () => {
     const owner = await account();
@@ -1555,6 +1588,142 @@ describe("private PDF library", () => {
     };
     expect(ambiguous.documents[0].available).toBe(true);
     expect(ambiguous.documents[0].mapped_sha256).toBeUndefined();
+  });
+});
+
+describe("private Study cards and review schedules", () => {
+  async function studyFixture(owner: string) {
+    const course_id = await createCourse(owner, "Networks");
+    const material = await request("/materials", "POST", {
+      course_id,
+      name: "Synthetic original",
+      pages: [
+        { page: 7, text: "The first saved entry on page seven." },
+        { page: 7, text: "Le réseau utilise un accusé de réception.", ocr: true },
+      ],
+    }, owner);
+    expect(material.status).toBe(201);
+    const { id } = await material.json() as { id: string };
+    const input: StudyCreateInput = {
+      course_id,
+      source: { document_id: id, revision_id: null, name: "untrusted title", page: 7, saved_index: 2, quote: "un accusé de réception" },
+      content: { kind: "flashcard", topic: "Networks", prompt: "What confirms receipt?", answer: "An acknowledgement." },
+    };
+    const add = (value = input, cookie = owner) => request("/study/cards", "POST", value, cookie);
+    return { course_id, input, add };
+  }
+
+  it("checks course ownership, same-origin writes, exact legacy position, and retained citations", async () => {
+    const owner = await account();
+    const other = await account("other-study@example.test");
+    const { course_id, input, add } = await studyFixture(owner);
+    const index = `/study?course_id=${course_id}`;
+    const wrongCourse = await createCourse(owner, "Other module");
+    expect((await request(index)).status).toBe(401);
+    expect((await request(index, "GET", undefined, other)).status).toBe(404);
+    expect((await add(input, other)).status).toBe(404);
+    expect((await request("/study/cards", "POST", input, owner, "https://example.test")).status).toBe(403);
+    expect((await add({ ...input, course_id: wrongCourse })).status).toBe(409);
+    expect((await add({ ...input, source: { ...input.source, saved_index: 1 } })).status).toBe(409);
+    expect((await add({ ...input, source: { ...input.source, page: 8 } })).status).toBe(409);
+    expect((await add({ ...input, source: { ...input.source, quote: "un accuse de reception" } })).status).toBe(409);
+
+    const response = await add();
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const card = studyCard.parse(await response.json());
+    expect(card).toMatchObject({
+      course_id, source: { ...input.source, name: "Synthetic original", ocr: true },
+      archived: false, box: 0, version: 1, due_day: berlinDay(new Date(card.created_at)),
+    });
+    const route = `/study/cards/${card.id}`;
+    const patch = { source: input.source, content: { ...input.content, topic: "New topic" }, expected_version: card.version };
+    expect((await request(route, "PATCH", patch, other)).status).toBe(404);
+    expect((await request(route + "/archive", "POST", { expected_version: card.version, archived: true }, other)).status).toBe(404);
+    expect((await request(route + "/reviews", "GET", undefined, other)).status).toBe(404);
+    expect((await request(route + "/reviews", "POST", {
+      id: crypto.randomUUID(), expected_version: card.version, response: { kind: "flashcard", outcome: "remembered" },
+    }, other)).status).toBe(404);
+
+    sqlite.prepare("UPDATE materials SET managed=1 WHERE id=?").run(input.source.document_id);
+    expect((await add()).status).toBe(409);
+    expect((await request(route, "PATCH", { ...patch, source: { ...patch.source, quote: "New source claim" } }, owner)).status).toBe(409);
+    const edited = studyCard.parse(await (await request(route, "PATCH", patch, owner)).json());
+    expect(edited).toMatchObject({ version: card.version + 1, source: card.source, content: patch.content });
+    expect((await request(route, "PATCH", patch, owner)).status).toBe(409);
+    const archive = (expected_version: number, archived: boolean) =>
+      request(route + "/archive", "POST", { expected_version, archived }, owner);
+    const archived = studyCard.parse(await (await archive(edited.version, true)).json());
+    expect(archived.archived).toBe(true);
+    expect((await archive(edited.version, false)).status).toBe(409);
+    expect(studyWorkspace.parse(await (await request(index, "GET", undefined, owner)).json()).cards).toEqual([archived]);
+    expect(studyCard.parse(await (await archive(archived.version, false)).json()).archived).toBe(false);
+  });
+
+  it("commits one schedule for racing reviews, grades quizzes, and retains history across content edits", async () => {
+    const owner = await account();
+    const { input, add } = await studyFixture(owner);
+    const content = {
+      kind: "quiz" as const, topic: "Networks", prompt: "What confirms receipt?",
+      choices: ["A timeout", "An acknowledgement"], correct_choice: 1, explanation: "The peer returns an acknowledgement.",
+    };
+    const card = studyCard.parse(await (await add({ ...input, content })).json());
+    const route = `/study/cards/${card.id}`;
+    const submit = (body: StudyReviewInput, cardRoute = route) => request(cardRoute + "/reviews", "POST", body, owner);
+    const review: StudyReviewInput = {
+      id: crypto.randomUUID(), expected_version: card.version, response: { kind: "quiz", choice: 1 },
+    };
+    expect((await submit({ ...review, response: { kind: "quiz", choice: 3 } })).status).toBe(400);
+    expect((await submit({ ...review, response: { kind: "flashcard", outcome: "remembered" } })).status).toBe(400);
+    const rivals = await Promise.all([submit(review), submit(review)]);
+    expect(rivals.map(({ status }) => status)).toEqual([200, 200]);
+    const first = studyReviewResult.parse(await rivals[0].json());
+    expect(studyReviewResult.parse(await rivals[1].json())).toEqual(first);
+    const after = studyReviewSchedule(0, "remembered", new Date(first.review.reviewed_at));
+    expect(first.review).toMatchObject({ ...after, choice: 1, outcome: "remembered", id: review.id });
+    expect(first.card).toMatchObject({ due_day: after.due_day, box: 1, version: 2 });
+    expect((await submit({ ...review, response: { kind: "quiz", choice: 0 } })).status).toBe(409);
+    expect((await submit({ ...review, id: crypto.randomUUID(), expected_version: first.card.version })).status).toBe(409);
+    const other = studyCard.parse(await (await add({ ...input, content: { ...content, prompt: "A second card" } })).json());
+    const otherRoute = `/study/cards/${other.id}`;
+    expect((await submit(review, otherRoute)).status).toBe(409);
+    const competing = await Promise.all([0, 1].map((choice) =>
+      submit({ ...review, id: crypto.randomUUID(), response: { kind: "quiz", choice } }, otherRoute),
+    ));
+    expect(competing.map(({ status }) => status).sort()).toEqual([200, 409]);
+
+    const rename = { source: card.source, content: { ...content, topic: "Transport" }, expected_version: first.card.version };
+    const renamed = studyCard.parse(await (await request(route, "PATCH", rename, owner)).json());
+    expect(renamed).toMatchObject({ box: first.card.box, due_day: first.card.due_day, version: first.card.version + 1 });
+    const update = { ...rename, content: { ...rename.content, correct_choice: 0 }, expected_version: renamed.version };
+    const edited = studyCard.parse(await (await request(route, "PATCH", update, owner)).json());
+    expect(edited).toMatchObject({ box: 0, version: renamed.version + 1, due_day: berlinDay(new Date(edited.updated_at)) });
+    expect(sqlite.prepare("SELECT content_version FROM study_cards WHERE id=?").get(card.id)?.content_version).toBe(edited.version);
+    const latest = studyReviewResult.parse(await (await submit({ ...review, id: crypto.randomUUID(), expected_version: edited.version })).json());
+    expect(latest.review).toMatchObject({ choice: 1, outcome: "again", box: 0 });
+    const archived = studyCard.parse(await (await request(route + "/archive", "POST", {
+      expected_version: latest.card.version, archived: true,
+    }, owner)).json());
+    expect(archived.archived).toBe(true);
+    expect(studyHistory.parse(await (await request(route + "/reviews", "GET", undefined, owner)).json()).reviews)
+      .toEqual([latest.review, first.review]);
+    expect(studyReviewResult.parse(await (await submit(review)).json())).toEqual({ card: archived, review: first.review });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM study_reviews WHERE card_id=?").get(card.id)?.n).toBe(2);
+  });
+
+  it("enforces the card limit across modules and simultaneous last-slot saves", async () => {
+    const owner = await account();
+    const { input, add } = await studyFixture(owner);
+    const otherCourse = await createCourse(owner, "Archived Study cards");
+    const card = studyCard.parse(await (await add()).json());
+    const seed = sqlite.prepare(
+      `INSERT INTO study_cards(id,user_id,course_id,source,content,due_day,created_at,updated_at,archived)
+       SELECT ?,user_id,?,source,content,due_day,created_at,updated_at,1 FROM study_cards WHERE id=?`,
+    );
+    for (let count = 0; count < studyCardLimit - 2; count++) seed.run(crypto.randomUUID(), otherCourse, card.id);
+    const contenders = await Promise.all([add(input), add(input)]);
+    expect(contenders.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM study_cards").get()?.n).toBe(studyCardLimit);
   });
 });
 

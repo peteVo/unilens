@@ -17,6 +17,8 @@ const additiveTables = [
   "assistant_external_attempts",
   "library_page_translations",
   "library_page_ocr",
+  "study_cards",
+  "study_reviews",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [
