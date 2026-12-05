@@ -19,6 +19,7 @@ const additiveTables = [
   "library_page_ocr",
   "study_cards",
   "study_reviews",
+  "past_exams",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [
