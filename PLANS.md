@@ -46,8 +46,9 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 | M3 | passed | Local grounding, streaming, hybrid retrieval, visual evidence and opt-in external consent verified on synthetic fixtures. Live model quality, provider usage and costs need separate evidence. |
 | M4 | passed | Local paired translation, image-only page recognition and page-mapped PDF export verified with synthetic fixtures. |
 | M5 | passed | Exact exercise matches, local hints, worked explanations and feedback verified with synthetic evidence. |
-| M6 | in_progress | Define deterministic review scheduling, then add editable cited flashcards, quizzes and mastery. |
-| M7–M9 | pending | Select slices after verified dependencies. |
+| M6 | passed | Editable cited flashcards and quizzes, Berlin-day scheduling, review history and transparent topic recall verified. |
+| M7 | in_progress | Index past exam originals by exact saved PDF revision, then add mock exams and revision planning. |
+| M8–M9 | pending | Select slices after verified dependencies. |
 
 ## Durable session ledger (append/update every checkpoint)
 
@@ -196,3 +197,10 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Scheduling and evidence.** `4b2bfb5` on `codex/unilens-m6-schedule` in `/tmp/unilens-m6-schedule` defines cited flashcards, multiple-choice quiz cards, and fixed review intervals of 1, 3, 7, 14 and 30 Berlin calendar days. A missed review is due the next day. Nine scheduling cases passed with the process time zone set to both `America/Los_Angeles` and `Pacific/Auckland`.
 - **Topic estimates.** `3ef3506` on `codex/unilens-m6-mastery` in `/tmp/unilens-m6-mastery` counts the latest recall result per active card in a 30-day window. An estimate needs recent reviews of at least three cards. Display the active, reviewed and remembered counts. The focused scheduling, mastery and locale run passed 13 tests, and strict TypeScript passed. The estimator's API mount and study view integration depend on the storage and reader branches.
 - **Resume.** Study persistence, migration 0017 and recovery tests are in `/tmp/unilens-m6-storage` on `codex/unilens-m6-storage`. The browser workflow is in `/tmp/unilens-m6-study-ui` on `codex/unilens-m6-study-ui`. Review retry and ownership behavior, then rehearse migration and backup, mount the topic estimates, and exercise the full workflow with Chromium. M6 remains in progress.
+
+### 2026-12-05 · M6 Study, review history and recall estimates integrated
+
+- **Recovered and passed.** Recreated the missing temporary worktrees from Git. The recovered contract `4b2bfb5`, mastery `3ef3506` and `16efa3e`, storage `2b6c9ee`, `9064792` and `af1e9d4`, and reader `117c36b` and `bb501ed` were integrated in `/tmp/unilens-m6-integration` on `codex/unilens-m6-integrate`. `1e12240` mounted recall estimates and `4eaa620` added the recall and mobile browser assertions. Cited flashcards and quiz cards support editing, review, archive and restore. [Study guide](docs/STUDY.md).
+- **Review and recovery.** Independent review checked tenant scoping, source verification, the atomic review insert and schedule trigger, backup compatibility and retry history. The course deletion confirmation now describes the affected Study records. With Node 24.13.0 and pnpm 11.25.0, frozen installation and pre-migration checks passed on a new synthetic database. Verified backups before and after migration 0017 preserved the same original PDF. Native Wrangler verified card edits, server-graded quizzes, idempotent concurrent review, and recall counts that exclude superseded question content while preserving history.
+- **Checks.** The focused API, backup, scheduling, mastery, and locale run passed 73. Final `pnpm test` passed 171 with one Windows-only skip. Strict TypeScript/Vite passed. Chromium passed 40 of 41 scenarios in the full run, including the mock Study workflow with lost-response retry, quote navigation, archive, recall changes and the 390 px check. The existing per-IP signup allowance was exhausted in the workspace scenario. That scenario passed on its own with the normal limiter enabled.
+- **Next.** M7.1 indexes authorized past exams from ready uploaded PDF revisions. Preserve page, revision and source provenance, and show when the saved original becomes unavailable. Then add mock exam rubrics, topic gaps and revision planning.
