@@ -1,6 +1,6 @@
 # Current status
 
-The December 2026 roadmap checkpoints cover the UniLens rebrand and local Linux runner. The device observations below identify their respective environments. See the [roadmap ledger](../PLANS.md) for commands, results and remaining checks.
+The December 2026 local checkpoint covers the UniLens rebrand, Linux runner, original PDF Library, grounded study tools, translation, exam preparation and Concepts. The device observations below identify their respective environments. [Local release checkpoint](RELEASE_READINESS.md) · [Roadmap ledger](../PLANS.md)
 
 ## Product
 

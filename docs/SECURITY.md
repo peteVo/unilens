@@ -14,13 +14,15 @@
 - Service worker caches app-shell assets only; API routes bypass it. Private records and provider keys are not stored in browser offline caches. Notification suppression stores only account/event identifiers in localStorage.
 - Read-only MCP tokens are random, stored hashed, expire after 30 days, and can all be revoked in Settings. No cookie or RWTH password must be copied into an AI client.
 - Secrets, local database files, generated test results and build output are ignored by Git.
-- The Windows local runner checks only its configured account and keeps seven verified online SQLite backups. These contain private records and matching session/feed secrets; the installer restricts the local operations folder to the Windows user and SYSTEM. UniLens does not encrypt these backups at rest. Full-disk loss is outside local backup protection; see LOCAL_USE.md.
+- The Linux and Windows local runner checks its configured account and keeps seven verified online SQLite backups. These contain private records and matching session/feed secrets in plaintext. Local operations files use owner-only permissions on Linux and the Windows user and SYSTEM have access on Windows. The recovery guide covers separate storage for disk-loss protection. [Local operation](LOCAL_USE.md)
 
 ## Still required for public release
 
 The local course assistant uses only the fixed loopback Ollama endpoint and operator-configured local model. Material writes, listing and question context require the current account; course ownership is checked. Uploads are bounded and duplicate text is not stored twice in the same module. Material URLs remain validated HTTP(S) links and are never fetched by the assistant. Source text is untrusted model input; the assistant has no tools, mutable actions or automatic university access. Generated quotations must exactly occur in the selected excerpts and citation identifiers must match. This does not prove a generated interpretation is correct. See ASSISTANT.md for storage, retrieval and recovery limits.
 
 A focused internal local-pilot review checked ownership, input limits, source handling, browser headers, keyboard navigation and dependency advisories. The production dependency audit reported zero known advisories on 17 October 2026. Skip navigation, dialog naming, navigation state and mobile Escape handling were improved. This is not independent penetration testing or a complete screen-reader audit.
+
+On 5 December 2026, the local release check exercised session and origin controls, read-only MCP scope, ownership of both endpoints of a concept relation, citation snapshots and recovery with synthetic records. The registry audit reported zero known advisories for the updated resolved lockfile. [Local release checkpoint](RELEASE_READINESS.md)
 
 Email ownership verification, secure account/data deletion, deployed resource/abuse limits beyond login, operational alerts, remote backups/restore, a review of dependency vulnerabilities, and independent penetration/security testing. Account creation currently does not verify email ownership. Lost passwords without a previously saved recovery key have no self-service recovery path. The app is a tested development MVP, not a completed identity service.
 
