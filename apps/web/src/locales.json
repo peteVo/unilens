@@ -1355,9 +1355,9 @@
     "de": "Kurs löschen",
     "vi": "Xóa môn học"
   },
-  "Delete course and its study cards and reviews? Tasks and calendar events will remain without a course.": {
-    "de": "Kurs sowie seine Lernkarten und Wiederholungen löschen? Aufgaben und Kalendereinträge bleiben ohne Kurszuordnung erhalten.",
-    "vi": "Xóa môn học cùng các thẻ và lượt ôn tập? Bài tập và sự kiện lịch vẫn được giữ nhưng không còn gắn với môn."
+  "Delete this course, its study cards and reviews, saved exams, and concept relations? Tasks and calendar events will remain without a course.": {
+    "de": "Diesen Kurs samt Lernkarten und Wiederholungen, gespeicherten Prüfungen und Themenbeziehungen löschen? Aufgaben und Kalendereinträge bleiben ohne Kurszuordnung erhalten.",
+    "vi": "Xóa môn học cùng thẻ học, lượt ôn tập, đề thi đã lưu và liên hệ giữa các chủ đề? Bài tập và sự kiện lịch vẫn được giữ và sẽ bỏ liên kết với môn học."
   },
   "Delete item": {
     "de": "Eintrag löschen",
@@ -3434,5 +3434,229 @@
   "{0} unanswered": {
     "de": "{0} unbeantwortet",
     "vi": "{0} chưa trả lời"
+  },
+  "Actions": {
+    "de": "Aktionen",
+    "vi": "Thao tác"
+  },
+  "Add a module before linking concepts.": {
+    "de": "Füge zuerst ein Modul hinzu, bevor du Konzepte verknüpfst.",
+    "vi": "Thêm học phần trước khi liên kết khái niệm."
+  },
+  "Add a relation": {
+    "de": "Beziehung hinzufügen",
+    "vi": "Thêm liên hệ"
+  },
+  "All confidence levels": {
+    "de": "Alle Konfidenzstufen",
+    "vi": "Mọi mức độ tin cậy"
+  },
+  "Choose two different topics.": {
+    "de": "Wähle zwei unterschiedliche Themen.",
+    "vi": "Chọn hai chủ đề khác nhau."
+  },
+  "Concept map with {0} topics and {1} relations.": {
+    "de": "Konzeptkarte mit {0} Themen und {1} Beziehungen.",
+    "vi": "Bản đồ khái niệm với {0} chủ đề và {1} liên hệ."
+  },
+  "Concept module": {
+    "de": "Konzeptmodul",
+    "vi": "Học phần khái niệm"
+  },
+  "Concept relation deleted.": {
+    "de": "Konzeptbeziehung gelöscht.",
+    "vi": "Đã xóa liên hệ khái niệm."
+  },
+  "Concept relation saved.": {
+    "de": "Konzeptbeziehung gespeichert.",
+    "vi": "Đã lưu liên hệ khái niệm."
+  },
+  "Concept relation updated.": {
+    "de": "Konzeptbeziehung aktualisiert.",
+    "vi": "Đã cập nhật liên hệ khái niệm."
+  },
+  "Concept relations": {
+    "de": "Konzeptbeziehungen",
+    "vi": "Liên hệ khái niệm"
+  },
+  "Concept relations could not be loaded.": {
+    "de": "Konzeptbeziehungen konnten nicht geladen werden.",
+    "vi": "Không thể tải liên hệ khái niệm."
+  },
+  "Confidence": {
+    "de": "Konfidenz",
+    "vi": "Độ tin cậy"
+  },
+  "Create a Study card with a cited source before linking concepts.": {
+    "de": "Erstelle eine Lernkarte mit zitierter Quelle, bevor du Konzepte verknüpfst.",
+    "vi": "Tạo thẻ học có nguồn trích dẫn trước khi liên kết khái niệm."
+  },
+  "Delete relation {0} to {1}": {
+    "de": "Beziehung {0} zu {1} löschen",
+    "vi": "Xóa liên hệ {0} đến {1}"
+  },
+  "Delete this concept relation?": {
+    "de": "Diese Konzeptbeziehung löschen?",
+    "vi": "Xóa liên hệ khái niệm này?"
+  },
+  "Edit relation": {
+    "de": "Beziehung bearbeiten",
+    "vi": "Sửa liên hệ"
+  },
+  "Edit relation {0} to {1}": {
+    "de": "Beziehung {0} zu {1} bearbeiten",
+    "vi": "Sửa liên hệ {0} đến {1}"
+  },
+  "Evidence": {
+    "de": "Beleg",
+    "vi": "Bằng chứng"
+  },
+  "Evidence card": {
+    "de": "Belegkarte",
+    "vi": "Thẻ bằng chứng"
+  },
+  "From topic": {
+    "de": "Von Thema",
+    "vi": "Từ chủ đề"
+  },
+  "High": {
+    "de": "Hoch",
+    "vi": "Cao"
+  },
+  "Include all modules": {
+    "de": "Alle Module einbeziehen",
+    "vi": "Bao gồm mọi học phần"
+  },
+  "Loading concept relations…": {
+    "de": "Konzeptbeziehungen werden geladen…",
+    "vi": "Đang tải liên hệ khái niệm…"
+  },
+  "Loading study evidence…": {
+    "de": "Lernbelege werden geladen…",
+    "vi": "Đang tải bằng chứng học tập…"
+  },
+  "Low": {
+    "de": "Niedrig",
+    "vi": "Thấp"
+  },
+  "Medium": {
+    "de": "Mittel",
+    "vi": "Trung bình"
+  },
+  "New concept relation": {
+    "de": "Neue Konzeptbeziehung",
+    "vi": "Liên hệ khái niệm mới"
+  },
+  "No concept relations yet. Link two topics below.": {
+    "de": "Noch keine Konzeptbeziehungen. Verknüpfe unten zwei Themen.",
+    "vi": "Chưa có liên hệ khái niệm. Liên kết hai chủ đề bên dưới."
+  },
+  "No relations match these filters.": {
+    "de": "Keine Beziehungen entsprechen diesen Filtern.",
+    "vi": "Không có liên hệ nào khớp bộ lọc."
+  },
+  "Prerequisite": {
+    "de": "Voraussetzung",
+    "vi": "Điều kiện tiên quyết"
+  },
+  "Prerequisite arrows point from the foundation topic to the topic that builds on it. Line weight shows confidence; low confidence is dashed.": {
+    "de": "Pfeile für Voraussetzungen zeigen vom Grundlagenthema zum aufbauenden Thema. Die Linienstärke zeigt die Konfidenz; niedrige Konfidenz ist gestrichelt.",
+    "vi": "Mũi tên điều kiện tiên quyết chỉ từ chủ đề nền tảng đến chủ đề xây dựng trên đó. Độ dày nét thể hiện độ tin cậy; độ tin cậy thấp được vẽ nét đứt."
+  },
+  "Related": {
+    "de": "Verwandt",
+    "vi": "Liên quan"
+  },
+  "Relation": {
+    "de": "Beziehung",
+    "vi": "Liên hệ"
+  },
+  "Relation type": {
+    "de": "Beziehungstyp",
+    "vi": "Loại liên hệ"
+  },
+  "Relations": {
+    "de": "Beziehungen",
+    "vi": "Liên hệ"
+  },
+  "Save relation": {
+    "de": "Beziehung speichern",
+    "vi": "Lưu liên hệ"
+  },
+  "Showing relations within and between your modules.": {
+    "de": "Beziehungen innerhalb und zwischen deinen Modulen werden angezeigt.",
+    "vi": "Đang hiển thị các liên hệ trong từng học phần và giữa các học phần."
+  },
+  "Target module": {
+    "de": "Zielmodul",
+    "vi": "Học phần đích"
+  },
+  "Showing relations from {0}.": {
+    "de": "Beziehungen aus {0} werden angezeigt.",
+    "vi": "Đang hiển thị liên hệ từ {0}."
+  },
+  "Showing the first {0} of {1} topics in the map. Filters narrow the view; the relation list below includes every match.": {
+    "de": "Die Karte zeigt die ersten {0} von {1} Themen. Filter grenzen die Ansicht ein; die Beziehungsliste unten enthält alle Treffer.",
+    "vi": "Bản đồ hiển thị {0} trong {1} chủ đề đầu tiên. Bộ lọc thu hẹp chế độ xem; danh sách liên hệ bên dưới gồm mọi kết quả khớp."
+  },
+  "Study evidence cards could not be loaded.": {
+    "de": "Die Lernbelegkarten konnten nicht geladen werden.",
+    "vi": "Không thể tải thẻ bằng chứng học tập."
+  },
+  "The concept relation could not be saved. Try again.": {
+    "de": "Die Konzeptbeziehung konnte nicht gespeichert werden. Versuche es erneut.",
+    "vi": "Không thể lưu liên hệ khái niệm. Hãy thử lại."
+  },
+  "The module or relation is unavailable.": {
+    "de": "Das Modul oder die Beziehung ist nicht verfügbar.",
+    "vi": "Học phần hoặc liên hệ không có sẵn."
+  },
+  "This relation already exists, its evidence is unavailable, or the limit was reached.": {
+    "de": "Diese Beziehung existiert bereits, ihr Beleg ist nicht verfügbar oder das Limit wurde erreicht.",
+    "vi": "Liên hệ này đã tồn tại, bằng chứng không có sẵn hoặc đã đạt giới hạn."
+  },
+  "This relation changed. Reload the concept map before deleting it.": {
+    "de": "Diese Beziehung hat sich geändert. Lade die Konzeptkarte neu, bevor du sie löschst.",
+    "vi": "Liên hệ này đã thay đổi. Tải lại bản đồ khái niệm trước khi xóa."
+  },
+  "This relation changed. Reload the concept map before editing it.": {
+    "de": "Diese Beziehung hat sich geändert. Lade die Konzeptkarte neu, bevor du sie bearbeitest.",
+    "vi": "Liên hệ này đã thay đổi. Tải lại bản đồ khái niệm trước khi sửa."
+  },
+  "To topic": {
+    "de": "Zum Thema",
+    "vi": "Đến chủ đề"
+  },
+  "Unknown module": {
+    "de": "Unbekanntes Modul",
+    "vi": "Học phần không xác định"
+  },
+  "relates to": {
+    "de": "steht in Beziehung zu",
+    "vi": "liên quan đến"
+  },
+  "is a prerequisite for": {
+    "de": "ist Voraussetzung für",
+    "vi": "là kiến thức tiên quyết cho"
+  },
+  "{0}: {1}": {
+    "de": "{0}: {1}",
+    "vi": "{0}: {1}"
+  },
+  "Delete": {
+    "de": "Löschen",
+    "vi": "Xóa"
+  },
+  "Pasted text": {
+    "de": "Eingefügter Text",
+    "vi": "Văn bản đã dán"
+  },
+  "Concepts": {
+    "de": "Konzepte",
+    "vi": "Khái niệm"
+  },
+  "Trace prerequisite and related topics back to their cited evidence.": {
+    "de": "Verfolge Voraussetzungs- und verwandte Themen bis zu ihren zitierten Belegen.",
+    "vi": "Theo dõi các chủ đề điều kiện tiên quyết và liên quan ngược về bằng chứng được trích dẫn."
   }
 }

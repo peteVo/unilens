@@ -2449,3 +2449,137 @@ textarea {
     flex: 1 1 auto;
   }
 }
+.graph-layout {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  max-width: 1100px;
+}
+.graph-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: end;
+}
+.graph-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+  margin: 0;
+}
+.graph-controls .study-module {
+  width: min(100%, 22rem);
+}
+.graph-controls .graph-check {
+  flex-direction: row;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.graph-check input {
+  width: auto;
+}
+.graph-map {
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.graph-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 220px;
+}
+.graph-node circle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.graph-node text {
+  fill: var(--ink);
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+}
+.graph-edge {
+  fill: none;
+}
+.graph-edge.prerequisite {
+  stroke: var(--accent);
+}
+.graph-edge.related {
+  stroke: var(--gold-ink);
+}
+.graph-edge.low {
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.graph-edge.medium {
+  stroke-width: 1.5;
+}
+.graph-edge.high {
+  stroke-width: 2.5;
+}
+.graph-arrow {
+  fill: var(--accent);
+}
+.graph-table-wrap {
+  overflow-x: auto;
+}
+.graph-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.graph-table th,
+.graph-table td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.graph-table th {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.graph-table td {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+.graph-source {
+  margin: 0 0 4px;
+}
+.graph-table q {
+  display: block;
+  margin: 4px 0;
+}
+.graph-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.graph-layout button {
+  min-height: 44px;
+}
+.graph-edit {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.graph-edit h3 {
+  margin: 0;
+}
+@media (max-width: 800px) {
+  .graph-controls label,
+  .graph-controls .study-module {
+    width: 100%;
+    min-width: 0;
+  }
+  .graph-table {
+    min-width: 640px;
+  }
+}

@@ -143,13 +143,30 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preExams = path.join(root, "pre-exams-backups");
     const withoutExams = await createBackup(file, preExams, secrets, new Date("2026-09-30"));
     expect(withoutExams.counts).not.toHaveProperty("past_exams");
-    for (const migration of migrations.filter((name) => name >= "0018_"))
+    for (const migration of migrations.filter((name) => name >= "0018_" && name < "0019_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preExams, fs.readdirSync(preExams)[0]))).toEqual(withoutExams);
     db.prepare(`INSERT INTO past_exams(id,user_id,course_id,document_id,revision_id,page,source_name,
       source_url,sha256,title,sitting_day,provenance_note,created_at,updated_at)
       VALUES ('fixture-exam','u','c','doc','revision',1,'Exercise','',?,'Mock sitting','2026-02-04',
         'Authorized local PDF fixture','2026-10-01T10:00:00.000Z','2026-10-01T10:00:00.000Z')`).run(hash);
+    const preRelations = path.join(root, "pre-relations-backups");
+    const withoutRelations = await createBackup(file, preRelations, secrets, new Date("2026-09-30"));
+    expect(withoutRelations.counts).not.toHaveProperty("study_relations");
+    for (const migration of migrations.filter((name) => name >= "0019_" && name < "0020_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preRelations, fs.readdirSync(preRelations)[0]))).toEqual(withoutRelations);
+    db.prepare(`INSERT INTO study_relations(id,user_id,course_id,from_topic,to_topic,kind,confidence,
+      source_card_id,version,created_at,updated_at)
+      VALUES ('fixture-relation','u','c','Graphs','Traversal','prerequisite','high','fixture-card',3,
+        '2026-10-01T10:00:00.000Z','2026-10-02T10:00:00.000Z')`).run();
+    const preProvenance = path.join(root, "pre-provenance-backups");
+    const withoutProvenance = await createBackup(file, preProvenance, secrets, new Date("2026-09-30"));
+    expect(withoutProvenance.counts.study_relations).toBe(1);
+    for (const migration of migrations.filter((name) => name >= "0020_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preProvenance, fs.readdirSync(preProvenance)[0]))).toEqual(withoutProvenance);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -182,6 +199,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       study_cards: 1,
       study_reviews: 1,
       past_exams: 1,
+      study_relations: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -231,6 +249,13 @@ test("online backups restore data and feed credentials, reject corruption and re
       id: "fixture-exam", user_id: "u", course_id: "c", document_id: "doc", revision_id: "revision",
       page: 1, sha256: hash, title: "Mock sitting", sitting_day: "2026-02-04", version: 1,
       provenance_note: "Authorized local PDF fixture",
+    });
+    expect(restored.prepare("SELECT * FROM study_relations").get()).toMatchObject({
+      id: "fixture-relation", user_id: "u", course_id: "c", target_course_id: "c",
+      from_topic: "Graphs", to_topic: "Traversal", kind: "prerequisite", confidence: "high",
+      source_card_id: "fixture-card", source: JSON.stringify(studySource),
+      source_prompt: studyContent.prompt, source_topic: studyContent.topic,
+      version: 3, created_at: "2026-10-01T10:00:00.000Z", updated_at: "2026-10-02T10:00:00.000Z",
     });
     restored.close();
     const manifestFile = path.join(latest, "manifest.json");

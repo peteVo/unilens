@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  Share2,
   ShieldCheck,
   Unplug,
   X,
@@ -61,6 +62,7 @@ import { Assistant } from "./Assistant";
 import { Library, type LibraryCitation } from "./Library";
 import { Study } from "./Study";
 import { Exams } from "./Exams";
+import { Graph } from "./Graph";
 import type { StudyDraft } from "./StudyEditor";
 import "./styles.css";
 
@@ -88,6 +90,7 @@ type Page =
   | "assistant"
   | "study"
   | "exams"
+  | "graph"
   | "settings";
 const navigation = [
   ["today", LayoutDashboard],
@@ -99,6 +102,7 @@ const navigation = [
   ["assistant", MessageSquare],
   ["study", GraduationCap],
   ["exams", ClipboardCheck],
+  ["graph", Share2],
   ["settings", Settings2],
 ] as const;
 const blank = {
@@ -552,7 +556,7 @@ function App() {
             <X />
           </button>
           <nav aria-label={tx("Main navigation")}>
-            {navigation.filter(([key]) => (key !== "library" && key !== "study" && key !== "exams") || email).map(([key, Icon]) => (
+            {navigation.filter(([key]) => (key !== "library" && key !== "study" && key !== "exams" && key !== "graph") || email).map(([key, Icon]) => (
               <button
                 key={key}
                 aria-current={page === key ? "page" : undefined}
@@ -575,7 +579,7 @@ function App() {
                 }}
               >
                 <Icon size={19} />
-                {key === "study" ? tx("Study") : key === "exams" ? tx("Exams") : t[key]}
+                {key === "study" ? tx("Study") : key === "exams" ? tx("Exams") : key === "graph" ? tx("Concepts") : t[key]}
                 {key === "tasks" && (
                   <span className="nav-count">
                     {
@@ -721,7 +725,7 @@ function App() {
             )}
             <div className="page-heading">
               <div>
-                <h1>{searching ? t.results : page === "study" ? tx("Study") : page === "exams" ? tx("Exams") : t[page]}</h1>
+                <h1>{searching ? t.results : page === "study" ? tx("Study") : page === "exams" ? tx("Exams") : page === "graph" ? tx("Concepts") : t[page]}</h1>
                 {(searching || (page !== "library" && page !== "study")) && <p>
                   {searching
                     ? `“${search.trim()}”`
@@ -740,10 +744,12 @@ function App() {
                             )
                           : page === "exams"
                             ? tx("Index authorized past exams and rehearse with cited quiz questions.")
-                            : tx("One place for the details of your semester.")}
+                            : page === "graph"
+                              ? tx("Trace prerequisite and related topics back to their cited evidence.")
+                              : tx("One place for the details of your semester.")}
                 </p>}
               </div>
-              {(searching || (page !== "assistant" && page !== "settings" && page !== "library" && page !== "study" && page !== "exams")) && (
+              {(searching || (page !== "assistant" && page !== "settings" && page !== "library" && page !== "study" && page !== "exams" && page !== "graph")) && (
                 <button
                   className="primary"
                   disabled={loading}
@@ -1481,6 +1487,9 @@ function App() {
                 {page === "exams" && email && (
                   <Exams key={email} courses={data.courses} openCitation={openLibraryCitation} />
                 )}
+                {page === "graph" && email && (
+                  <Graph key={email} courses={data.courses} openCitation={openLibraryCitation} />
+                )}
                 {page === "settings" && (
                   <div className="settings-layout">
                     <section>
@@ -1987,7 +1996,7 @@ function App() {
                       if (
                         confirm(
                           tx(
-                            "Delete course and its study cards and reviews? Tasks and calendar events will remain without a course.",
+                            "Delete this course, its study cards and reviews, saved exams, and concept relations? Tasks and calendar events will remain without a course.",
                           ),
                         )
                       )

@@ -26,6 +26,11 @@ import {
   type MockExamSubmission,
 } from "../packages/core/mock-exams";
 import {
+  knowledgeGraphRelation,
+  knowledgeGraphWorkspace,
+  type KnowledgeGraphCreate,
+} from "../packages/core/knowledge-graph";
+import {
   studyCard,
   studyCardLimit,
   studyHistory,
@@ -1962,6 +1967,154 @@ describe("cited mock exams", () => {
       expected_version: second.version, archived: true,
     }, owner)).status).toBe(200);
     expect((await build({ ...input, questions: [{ card_id: second.id, points: 2 }] })).status).toBe(409);
+  });
+});
+
+describe("source-linked concept relations", () => {
+  async function graphFixture(owner: string, name = "Graph module") {
+    const course_id = await createCourse(owner, name);
+    const material = await request("/materials", "POST", {
+      course_id, name: name + " source",
+      pages: [{ page: 2, text: "Graph traversal visits every reachable vertex." }],
+    }, owner);
+    expect(material.status).toBe(201);
+    const document_id = (await material.json() as { id: string }).id;
+    const source = {
+      document_id, revision_id: null, name: "untrusted name", page: 2, saved_index: 1,
+      quote: "Graph traversal visits",
+    };
+    const addCard = (topic: string, prompt: string) => request("/study/cards", "POST", {
+      course_id, source, content: { kind: "flashcard", topic, prompt, answer: "Because it does." },
+    }, owner);
+    const first = studyCard.parse(await (await addCard("Graphs", "What is a graph traversal?")).json());
+    const second = studyCard.parse(await (await addCard("Traversal", "Which vertex comes first?")).json());
+    const input: KnowledgeGraphCreate = {
+      course_id, from_topic: "Graphs", to_topic: "Traversal", kind: "prerequisite",
+      confidence: "high", source_card_id: first.id,
+    };
+    const add = (value: Partial<KnowledgeGraphCreate> = {}, cookie = owner) =>
+      request("/graph/relations", "POST", { ...input, ...value }, cookie);
+    return { course_id, source, first, second, input, add };
+  }
+
+  it("scopes relations to the owner and course, keeps saved citations, and versions edits", async () => {
+    const owner = await account();
+    const other = await account("other-graph@example.test");
+    const { course_id, source, first, input, add } = await graphFixture(owner);
+    const otherCourse = await createCourse(other, "Outsider graph");
+    expect((await request("/graph?course_id=" + course_id)).status).toBe(401);
+    expect((await request("/graph?course_id=" + course_id, "GET", undefined, other)).status).toBe(404);
+    expect((await request("/graph?all=0", "GET", undefined, owner)).status).toBe(400);
+    expect(knowledgeGraphWorkspace.parse(await (await request("/graph?all=1", "GET", undefined, owner)).json()).relations)
+      .toEqual([]);
+    expect((await add({}, other)).status).toBe(404);
+    expect((await add({ course_id: otherCourse }, other)).status).toBe(409);
+    expect((await add({ source_card_id: crypto.randomUUID() })).status).toBe(409);
+    expect((await request("/graph/relations", "POST", input, owner, "https://other.example.test")).status).toBe(403);
+
+    const created = knowledgeGraphRelation.parse(await (await add()).json());
+    expect(created).toMatchObject({
+      course_id, target_course_id: course_id, from_topic: "Graphs", to_topic: "Traversal",
+      kind: "prerequisite", confidence: "high",
+      source_card_id: first.id, source_prompt: "What is a graph traversal?", source_topic: "Graphs",
+      source: { ...source, name: "Graph module source" }, version: 1,
+    });
+    expect((await add()).status).toBe(409);
+    expect(knowledgeGraphWorkspace.parse(await (await request("/graph?course_id=" + course_id, "GET", undefined, owner)).json()).relations)
+      .toEqual([created]);
+
+    const route = `/graph/relations/${created.id}`;
+    expect((await request(route, "PATCH", { expected_version: 1, kind: "related", confidence: "low" }, other)).status).toBe(404);
+    expect((await request(route, "PATCH", { expected_version: 2, kind: "related", confidence: "low" }, owner)).status).toBe(409);
+    const duplicateKind = knowledgeGraphRelation.parse(await (await add({ kind: "related" })).json());
+    const conflict = await request(route, "PATCH", { expected_version: 1, kind: "related", confidence: "low" }, owner);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ error: "This concept relation already exists." });
+    expect((await request(`/graph/relations/${duplicateKind.id}?version=1`, "DELETE", undefined, owner)).status).toBe(204);
+
+    const cardEdit = await request(`/study/cards/${first.id}`, "PATCH", {
+      expected_version: first.version,
+      source: { ...first.source, quote: "every reachable vertex" },
+      content: { ...first.content, topic: "Trees", prompt: "What is a rooted tree?" },
+    }, owner);
+    expect(cardEdit.status).toBe(200);
+    expect(studyCard.parse(await cardEdit.json()).source.quote).toBe("every reachable vertex");
+    const afterCardEdit = await request("/graph?course_id=" + course_id, "GET", undefined, owner);
+    expect(knowledgeGraphWorkspace.parse(await afterCardEdit.json()).relations).toEqual([created]);
+
+    const edited = knowledgeGraphRelation.parse(
+      await (await request(route, "PATCH", { expected_version: 1, kind: "related", confidence: "low" }, owner)).json(),
+    );
+    expect(edited).toMatchObject({ kind: "related", confidence: "low", version: 2, source: created.source });
+    expect((await request(route + "?version=1", "DELETE", undefined, owner)).status).toBe(409);
+    expect((await request(route + "?version=2", "DELETE", undefined, other)).status).toBe(404);
+    expect((await request(route + "?version=2", "DELETE", undefined, owner)).status).toBe(204);
+
+    await add();
+    const second = await graphFixture(owner, "Second graph module");
+    await second.add();
+    const all = knowledgeGraphWorkspace.parse(await (await request("/graph?all=1", "GET", undefined, owner)).json());
+    expect(all.relations.map(({ course_id: id }) => id).sort()).toEqual([course_id, second.course_id].sort());
+    expect(knowledgeGraphWorkspace.parse(await (await request("/graph?course_id=" + course_id, "GET", undefined, owner)).json())
+      .relations).toHaveLength(1);
+  });
+
+  it("requires ownership of both endpoints and keeps cross-module links behind opt-in", async () => {
+    const owner = await account();
+    const outsider = await account("other-target@example.test");
+    const otherOwnerCourse = await createCourse(outsider, "Unrelated module");
+    const { course_id, add } = await graphFixture(owner);
+    const target = await createCourse(owner, "Related module");
+    const anotherTarget = await createCourse(owner, "Another related module");
+    const list = async (query: string, cookie = owner) => knowledgeGraphWorkspace.parse(
+      await (await request("/graph?" + query, "GET", undefined, cookie)).json(),
+    ).relations;
+
+    expect((await add({ target_course_id: otherOwnerCourse })).status).toBe(404);
+    const sameModule = knowledgeGraphRelation.parse(await (await add()).json());
+    const linked = await Promise.all([target, anotherTarget].map((target_course_id) => add({ target_course_id })));
+    expect(linked.map(({ status }) => status)).toEqual([201, 201]);
+    const [cross, anotherCross] = await Promise.all(linked.map(async (response) =>
+      knowledgeGraphRelation.parse(await response.json())));
+    expect(cross).toMatchObject({ course_id, target_course_id: target, source: sameModule.source });
+    expect(anotherCross).toMatchObject({ course_id, target_course_id: anotherTarget, source: sameModule.source });
+    expect((await add({ target_course_id: target })).status).toBe(409);
+    expect(await list("course_id=" + course_id)).toEqual([sameModule]);
+    expect(await list("course_id=" + target)).toEqual([]);
+    expect(await list("all=1", outsider)).toEqual([]);
+    expect(await list("all=1")).toEqual(expect.arrayContaining([sameModule, cross, anotherCross]));
+    expect((await request(`/graph/relations/${cross.id}?version=1`, "DELETE", undefined, outsider)).status).toBe(404);
+    expect((await request("/courses/" + target, "DELETE", undefined, owner)).ok).toBe(true);
+    expect(await list("all=1")).toEqual(expect.arrayContaining([sameModule, anotherCross]));
+    expect(await list("all=1")).toHaveLength(2);
+  });
+
+  it("caps relations at the account limit and rejects archived evidence", async () => {
+    const owner = await account();
+    const { course_id, first, add } = await graphFixture(owner);
+    expect((await add({ from_topic: "Archived", to_topic: "Evidence" }, owner)).status).toBe(201);
+    const archived = studyCard.parse(await (await request(`/study/cards/${first.id}/archive`, "POST", {
+      expected_version: first.version, archived: true,
+    }, owner)).json());
+    expect((await add({ from_topic: "More", to_topic: "Evidence" })).status).toBe(409);
+    await request(`/study/cards/${first.id}/archive`, "POST", {
+      expected_version: archived.version, archived: false,
+    }, owner);
+    expect((await add({ from_topic: "More", to_topic: "Evidence" })).status).toBe(201);
+
+    const userId = String(sqlite.prepare("SELECT user_id FROM study_cards WHERE id=?").get(first.id)?.user_id);
+    const insert = sqlite.prepare(
+      `INSERT INTO study_relations(id,user_id,course_id,target_course_id,from_topic,to_topic,kind,confidence,
+         source_card_id,source,source_prompt,source_topic,version,created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)`,
+    );
+    const now = new Date().toISOString();
+    for (let index = 0; index < 198; index++)
+      insert.run(crypto.randomUUID(), userId, course_id, course_id, `Topic ${index}`, `Target ${index}`,
+        "related", "low", first.id, JSON.stringify(first.source), first.content.prompt, first.content.topic, now, now);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM study_relations").get()?.n).toBe(200);
+    expect((await add({ from_topic: "Last", to_topic: "Slot" })).status).toBe(409);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM study_relations").get()?.n).toBe(200);
   });
 });
 

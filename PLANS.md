@@ -48,8 +48,8 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 | M5 | passed | Exact exercise matches, local hints, worked explanations and feedback verified with synthetic evidence. |
 | M6 | passed | Editable cited flashcards and quizzes, Berlin-day scheduling, review history and transparent topic recall verified. |
 | M7 | done | Past exams are indexed by exact saved PDF revision with availability, editing and archive; mock exams are server-graded with topic rubrics and gap-based revision planning. |
-| M8 | in_progress | Source-linked concept and prerequisite relations with editing, filtering and an accessible alternative view. |
-| M9 | pending | Release-readiness checks after M8. |
+| M8 | passed | Source-linked concepts, explicit cross-module scope and accessible list verified with synthetic data. |
+| M9 | in_progress | Resolve dependency advisories, rerun regression checks and record local release evidence and external gates. |
 
 ## Durable session ledger (append/update every checkpoint)
 
@@ -218,3 +218,10 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **UI review.** Impeccable review at 1440 and 390 px fixed stacked checkboxes and radio choices, tight result headings and focus scrolling under the sticky top bar. The mechanical detector reported no findings in the new UI; its 76 remaining advisories and warnings are pre-existing elsewhere in the stylesheet. EN/DE/VI keys are complete and `Exams.tsx` is now covered by the literal-key check.
 - **Checks.** `pnpm test` passed 176 with one non-Windows skip; strict TypeScript and the production build passed. Chromium passed the new Exams scenario and the Study regression scenario.
 - **Next.** M8 knowledge graph.
+
+### 2026-12-05 · M8 Concepts verified and integrated
+
+- **Recovery.** The incoming implementation was preserved as `6ae5c90` on `codex/unilens-m8-verify`. Verified integration `d5636cc` combines the source and target module contract, graph scoping, accessible relation table and provenance changes. All 15 incoming modified paths matched the checkpoint before integration. The 18 resulting paths on `master` matched the verified candidate byte for byte.
+- **Migration and recovery.** Preserved the original 0019 migration. Native local Wrangler applied 0020 over synthetic data and retained the original relation ID, module, version and citation. The rehearsal verified explicit cross-module scope and the saved evidence after editing the linked Study card. `pnpm local --backup` verified both snapshots. Separate recovery copies passed integrity and foreign-key checks and retained the expected schemas and relations. No personal database was migrated.
+- **Checks.** With Node 24.13.0 and pnpm 11.25.0, frozen install and `pnpm build` passed. `pnpm test` passed 181 tests with one Windows-only skip after allowing native loopback and PDF subprocesses. `PLAYWRIGHT_CHANNEL=chromium GOBBLER_TEST_PORT=5273 pnpm test:e2e --reporter=line` passed all 43 scenarios, including the mocked Concepts browser flow at 390 px and exact citation navigation. API checks cover tenant ownership, unauthorized origins, duplicate updates and scope deletion. Native Windows and hosted CI for this checkpoint remain unverified.
+- **Next.** The first M9 `pnpm audit` reported 30 advisories on the M8 lockfile. Dependency updates are isolated in `/tmp/unilens-m9-readiness` on `codex/unilens-m9-readiness`. Recheck advisories and run the complete suite against the resolved dependency set, then record security, accessibility, performance and local recovery evidence against the release scope.
