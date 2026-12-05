@@ -156,9 +156,16 @@ test("Study saves a cited card, retries reviews idempotently and shows source an
   await expect(page.getByText("Incorrect answer", { exact: true })).toBeVisible();
   await expect(page.getByText("Correct choice · Perspective projection", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close review" }).click();
+  const mastery = page.getByRole("region", { name: "Topic recall estimates" });
+  await expect(mastery.getByText("Reviewed 2 of 2 active cards. Remembered 1.")).toBeVisible();
+  await expect(mastery.getByText("More reviews needed for an estimate.")).toBeVisible();
+  await expect(mastery.getByText("Recent recall estimate", { exact: false })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 840 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("button", { name: "Active cards" }).click();
   await cardRow(improvedPrompt).getByRole("button", { name: "Archive study card" }).click();
   await expect(cardRow(improvedPrompt)).toHaveCount(0);
+  await expect(mastery.getByText("Reviewed 1 of 1 active cards. Remembered 0.")).toBeVisible();
   await page.getByRole("button", { name: "Archived cards" }).click();
   await cardRow(improvedPrompt).getByRole("button", { name: "Review history" }).click();
   await expect(page.getByText("Remembered", { exact: true })).toBeVisible();
