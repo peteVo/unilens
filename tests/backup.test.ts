@@ -119,11 +119,27 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preOcr = path.join(root, "pre-ocr-backups");
     const withoutOcr = await createBackup(file, preOcr, secrets, new Date("2026-09-30"));
     expect(withoutOcr.counts).not.toHaveProperty("library_page_ocr");
-    for (const migration of migrations.filter((name) => name >= "0016_"))
+    for (const migration of migrations.filter((name) => name >= "0016_" && name < "0017_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preOcr, fs.readdirSync(preOcr)[0]))).toEqual(withoutOcr);
     db.prepare(`INSERT INTO library_page_ocr(revision_id,user_id,page,text,partial)
       VALUES ('revision','u',1,'Text aus einem Scan',1)`).run();
+    const preStudy = path.join(root, "pre-study-backups");
+    const withoutStudy = await createBackup(file, preStudy, secrets, new Date("2026-09-30"));
+    expect(withoutStudy.counts).not.toHaveProperty("study_cards");
+    expect(withoutStudy.counts).not.toHaveProperty("study_reviews");
+    for (const migration of migrations.filter((name) => name >= "0017_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preStudy, fs.readdirSync(preStudy)[0]))).toEqual(withoutStudy);
+    const studySource = {
+      document_id: "m", revision_id: null, name: "Notes", page: 3, saved_index: 1, quote: "TCP uses acknowledgements.",
+    };
+    const studyContent = { kind: "flashcard", topic: "Networks", prompt: "What confirms receipt?", answer: "Acknowledgements" };
+    db.prepare(`INSERT INTO study_cards(id,user_id,course_id,source,content,due_day,created_at,updated_at)
+      VALUES ('fixture-card','u','c',?,?,'2026-10-01','2026-10-01T10:00:00.000Z','2026-10-01T10:00:00.000Z')`)
+      .run(JSON.stringify(studySource), JSON.stringify(studyContent));
+    db.prepare(`INSERT INTO study_reviews(id,card_id,user_id,course_id,expected_version,outcome,reviewed_at,review_day,due_day,box,interval_days)
+      VALUES ('fixture-review','fixture-card','u','c',1,'remembered','2026-10-01T10:30:00.000Z','2026-10-01','2026-10-02',1,1)`).run();
     for (let day = 1; day <= 8; day++)
       await createBackup(
         file,
@@ -153,6 +169,8 @@ test("online backups restore data and feed credentials, reject corruption and re
       assistant_external_attempts: 1,
       library_page_translations: 1,
       library_page_ocr: 1,
+      study_cards: 1,
+      study_reviews: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
@@ -190,6 +208,14 @@ test("online backups restore data and feed credentials, reject corruption and re
     expect(restored.prepare("SELECT * FROM library_page_ocr").get()).toMatchObject({
       revision_id: "revision", user_id: "u", page: 1, text: "Text aus einem Scan", partial: 1,
     });
+    expect(restored.prepare("SELECT * FROM study_cards").get()).toMatchObject({
+      id: "fixture-card", user_id: "u", course_id: "c", box: 1, version: 2, content_version: 1, due_day: "2026-10-02",
+      source: JSON.stringify(studySource), content: JSON.stringify(studyContent),
+    });
+    expect(restored.prepare("SELECT * FROM study_reviews").get()).toMatchObject({
+      id: "fixture-review", card_id: "fixture-card", user_id: "u", course_id: "c", expected_version: 1,
+      outcome: "remembered", review_day: "2026-10-01", due_day: "2026-10-02",
+    });
     restored.close();
     const manifestFile = path.join(latest, "manifest.json");
     const manifest = fs.readFileSync(manifestFile, "utf8");
@@ -197,6 +223,10 @@ test("online backups restore data and feed credentials, reject corruption and re
     delete missingAttemptCount.counts.assistant_external_attempts;
     fs.writeFileSync(manifestFile, JSON.stringify(missingAttemptCount));
     await expect(verifyBackup(latest)).rejects.toThrow("Backup manifest is missing assistant_external_attempts");
+    const missingReviewCount = JSON.parse(manifest);
+    delete missingReviewCount.counts.study_reviews;
+    fs.writeFileSync(manifestFile, JSON.stringify(missingReviewCount));
+    await expect(verifyBackup(latest)).rejects.toThrow("Backup manifest is missing study_reviews");
     fs.writeFileSync(manifestFile, manifest);
     await expect(
       createBackup(

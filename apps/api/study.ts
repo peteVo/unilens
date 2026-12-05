@@ -126,10 +126,15 @@ study.patch("/cards/:id", async (c) => {
   const source = verified ?? (sameEvidence(current.source, input.source) ? current.source : null);
   if (!source) return c.json({ error: "The study source is unavailable or has changed." }, 409);
 
+  const contentChanged = JSON.stringify({ ...input.content, topic: "" }) !==
+    JSON.stringify({ ...current.content, topic: "" });
+  const now = new Date();
   const row = await db.prepare(
-    `UPDATE study_cards SET source=?,content=?,version=version+1,updated_at=?
-     WHERE id=? AND user_id=? AND version=? RETURNING ${cardFields}`,
-  ).bind(JSON.stringify(source), JSON.stringify(input.content), new Date().toISOString(),
+    `UPDATE study_cards SET source=?1,content=?2,version=version+1,updated_at=?3,
+       content_version=CASE WHEN ?4 THEN version+1 ELSE content_version END,
+       box=CASE WHEN ?4 THEN 0 ELSE box END,due_day=CASE WHEN ?4 THEN ?5 ELSE due_day END
+     WHERE id=?6 AND user_id=?7 AND version=?8 RETURNING ${cardFields}`,
+  ).bind(JSON.stringify(source), JSON.stringify(input.content), now.toISOString(), Number(contentChanged), berlinDay(now),
     id, user, input.expected_version).first<CardRow>();
   if (!row) return c.json({ error: "Study card has changed." }, 409);
   return c.json(decodeCard(row));

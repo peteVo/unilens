@@ -7,6 +7,7 @@ CREATE TABLE study_cards (
   box INTEGER NOT NULL DEFAULT 0 CHECK(box BETWEEN 0 AND 5),
   due_day TEXT NOT NULL CHECK(length(due_day)=10),
   version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),
+  content_version INTEGER NOT NULL DEFAULT 1 CHECK(content_version BETWEEN 1 AND version),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)),
