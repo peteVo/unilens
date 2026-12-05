@@ -13,6 +13,7 @@ import type { ExternalCourseInput } from "../../../packages/core/external-course
 import { MaterialDates } from "./MaterialDates";
 import { ExerciseMatch } from "./ExerciseMatch";
 import type { LibraryCitation } from "./Library";
+import type { StudyDraft } from "./StudyEditor";
 import type { Item } from "../../../packages/core/index";
 import { scheduleKind } from "../../../packages/core/schedule";
 type FileIssue = {
@@ -33,6 +34,7 @@ export function Assistant({
   review,
   showSources,
   openCitation,
+  openStudy,
 }: {
   courses: Course[];
   items: Item[];
@@ -42,6 +44,7 @@ export function Assistant({
   review: (candidate: MaterialCandidate & { target_id?: string }) => void;
   showSources: () => void;
   openCitation: (courseId: string, citation: LibraryCitation) => void;
+  openStudy: (draft: StudyDraft) => void;
 }) {
   const tx = useText();
   const [course, setCourse] = useState(""),
@@ -439,7 +442,7 @@ export function Assistant({
         <details className="material-upload assistant-exercise">
           <summary>{tx("Practice an exercise")}</summary>
           {selectedCourse ? <ExerciseMatch key={course} courseId={course} language={language}
-            openCitation={(citation) => openCitation(course, citation)} />
+            openCitation={(citation) => openCitation(course, citation)} openStudy={openStudy} />
             : <p>{tx("Choose a module to match an exercise.")}</p>}
         </details>
       </section>

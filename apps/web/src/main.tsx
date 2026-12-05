@@ -15,6 +15,7 @@ import {
   CircleAlert,
   Clock3,
   ExternalLink,
+  GraduationCap,
   LayoutDashboard,
   ListTodo,
   LoaderCircle,
@@ -57,6 +58,8 @@ import { Restore } from "./Restore";
 import { MaterialDates } from "./MaterialDates";
 import { Assistant } from "./Assistant";
 import { Library, type LibraryCitation } from "./Library";
+import { Study } from "./Study";
+import type { StudyDraft } from "./StudyEditor";
 import "./styles.css";
 
 async function api<T = Record<string, any>>(
@@ -81,6 +84,7 @@ type Page =
   | "sources"
   | "library"
   | "assistant"
+  | "study"
   | "settings";
 const navigation = [
   ["today", LayoutDashboard],
@@ -90,6 +94,7 @@ const navigation = [
   ["library", LibraryIcon],
   ["sources", Unplug],
   ["assistant", MessageSquare],
+  ["study", GraduationCap],
   ["settings", Settings2],
 ] as const;
 const blank = {
@@ -133,6 +138,7 @@ function App() {
   const [selectedSource, setSelectedSource] = useState("");
   const [libraryModule, setLibraryModule] = useState("");
   const [libraryCitation, setLibraryCitation] = useState<LibraryCitation>();
+  const [studyDraft, setStudyDraft] = useState<(StudyDraft & { owner: string })>();
   const searching = Boolean(search.trim());
   const dialog = useRef<HTMLDialogElement>(null),
     previousFocus = useRef<HTMLElement | null>(null);
@@ -142,6 +148,13 @@ function App() {
   const tx = (text: string, ...values: unknown[]) =>
     translate(prefs.language, text, ...values);
   const reminderError = useReminders(email, data);
+  function openLibraryCitation(courseId: string, citation: LibraryCitation) {
+    setStudyDraft(undefined);
+    setLibraryModule(courseId);
+    setLibraryCitation(citation);
+    setPage("library");
+    requestAnimationFrame(() => document.getElementById("main")?.focus());
+  }
   const urgentChange = (change: Change) =>
     Number(
       change.kind === "deadline_earlier" &&
@@ -535,13 +548,14 @@ function App() {
             <X />
           </button>
           <nav aria-label={tx("Main navigation")}>
-            {navigation.filter(([key]) => key !== "library" || email).map(([key, Icon]) => (
+            {navigation.filter(([key]) => (key !== "library" && key !== "study") || email).map(([key, Icon]) => (
               <button
                 key={key}
                 aria-current={page === key ? "page" : undefined}
                 className={page === key ? "active" : ""}
                 onClick={() => {
                   setPage(key);
+                  setStudyDraft(undefined);
                   if (key === "library") {
                     setLibraryModule("");
                     setLibraryCitation(undefined);
@@ -557,7 +571,7 @@ function App() {
                 }}
               >
                 <Icon size={19} />
-                {t[key]}
+                {key === "study" ? tx("Study") : t[key]}
                 {key === "tasks" && (
                   <span className="nav-count">
                     {
@@ -703,8 +717,8 @@ function App() {
             )}
             <div className="page-heading">
               <div>
-                <h1>{searching ? t.results : t[page]}</h1>
-                {(searching || page !== "library") && <p>
+                <h1>{searching ? t.results : page === "study" ? tx("Study") : t[page]}</h1>
+                {(searching || (page !== "library" && page !== "study")) && <p>
                   {searching
                     ? `“${search.trim()}”`
                     : page === "today"
@@ -723,7 +737,7 @@ function App() {
                           : tx("One place for the details of your semester.")}
                 </p>}
               </div>
-              {(searching || (page !== "assistant" && page !== "settings" && page !== "library")) && (
+              {(searching || (page !== "assistant" && page !== "settings" && page !== "library" && page !== "study")) && (
                 <button
                   className="primary"
                   disabled={loading}
@@ -1442,15 +1456,21 @@ function App() {
                     request={api}
                     review={(d) => reviewDocument(d, d)}
                     showSources={() => setPage("sources")}
-                    openCitation={(courseId, citation) => {
-                      setLibraryModule(courseId);
-                      setLibraryCitation(citation);
-                      setPage("library");
-                      requestAnimationFrame(() =>
-                        document.getElementById("main")?.focus(),
-                      );
+                    openCitation={openLibraryCitation}
+                    openStudy={(draft) => {
+                      setStudyDraft({ ...draft, owner: email });
+                      setPage("study");
+                      requestAnimationFrame(() => document.getElementById("main")?.focus());
                     }}
                   />
+                )}
+                {page === "study" && email && (
+                  <Study key={email} courses={data.courses}
+                    draft={studyDraft?.owner === email ? studyDraft : undefined}
+                    openCitation={openLibraryCitation} openPractice={() => {
+                      setStudyDraft(undefined);
+                      setPage("assistant");
+                    }} />
                 )}
                 {page === "settings" && (
                   <div className="settings-layout">
@@ -1958,7 +1978,7 @@ function App() {
                       if (
                         confirm(
                           tx(
-                            "Delete course? Its tasks will remain without a course.",
+                            "Delete course and its study cards and reviews? Tasks and calendar events will remain without a course.",
                           ),
                         )
                       )
