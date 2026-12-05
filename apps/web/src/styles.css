@@ -2002,6 +2002,17 @@ textarea {
   border-radius: 7px;
   overflow-wrap: anywhere;
 }
+.study-mastery ul {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.study-mastery li {
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
 .library-translation-languages {
   display: flex;
   flex-wrap: wrap;
