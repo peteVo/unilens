@@ -6,7 +6,9 @@ Primary development machine: ThinkPad X13 running Omarchy (Arch Linux). This doc
 
 Lead reads AGENTS.md, GOAL.md, PLANS.md, README.md, relevant docs and code. Inspect git status --short, git branch --show-current, git remote -v, current commits, PRs if authorized/available, node/pnpm versions, disk/RAM/CPU and existing test ports. Do not print credential-bearing remote URLs or secret values. If dirty, preserve changes and use a separate authorized branch/worktree or stop conflicting edits. Establish baseline with the pinned dependencies and an isolated synthetic test environment; record pre-existing failures. No live university access or provider calls needed.
 
-Default lead: strongest available reasoning model (prefer user's selected GPT-6.2 Sol high if actually available); implementation subagents use available capable models, optionally lighter models for bounded tests/docs. Do not hardcode unavailable model IDs. Keep the lead responsible for architecture, security and final acceptance. If delegation is unsupported, execute the same roles sequentially.
+The lead retains the user-selected model and remains responsible for architecture, security and final acceptance. Every `spawn_agent` call must explicitly set `model: "gpt-6-luna"` and `reasoning_effort: "max"`. This applies to every delegated role and all descendants. Include the same rule in each assignment. Codex supports subagent-only defaults under `[agents]` via `default_subagent_model` and `default_subagent_reasoning_effort`. Explicit arguments are still required.
+
+Check each newly spawned agent's effective model and reasoning effort in available runtime metadata. Report when the runtime omits this information. On resumption, recover commits, worktree changes and outstanding requirements before interrupting active agents with different or unverified settings. Assign only unfinished work to GPT-6 Luna Max. If the requested combination is unavailable or rejected, the lead executes the work sequentially.
 
 ## Roles and ownership
 
