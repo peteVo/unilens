@@ -26,6 +26,7 @@ studyMasteryRoutes.get("/mastery", async (c) => {
        LEFT JOIN study_reviews r ON r.id=(
          SELECT v.id FROM study_reviews v
          WHERE v.card_id=s.id AND v.user_id=s.user_id AND v.course_id=s.course_id
+           AND v.expected_version>=s.content_version
          ORDER BY v.reviewed_at DESC,v.expected_version DESC,v.id DESC LIMIT 1
        ) AND r.card_id=s.id AND r.user_id=s.user_id AND r.course_id=s.course_id
        WHERE s.user_id=? AND s.course_id=? AND s.archived=0
