@@ -123,6 +123,11 @@ async function account(email = "one@example.test") {
   expect(r.status).toBe(200);
   return r.headers.get("set-cookie")!.split(";")[0];
 }
+async function createCourse(cookie: string, name: string) {
+  const response = await request("/courses", "POST", { name }, cookie);
+  expect(response.status).toBe(201);
+  return (await response.json() as { id: string }).id;
+}
 const item = {
   title: "Proof sheet",
   kind: "assignment",
@@ -1385,12 +1390,6 @@ describe("private PDF library", () => {
     expect((await request(`/library/documents/${upload.document_id}`, "DELETE", undefined, owner)).status).toBe(200);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM library_annotations").get()?.n).toBe(0);
   });
-
-  async function createCourse(cookie: string, name: string) {
-    const response = await request("/courses", "POST", { name }, cookie);
-    expect(response.status).toBe(201);
-    return (await response.json() as { id: string }).id;
-  }
 
   it("preserves immutable originals across staged retries, revisions, tenant boundaries and deletes", async () => {
     const owner = await account();
