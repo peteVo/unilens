@@ -69,14 +69,24 @@ test("workspace search opens hidden work, actions, modules and sources without c
   await expect(
     page.getByText("PERSONAL WORKSPACE", { exact: true }),
   ).toBeVisible();
-  await page
+  const tasks = page
     .getByRole("navigation")
-    .getByRole("button", { name: "Tasks & deadlines" })
-    .click();
-  await expect(page.locator(".task-row")).toHaveCount(0);
-  await page.keyboard.press("/");
+    .getByRole("button", { name: "Tasks & deadlines" });
+  await tasks.click();
+  await expect(page.getByRole("main")).toBeFocused();
+  // Press the shortcut before navigation's next animation frame.
+  await tasks.evaluate((button) => {
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a navigation button");
+    button.focus();
+    button.click();
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }),
+    );
+    return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
   const search = page.getByRole("searchbox");
   await expect(search).toBeFocused();
+  await expect(page.locator(".task-row")).toHaveCount(0);
   await search.fill("routing NET26");
   await expect(
     page.getByRole("heading", { name: "Search results" }),

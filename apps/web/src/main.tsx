@@ -573,9 +573,12 @@ function App() {
                   setSelectedAction("");
                   setCourseFilter("");
                   setTypeFilter("assignment");
-                  requestAnimationFrame(() =>
-                    document.getElementById("main")?.focus(),
-                  );
+                  const focusAtNavigation = document.activeElement;
+                  requestAnimationFrame(() => {
+                    const active = document.activeElement;
+                    if (active === focusAtNavigation || active === document.body)
+                      document.getElementById("main")?.focus();
+                  });
                 }}
               >
                 <Icon size={19} />

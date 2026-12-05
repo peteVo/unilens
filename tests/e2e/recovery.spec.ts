@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-test("a saved recovery key restores the workspace through the sign-in screen", async ({
+test("a saved recovery key restores the workspace through the sign-in screen", { tag: "@isolated-auth" }, async ({
   page,
   request,
   baseURL,
@@ -7,10 +7,11 @@ test("a saved recovery key restores the workspace through the sign-in screen", a
   const email = `recovery-${Date.now()}@example.test`,
     password = "a-local-test-password-123",
     next = "a-recovered-password-456";
-  await request.post("/api/auth/register", {
+  const registration = await request.post("/api/auth/register", {
     headers: { Origin: new URL(baseURL!).origin },
     data: { email, password },
   });
+  expect(registration.status()).toBe(200);
   await page.goto("/");
   await page
     .locator(".demo-strip")
@@ -71,9 +72,14 @@ test("a saved recovery key restores the workspace through the sign-in screen", a
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password · at least 12 characters").fill(next);
   await page.getByLabel("Recovery key", { exact: true }).fill(key);
+  const recovered = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/auth/recover") && response.request().method() === "POST",
+  );
   await page
     .getByRole("button", { name: "Reset password and sign in" })
     .click();
+  expect((await recovered).status()).toBe(200);
   await expect(
     page.getByText("PERSONAL WORKSPACE", { exact: true }),
   ).toBeVisible();

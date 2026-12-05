@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-test("personal workspace persists tasks, imports, completion and preferences", async ({
+test("personal workspace persists tasks, imports, completion and preferences", { tag: "@isolated-auth" }, async ({
   page,
 }) => {
   await page.goto("/");
@@ -22,9 +22,14 @@ test("personal workspace persists tasks, imports, completion and preferences", a
   await page
     .getByLabel("Password · at least 12 characters")
     .fill("a-local-test-password-123");
+  const registered = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/auth/register") && response.request().method() === "POST",
+  );
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
+  expect((await registered).status()).toBe(200);
   await expect(
     page.getByText("PERSONAL WORKSPACE", { exact: true }),
   ).toBeVisible();

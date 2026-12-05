@@ -49,7 +49,7 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 | M6 | passed | Editable cited flashcards and quizzes, Berlin-day scheduling, review history and transparent topic recall verified. |
 | M7 | done | Past exams are indexed by exact saved PDF revision with availability, editing and archive; mock exams are server-graded with topic rubrics and gap-based revision planning. |
 | M8 | passed | Source-linked concepts, explicit cross-module scope and accessible list verified with synthetic data. |
-| M9 | passed | Local release verified on Linux. Hosted CI, physical Windows and public release checks remain open. |
+| M9 | passed | Local release verified on Linux. The hosted matrix covers Ubuntu and Windows; physical Windows and public release checks remain open. |
 
 ## Durable session ledger (append/update every checkpoint)
 
@@ -233,4 +233,9 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Recovery.** In `/tmp/unilens-m9-rollback`, the actual pre-upgrade app at `6ae5c90` passed `pnpm build`, signed in with the restored 0019 snapshot and opened the original relation and citation through the native Worker. A copy of the verified backup and its matching synthetic secrets supplied the restored workspace.
 - **Accessibility and performance.** The browser suite exercised keyboard navigation, dialogs and Escape, narrow layouts and locale workflows. A separate Chromium fixture with 200 relations exposed all table rows, capped the diagram at 20 topics and accepted keyboard activation on the last row at 1440 and 390 px. Median activation-to-table times across five mocked runs per width were 98 and 113 ms. Vite's chunk-size advisory remains for the 742.45 kB initial JavaScript bundle, which gzips to 222.60 kB.
 - **Delegation.** `412ea95` requires GPT-6 Luna Max in every explicit subagent spawn, including descendants. The documented subagent-only defaults were set and passed Codex CLI strict configuration validation. The lead recovered the completed agent work and had no unfinished assignment to reassign.
-- **Remaining evidence.** The checked-in CI matrix covers Windows and Ubuntu, with no hosted run for these local commits. Physical Windows, actual model quality and notifications, independent security and screen-reader testing, deployment and real university integration remain separate. No personal data, remote refs or deployed services changed during this checkpoint.
+- **Remaining evidence.** Hosted CI had yet to run at the local checkpoint. Physical Windows, actual model quality and notifications, independent security and screen-reader testing, deployment and real university integration remain separate. No personal data, remote refs or deployed services changed during the local checkpoint.
+
+### 2026-12-05 · Hosted CI follow-up
+
+- The first authorized release push passed the Windows job. The Ubuntu browser trace showed that a deferred navigation focus change could take focus back from the search shortcut. The fix preserves a later focus change while still focusing main content after ordinary navigation. The same-frame regression failed before the fix. After it, three runs each of search and keyboard navigation passed in Chromium. [Initial hosted run](https://github.com/peteVo/unilens/actions/runs/47544920538)
+- Earlier browser traces recorded HTTP 429 on workspace signup and account recovery. The hosted workflow now runs those two flows in a separate invocation, keeping the regular authentication limit. Both groups passed locally in sequence with 41 and 2 Chromium scenarios. The hosted workflow records the updated matrix results. [Checks workflow](https://github.com/peteVo/unilens/actions/workflows/ci.yml)

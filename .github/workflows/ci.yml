@@ -35,7 +35,13 @@ jobs:
         if: runner.os == 'Linux'
       - run: pnpm exec playwright install chromium
         if: runner.os == 'Windows'
-      - run: pnpm test:e2e
+      - name: Run browser regression tests
+        run: pnpm test:e2e --grep-invert '@isolated-auth'
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
+      # Start a fresh local Worker for account flows that share an IP-based limit.
+      - name: Run workspace signup and account recovery
+        run: pnpm test:e2e --grep '@isolated-auth'
         env:
           PLAYWRIGHT_CHANNEL: chromium
       - uses: actions/upload-artifact@v4

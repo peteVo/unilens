@@ -13,7 +13,8 @@ This checkpoint covers UniLens on a single computer, with Ollama optional and ac
 | Area | Evidence on this checkpoint |
 |---|---|
 | Arch Linux / ThinkPad | Node 24.13.0 and pnpm 11.25.0 with a frozen lockfile. Strict TypeScript/Vite, 181 automated tests and 43 Chromium scenarios passed. One Windows-specific test was skipped. Fresh local Wrangler applied all 20 migrations. |
-| Windows | The checked-in workflow targets Windows and Ubuntu with Node 24 and Chromium. Hosted checks on this revision and physical Windows checks remain outstanding. Prior Windows Edge observations remain dated in the [validation history](VALIDATION.md). |
+| Hosted checks | The workflow runs Node 24 and Chromium on Windows and Ubuntu. Workspace signup and recovery use their own local server invocation so they exercise the normal rate limit with a fresh allowance. [Checks workflow](https://github.com/peteVo/unilens/actions/workflows/ci.yml) |
+| Windows hardware | Physical Windows checks remain outstanding. Prior Windows Edge observations remain dated in the [validation history](VALIDATION.md). |
 | Dependencies | The first registry audit found 30 advisories. Updates to Hono, the MCP SDK, Vitest, Wrangler and its peer types, and compatible transitive fixes reduced the resolved lockfile to zero known advisories. `pnpm peers check` passed. |
 | Security and privacy | Internal review checked session middleware, origin checks, module and evidence ownership, cross-module opt-in, read-only MCP scope, bounded inputs and backup integrity. API regression tests check foreign-account GET, create, update and delete behavior, wrong-origin writes and preserved citations. [Security boundaries](SECURITY.md) |
 | Accessibility | Chromium covered skip navigation, modal names, mobile Escape, narrow layout and EN/DE/VI workflows. At the 200-relation limit, the named table exposed all rows and the last row's edit control worked by keyboard at 1440 and 390 CSS pixels without whole-page horizontal overflow. |
@@ -28,4 +29,4 @@ A schema rollback uses the matching pre-upgrade application and full backup. Sto
 
 ## Remaining release gates
 
-Public hosting, a hosted CI run for this revision, independent security and screen-reader testing, Windows hardware, real model quality, physical notification delivery and elapsed daily backup rotation require separate evidence. Hosting remains subject to the documented Free-plan CPU limit. University and provider integrations retain their existing consent and coverage limits. [Security](SECURITY.md) · [Free hosting](FREE_HOSTING.md) · [Local acceptance](LOCAL_ACCEPTANCE.md)
+Public hosting, independent security and screen-reader testing, Windows hardware, real model quality, physical notification delivery and elapsed daily backup rotation require separate evidence. Hosting remains subject to the documented Free-plan CPU limit. University and provider integrations retain their existing consent and coverage limits. [Security](SECURITY.md) · [Free hosting](FREE_HOSTING.md) · [Local acceptance](LOCAL_ACCEPTANCE.md)
