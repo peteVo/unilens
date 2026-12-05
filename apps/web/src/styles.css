@@ -428,6 +428,7 @@ main {
   padding: 0 40px;
   max-width: 1440px;
   margin: 0 auto;
+  scroll-margin-top: 88px;
 }
 .demo-strip {
   display: flex;
@@ -2280,4 +2281,171 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
+}
+.exams-layout {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  max-width: 1000px;
+}
+.exams-sections {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.exams-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.exam-list,
+.mock-card-list,
+.mock-topic-list,
+.mock-result-list,
+.mock-plan-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.exam-list > li,
+.mock-result-list > li {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.exam-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.exam-list-heading h3 {
+  margin: 0;
+}
+.exam-list .field-row,
+.mock-question .field-row,
+.mock-card-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.exam-edit {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.mock-question-list {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.mock-question {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.mock-question legend {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+.mock-question p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.mock-question label,
+.mock-card-list label {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  padding-block: 8px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.mock-question input,
+.mock-card-list input {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 4px;
+}
+.mock-card-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.mock-card-list > li > label:first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.mock-card-list > li > label:first-child span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mock-points {
+  display: grid;
+  gap: 4px;
+}
+.mock-points input {
+  width: 5rem;
+}
+.mock-card-actions {
+  display: flex;
+}
+.exam-score {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.mock-result h3 {
+  margin: 20px 0 0;
+}
+.mock-topic-list > li,
+.mock-plan-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.mock-plan-list > li {
+  justify-content: flex-start;
+}
+.mock-plan-list time {
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .exam-list-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .exam-list .field-row button,
+  .mock-question .field-row button {
+    flex: 1 1 auto;
+  }
 }

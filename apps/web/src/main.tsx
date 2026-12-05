@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  ClipboardCheck,
   Clock3,
   ExternalLink,
   GraduationCap,
@@ -59,6 +60,7 @@ import { MaterialDates } from "./MaterialDates";
 import { Assistant } from "./Assistant";
 import { Library, type LibraryCitation } from "./Library";
 import { Study } from "./Study";
+import { Exams } from "./Exams";
 import type { StudyDraft } from "./StudyEditor";
 import "./styles.css";
 
@@ -85,6 +87,7 @@ type Page =
   | "library"
   | "assistant"
   | "study"
+  | "exams"
   | "settings";
 const navigation = [
   ["today", LayoutDashboard],
@@ -95,6 +98,7 @@ const navigation = [
   ["sources", Unplug],
   ["assistant", MessageSquare],
   ["study", GraduationCap],
+  ["exams", ClipboardCheck],
   ["settings", Settings2],
 ] as const;
 const blank = {
@@ -548,7 +552,7 @@ function App() {
             <X />
           </button>
           <nav aria-label={tx("Main navigation")}>
-            {navigation.filter(([key]) => (key !== "library" && key !== "study") || email).map(([key, Icon]) => (
+            {navigation.filter(([key]) => (key !== "library" && key !== "study" && key !== "exams") || email).map(([key, Icon]) => (
               <button
                 key={key}
                 aria-current={page === key ? "page" : undefined}
@@ -571,7 +575,7 @@ function App() {
                 }}
               >
                 <Icon size={19} />
-                {key === "study" ? tx("Study") : t[key]}
+                {key === "study" ? tx("Study") : key === "exams" ? tx("Exams") : t[key]}
                 {key === "tasks" && (
                   <span className="nav-count">
                     {
@@ -717,7 +721,7 @@ function App() {
             )}
             <div className="page-heading">
               <div>
-                <h1>{searching ? t.results : page === "study" ? tx("Study") : t[page]}</h1>
+                <h1>{searching ? t.results : page === "study" ? tx("Study") : page === "exams" ? tx("Exams") : t[page]}</h1>
                 {(searching || (page !== "library" && page !== "study")) && <p>
                   {searching
                     ? `“${search.trim()}”`
@@ -734,10 +738,12 @@ function App() {
                           ? tx(
                               "Know what was checked, and what still needs your attention.",
                             )
-                          : tx("One place for the details of your semester.")}
+                          : page === "exams"
+                            ? tx("Index authorized past exams and rehearse with cited quiz questions.")
+                            : tx("One place for the details of your semester.")}
                 </p>}
               </div>
-              {(searching || (page !== "assistant" && page !== "settings" && page !== "library" && page !== "study")) && (
+              {(searching || (page !== "assistant" && page !== "settings" && page !== "library" && page !== "study" && page !== "exams")) && (
                 <button
                   className="primary"
                   disabled={loading}
@@ -1471,6 +1477,9 @@ function App() {
                       setStudyDraft(undefined);
                       setPage("assistant");
                     }} />
+                )}
+                {page === "exams" && email && (
+                  <Exams key={email} courses={data.courses} openCitation={openLibraryCitation} />
                 )}
                 {page === "settings" && (
                   <div className="settings-layout">

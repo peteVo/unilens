@@ -15,6 +15,57 @@ export type MockQuestionSnapshot = z.infer<typeof mockQuestionSnapshot>;
 export type MockAnswers = z.infer<typeof mockAnswers>;
 export type TopicRubric = { topic: string; earned: number; possible: number };
 
+const questionFields = studyQuizContent.shape;
+const questionCard = z.object({
+  card_id: z.string().uuid(),
+  points: z.number().int().min(1).max(20),
+});
+export const mockExamBuildInput = z.object({
+  course_id: z.string().min(1).max(100),
+  questions: z.array(questionCard).min(1).max(mockQuestionLimit),
+}).refine(({ questions }) => new Set(questions.map(({ card_id }) => card_id)).size === questions.length);
+export const mockExamQuestion = z.object({
+  card_id: z.string().uuid(),
+  version: z.number().int().positive(),
+  points: z.number().int().min(1).max(20),
+  topic: questionFields.topic,
+  prompt: questionFields.prompt,
+  choices: questionFields.choices,
+  source: libraryPageEvidence,
+});
+export const mockExamBuildResult = z.object({
+  questions: z.array(mockExamQuestion).min(1).max(mockQuestionLimit),
+});
+export const mockExamSubmission = z.object({
+  course_id: z.string().min(1).max(100),
+  questions: z.array(mockExamQuestion).min(1).max(mockQuestionLimit),
+  answers: mockAnswers,
+}).refine(({ questions, answers }) => questions.length === answers.length);
+export const mockExamTopic = z.object({
+  topic: z.string().min(1).max(80),
+  earned: z.number().int().nonnegative(),
+  possible: z.number().int().positive(),
+});
+export const mockExamItem = z.object({
+  card_id: z.string().uuid(),
+  choice: z.number().int().min(0).max(3).nullable(),
+  correct_choice: z.number().int().min(0).max(3),
+  earned: z.number().int().nonnegative(),
+  possible: z.number().int().positive(),
+});
+export const mockExamResult = z.object({
+  earned: z.number().int().nonnegative(),
+  possible: z.number().int().positive(),
+  unanswered: z.number().int().nonnegative(),
+  topics: z.array(mockExamTopic).max(mockQuestionLimit),
+  items: z.array(mockExamItem).min(1).max(mockQuestionLimit),
+});
+export type MockExamBuildInput = z.infer<typeof mockExamBuildInput>;
+export type MockExamQuestion = z.infer<typeof mockExamQuestion>;
+export type MockExamBuildResult = z.infer<typeof mockExamBuildResult>;
+export type MockExamSubmission = z.infer<typeof mockExamSubmission>;
+export type MockExamResult = z.infer<typeof mockExamResult>;
+
 function topicKey(topic: string) {
   return normalizeSearch(topic).trim().replace(/\s+/gu, " ") || topic;
 }

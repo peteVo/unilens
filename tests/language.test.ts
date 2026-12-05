@@ -45,6 +45,7 @@ it("routes visible app text through the catalogue and checks literal translation
     "ReminderSettings.tsx",
     "Restore.tsx",
     "Assistant.tsx",
+    "Exams.tsx",
     "Library.tsx",
     "LibraryReader.tsx",
     "PdfAnnotations.tsx",

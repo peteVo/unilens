@@ -47,8 +47,9 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 | M4 | passed | Local paired translation, image-only page recognition and page-mapped PDF export verified with synthetic fixtures. |
 | M5 | passed | Exact exercise matches, local hints, worked explanations and feedback verified with synthetic evidence. |
 | M6 | passed | Editable cited flashcards and quizzes, Berlin-day scheduling, review history and transparent topic recall verified. |
-| M7 | in_progress | Index past exam originals by exact saved PDF revision, then add mock exams and revision planning. |
-| M8–M9 | pending | Select slices after verified dependencies. |
+| M7 | done | Past exams are indexed by exact saved PDF revision with availability, editing and archive; mock exams are server-graded with topic rubrics and gap-based revision planning. |
+| M8 | in_progress | Source-linked concept and prerequisite relations with editing, filtering and an accessible alternative view. |
+| M9 | pending | Release-readiness checks after M8. |
 
 ## Durable session ledger (append/update every checkpoint)
 
@@ -209,3 +210,11 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 
 - **Past-exam index.** Shared contract `8700b61` is in `/tmp/unilens-m7-index` on `codex/unilens-m7-index`. Storage work is in `/tmp/unilens-m7-index-api` on `codex/unilens-m7-index-api`, starting with checkpoint `44645d2`. Reader work is in `/tmp/unilens-m7-index-ui` on `codex/unilens-m7-index-ui`. Review the tenant and exact-revision checks, verify migration 0018 and backups on synthetic data, and exercise the index in Chromium.
 - **Rubric rules.** `739cc65` in `/tmp/unilens-m7-mock-rubric` on `codex/unilens-m7-mock-rubric` scores weighted quiz answers, keeps unanswered items explicit, and proposes dates before the exam based on observed topic gaps. With Node 24 and `TZ=Pacific/Auckland`, the rubric and Berlin scheduling run passed 11 tests. Strict TypeScript passed. The mock session, rubric editor and revision-plan workflow still need wiring and verification.
+
+### 2026-12-05 · M7 past exams, mock exams and revision planning complete
+
+- **Past exams.** The Exams page indexes an authorized past exam from an exact uploaded PDF revision, keeping page, fingerprint, provenance note, optional sitting date and original availability. Entries can be edited or archived; the account index is capped at 100. The API is tenant-scoped and migration 0018 is additive.
+- **Mock exams.** Active quiz cards become a weighted mock exam of up to 30 questions. The server grades the answers against the current card versions and returns per-question results, explicit unanswered items and topic rubrics. A revision plan rotates through the largest observed topic gaps before a chosen date and makes no exam-content predictions.
+- **UI review.** Impeccable review at 1440 and 390 px fixed stacked checkboxes and radio choices, tight result headings and focus scrolling under the sticky top bar. The mechanical detector reported no findings in the new UI; its 76 remaining advisories and warnings are pre-existing elsewhere in the stylesheet. EN/DE/VI keys are complete and `Exams.tsx` is now covered by the literal-key check.
+- **Checks.** `pnpm test` passed 176 with one non-Windows skip; strict TypeScript and the production build passed. Chromium passed the new Exams scenario and the Study regression scenario.
+- **Next.** M8 knowledge graph.

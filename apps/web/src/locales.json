@@ -3134,5 +3134,305 @@
   "This PDF could not be opened.": {
     "de": "Dieses PDF konnte nicht geöffnet werden.",
     "vi": "Không thể mở PDF này."
+  },
+  "Exams": {
+    "de": "Prüfungen",
+    "vi": "Kỳ thi"
+  },
+  "Index authorized past exams and rehearse with cited quiz questions.": {
+    "de": "Indexiere freigegebene vergangene Prüfungen und übe mit zitierten Quizfragen.",
+    "vi": "Đánh chỉ mục đề thi cũ được phép và luyện tập với câu hỏi trắc nghiệm có trích dẫn."
+  },
+  "Add a past exam": {
+    "de": "Vergangene Prüfung hinzufügen",
+    "vi": "Thêm đề thi cũ"
+  },
+  "Answer every question you can. Unanswered questions remain explicit in the rubric.": {
+    "de": "Beantworte alle Fragen, die du kannst. Unbeantwortete Fragen bleiben in der Auswertung ausdrücklich offen.",
+    "vi": "Trả lời mọi câu hỏi có thể. Câu chưa trả lời vẫn được ghi rõ trong bảng đánh giá."
+  },
+  "Archive past exam": {
+    "de": "Vergangene Prüfung archivieren",
+    "vi": "Lưu trữ đề thi cũ"
+  },
+  "Archived": {
+    "de": "Archiviert",
+    "vi": "Đã lưu trữ"
+  },
+  "Build mock exam": {
+    "de": "Probeklausur erstellen",
+    "vi": "Tạo bài thi thử"
+  },
+  "Building mock exam…": {
+    "de": "Probeklausur wird erstellt…",
+    "vi": "Đang tạo bài thi thử…"
+  },
+  "Cancel mock exam": {
+    "de": "Probeklausur abbrechen",
+    "vi": "Hủy bài thi thử"
+  },
+  "Choose a module to prepare for its exams.": {
+    "de": "Wähle ein Modul, um dich auf seine Prüfungen vorzubereiten.",
+    "vi": "Chọn một học phần để chuẩn bị cho kỳ thi của học phần đó."
+  },
+  "Choose a page inside the original PDF and check the sitting date.": {
+    "de": "Wähle eine Seite im Original-PDF und prüfe das Prüfungsdatum.",
+    "vi": "Chọn một trang trong PDF gốc và kiểm tra ngày thi."
+  },
+  "Choose an exam date after today.": {
+    "de": "Wähle ein Prüfungsdatum nach heute.",
+    "vi": "Chọn ngày thi sau hôm nay."
+  },
+  "Choose the quiz cards to include. Each question can carry a point weight from 1 to 20.": {
+    "de": "Wähle die Quizkarten aus. Jede Frage kann mit 1 bis 20 Punkten gewichtet werden.",
+    "vi": "Chọn các thẻ trắc nghiệm. Mỗi câu hỏi có thể có trọng số từ 1 đến 20 điểm."
+  },
+  "Clear answer": {
+    "de": "Antwort löschen",
+    "vi": "Xóa câu trả lời"
+  },
+  "Correct": {
+    "de": "Richtig",
+    "vi": "Đúng"
+  },
+  "Create at least one quiz card in Study before building a mock exam.": {
+    "de": "Erstelle vor der Probeklausur mindestens eine Quizkarte in Lernen.",
+    "vi": "Tạo ít nhất một thẻ trắc nghiệm trong Ôn tập trước khi tạo bài thi thử."
+  },
+  "Edit past exam": {
+    "de": "Vergangene Prüfung bearbeiten",
+    "vi": "Sửa đề thi cũ"
+  },
+  "Exam date": {
+    "de": "Prüfungsdatum",
+    "vi": "Ngày thi"
+  },
+  "Exam module": {
+    "de": "Prüfungsmodul",
+    "vi": "Học phần thi"
+  },
+  "Exam title": {
+    "de": "Prüfungstitel",
+    "vi": "Tiêu đề đề thi"
+  },
+  "Grading mock exam…": {
+    "de": "Probeklausur wird bewertet…",
+    "vi": "Đang chấm bài thi thử…"
+  },
+  "Import a PDF in the Library before indexing a past exam.": {
+    "de": "Importiere zuerst ein PDF in der Bibliothek, bevor du eine vergangene Prüfung indexierst.",
+    "vi": "Nhập một PDF vào Thư viện trước khi đánh chỉ mục đề thi cũ."
+  },
+  "Incorrect": {
+    "de": "Falsch",
+    "vi": "Sai"
+  },
+  "Index an authorized past exam from an uploaded original PDF. Every entry keeps its exact revision, page and fingerprint.": {
+    "de": "Indexiere eine freigegebene vergangene Prüfung aus einem hochgeladenen Original-PDF. Jeder Eintrag behält seine genaue Revision, Seite und seinen Fingerabdruck.",
+    "vi": "Đánh chỉ mục đề thi cũ được phép từ PDF gốc đã tải lên. Mỗi mục giữ nguyên bản sửa đổi, trang và dấu vân tay."
+  },
+  "Index past exam": {
+    "de": "Vergangene Prüfung indexieren",
+    "vi": "Đánh chỉ mục đề thi cũ"
+  },
+  "Indexing past exam…": {
+    "de": "Vergangene Prüfung wird indexiert…",
+    "vi": "Đang đánh chỉ mục đề thi cũ…"
+  },
+  "Loading module originals…": {
+    "de": "Moduloriginale werden geladen…",
+    "vi": "Đang tải bản gốc của học phần…"
+  },
+  "Loading past exams…": {
+    "de": "Vergangene Prüfungen werden geladen…",
+    "vi": "Đang tải đề thi cũ…"
+  },
+  "Loading quiz cards…": {
+    "de": "Quizkarten werden geladen…",
+    "vi": "Đang tải thẻ trắc nghiệm…"
+  },
+  "Mock exam": {
+    "de": "Probeklausur",
+    "vi": "Bài thi thử"
+  },
+  "Module originals could not be loaded.": {
+    "de": "Die Moduloriginale konnten nicht geladen werden.",
+    "vi": "Không thể tải bản gốc của học phần."
+  },
+  "No past exams indexed for this module.": {
+    "de": "Für dieses Modul sind keine vergangenen Prüfungen indexiert.",
+    "vi": "Chưa có đề thi cũ nào được đánh chỉ mục cho học phần này."
+  },
+  "No topic gaps remain. Use the saved review schedule in Study.": {
+    "de": "Es bleiben keine Themenlücken. Nutze den gespeicherten Wiederholungsplan in Lernen.",
+    "vi": "Không còn khoảng trống chủ đề. Dùng lịch ôn tập đã lưu trong Ôn tập."
+  },
+  "Not scheduled before the exam: {0}": {
+    "de": "Vor der Prüfung nicht eingeplant: {0}",
+    "vi": "Chưa được lên lịch trước kỳ thi: {0}"
+  },
+  "Open cited source": {
+    "de": "Zitierte Quelle öffnen",
+    "vi": "Mở nguồn được trích dẫn"
+  },
+  "Open original page": {
+    "de": "Originalseite öffnen",
+    "vi": "Mở trang gốc"
+  },
+  "Original PDF revision": {
+    "de": "Revision des Original-PDFs",
+    "vi": "Bản sửa đổi PDF gốc"
+  },
+  "Original available": {
+    "de": "Original verfügbar",
+    "vi": "Bản gốc có sẵn"
+  },
+  "Original unavailable": {
+    "de": "Original nicht verfügbar",
+    "vi": "Bản gốc không có sẵn"
+  },
+  "Page {0}": {
+    "de": "Seite {0}",
+    "vi": "Trang {0}"
+  },
+  "Past exam added to the index.": {
+    "de": "Vergangene Prüfung zum Index hinzugefügt.",
+    "vi": "Đã thêm đề thi cũ vào chỉ mục."
+  },
+  "Past exam archived.": {
+    "de": "Vergangene Prüfung archiviert.",
+    "vi": "Đã lưu trữ đề thi cũ."
+  },
+  "Past exam details saved.": {
+    "de": "Details der vergangenen Prüfung gespeichert.",
+    "vi": "Đã lưu chi tiết đề thi cũ."
+  },
+  "Past exam restored.": {
+    "de": "Vergangene Prüfung wiederhergestellt.",
+    "vi": "Đã khôi phục đề thi cũ."
+  },
+  "Past exams": {
+    "de": "Vergangene Prüfungen",
+    "vi": "Đề thi cũ"
+  },
+  "Past exams could not be loaded.": {
+    "de": "Vergangene Prüfungen konnten nicht geladen werden.",
+    "vi": "Không thể tải đề thi cũ."
+  },
+  "Plan revision": {
+    "de": "Wiederholung planen",
+    "vi": "Lên kế hoạch ôn tập"
+  },
+  "Plan study sessions before the sitting date. The plan uses the topic gaps above and never predicts exam content.": {
+    "de": "Plane Lerneinheiten vor dem Prüfungstermin. Der Plan nutzt die oben genannten Themenlücken und sagt niemals Prüfungsinhalte voraus.",
+    "vi": "Lên lịch các buổi ôn trước ngày thi. Kế hoạch dựa trên khoảng trống chủ đề ở trên và không bao giờ dự đoán nội dung thi."
+  },
+  "Points": {
+    "de": "Punkte",
+    "vi": "Điểm"
+  },
+  "Provenance note": {
+    "de": "Herkunftshinweis",
+    "vi": "Ghi chú nguồn gốc"
+  },
+  "Question results": {
+    "de": "Frageergebnisse",
+    "vi": "Kết quả từng câu"
+  },
+  "Question {0} · {1} points": {
+    "de": "Frage {0} · {1} Punkte",
+    "vi": "Câu {0} · {1} điểm"
+  },
+  "Restore past exam": {
+    "de": "Vergangene Prüfung wiederherstellen",
+    "vi": "Khôi phục đề thi cũ"
+  },
+  "Revision plan": {
+    "de": "Wiederholungsplan",
+    "vi": "Kế hoạch ôn tập"
+  },
+  "Rubric by topic": {
+    "de": "Auswertung nach Thema",
+    "vi": "Bảng đánh giá theo chủ đề"
+  },
+  "Save past exam": {
+    "de": "Vergangene Prüfung speichern",
+    "vi": "Lưu đề thi cũ"
+  },
+  "Score · {0} of {1}": {
+    "de": "Ergebnis · {0} von {1}",
+    "vi": "Điểm · {0} trên {1}"
+  },
+  "Select first 30": {
+    "de": "Erste 30 auswählen",
+    "vi": "Chọn 30 thẻ đầu"
+  },
+  "Sitting date (optional)": {
+    "de": "Prüfungstermin (optional)",
+    "vi": "Ngày thi (không bắt buộc)"
+  },
+  "Sitting date not set": {
+    "de": "Prüfungstermin nicht festgelegt",
+    "vi": "Chưa đặt ngày thi"
+  },
+  "Some quiz cards changed. Reload Study and build the mock exam again.": {
+    "de": "Einige Quizkarten haben sich geändert. Lade Lernen neu und erstelle die Probeklausur erneut.",
+    "vi": "Một số thẻ trắc nghiệm đã thay đổi. Tải lại Ôn tập và tạo lại bài thi thử."
+  },
+  "Start another mock exam": {
+    "de": "Weitere Probeklausur starten",
+    "vi": "Bắt đầu bài thi thử khác"
+  },
+  "Starting page": {
+    "de": "Startseite",
+    "vi": "Trang bắt đầu"
+  },
+  "Study quiz cards could not be loaded.": {
+    "de": "Die Quizkarten aus Lernen konnten nicht geladen werden.",
+    "vi": "Không thể tải thẻ trắc nghiệm từ Ôn tập."
+  },
+  "Submit mock exam": {
+    "de": "Probeklausur abgeben",
+    "vi": "Nộp bài thi thử"
+  },
+  "The mock exam could not be built. Try again.": {
+    "de": "Die Probeklausur konnte nicht erstellt werden. Versuche es erneut.",
+    "vi": "Không thể tạo bài thi thử. Hãy thử lại."
+  },
+  "The mock exam could not be graded. Try again.": {
+    "de": "Die Probeklausur konnte nicht bewertet werden. Versuche es erneut.",
+    "vi": "Không thể chấm bài thi thử. Hãy thử lại."
+  },
+  "The past exam could not be indexed. Try again.": {
+    "de": "Die vergangene Prüfung konnte nicht indexiert werden. Versuche es erneut.",
+    "vi": "Không thể đánh chỉ mục đề thi cũ. Hãy thử lại."
+  },
+  "The selected original is unavailable. Reload the module library.": {
+    "de": "Das ausgewählte Original ist nicht verfügbar. Lade die Modulbibliothek neu.",
+    "vi": "Bản gốc đã chọn không có sẵn. Tải lại thư viện học phần."
+  },
+  "This mock exam changed. Build a new mock exam and try again.": {
+    "de": "Diese Probeklausur hat sich geändert. Erstelle eine neue Probeklausur und versuche es erneut.",
+    "vi": "Bài thi thử này đã thay đổi. Tạo bài thi thử mới và thử lại."
+  },
+  "This revision is already indexed or the past exam index is full.": {
+    "de": "Diese Revision ist bereits indexiert oder der Prüfungsindex ist voll.",
+    "vi": "Bản sửa đổi này đã được đánh chỉ mục hoặc chỉ mục đề thi đã đầy."
+  },
+  "Unanswered": {
+    "de": "Unbeantwortet",
+    "vi": "Chưa trả lời"
+  },
+  "{0} of 30 cards selected": {
+    "de": "{0} von 30 Karten ausgewählt",
+    "vi": "Đã chọn {0} trên 30 thẻ"
+  },
+  "{0} of {1} points": {
+    "de": "{0} von {1} Punkten",
+    "vi": "{0} trên {1} điểm"
+  },
+  "{0} unanswered": {
+    "de": "{0} unbeantwortet",
+    "vi": "{0} chưa trả lời"
   }
 }

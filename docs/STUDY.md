@@ -9,3 +9,13 @@ Edit a card or archive it from Study. Editing its prompt or answer resets its sc
 ## Topic recall
 
 The estimate counts the latest review of each active card about a topic in the last 30 Berlin calendar days. Reviews of earlier question content remain in history. The estimate uses reviews since the last substantive edit and shows a percentage after at least three cards have recent reviews. The reviewed and active counts show how much of the topic is represented. Use them to choose what to revisit.
+
+## Past exams
+
+Open **Exams** and select a module to index an authorized past exam from one of its uploaded PDF revisions. Each entry records the exact revision, starting page, title, optional sitting date and a provenance note. The index shows the saved original's availability; the source button opens the cited page only while that revision remains available. Edit or archive an entry without changing the underlying PDF. An account can index up to 100 past exams per module.
+
+## Mock exams and revision planning
+
+Build a mock exam from the module's active quiz cards, choosing up to 30 questions and a 1–20 point weight for each. The server grades the submitted answers against the cards' current content. Building or grading fails explicitly if a card changed, so the displayed rubric always describes the version that was answered.
+
+The result keeps unanswered questions visible, scores each topic and lists the outcome for every question with its cited source. A revision plan places up to 14 study sessions before a chosen exam date, rotating through the topics with the largest observed gaps. It schedules practice from the result you just received; it does not predict exam content or claim that a topic will appear.

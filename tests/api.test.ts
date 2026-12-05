@@ -20,6 +20,12 @@ import { exerciseGuidanceResult, type ExerciseGuidanceInput } from "../packages/
 import { exerciseMatchResult } from "../packages/core/exercise-tutor";
 import { pastExam, pastExamIndex, pastExamLimit, type PastExamImport } from "../packages/core/past-exams";
 import {
+  mockExamBuildResult,
+  mockExamResult,
+  type MockExamBuildInput,
+  type MockExamSubmission,
+} from "../packages/core/mock-exams";
+import {
   studyCard,
   studyCardLimit,
   studyHistory,
@@ -1860,6 +1866,102 @@ describe("private Study cards and review schedules", () => {
     const contenders = await Promise.all([add(input), add(input)]);
     expect(contenders.map(({ status }) => status).sort()).toEqual([201, 409]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM study_cards").get()?.n).toBe(studyCardLimit);
+  });
+});
+
+describe("cited mock exams", () => {
+  async function examCards(owner: string) {
+    const course_id = await createCourse(owner, "Mock exam module");
+    const material = await request("/materials", "POST", {
+      course_id, name: "Synthetic mock source", pages: [{ page: 4, text: "Mock exam source text about graphs and induction." }],
+    }, owner);
+    expect(material.status).toBe(201);
+    const { id } = await material.json() as { id: string };
+    const source = {
+      document_id: id, revision_id: null, name: "Untrusted name", page: 4, saved_index: 1,
+      quote: "graphs and induction",
+    };
+    const add = (content: Record<string, unknown>, cookie = owner) => request("/study/cards", "POST", {
+      course_id, source, content,
+    }, cookie);
+    const first = studyCard.parse(await (await add({
+      kind: "quiz", topic: "Graphs", prompt: "Which traversal visits neighbours first?",
+      choices: ["Breadth-first search", "Depth-first search"], correct_choice: 0, explanation: "BFS uses a queue.",
+    })).json());
+    const second = studyCard.parse(await (await add({
+      kind: "quiz", topic: "Induction", prompt: "Which step closes an induction proof?",
+      choices: ["The base case", "The inductive step"], correct_choice: 1, explanation: "The inductive step links n to n+1.",
+    })).json());
+    const flashcard = studyCard.parse(await (await add({
+      kind: "flashcard", topic: "Graphs", prompt: "Name a traversal.", answer: "BFS",
+    })).json());
+    return { course_id, first, second, flashcard };
+  }
+
+  it("builds a versioned snapshot, grades it server-side and rejects stale or foreign cards", async () => {
+    const owner = await account();
+    const other = await account("other-mock@example.test");
+    const { course_id, first, second, flashcard } = await examCards(owner);
+    const otherCourse = await createCourse(other, "Outsider mock module");
+    const input: MockExamBuildInput = {
+      course_id, questions: [{ card_id: first.id, points: 4 }, { card_id: second.id, points: 2 }],
+    };
+    const build = (value = input, cookie = owner) => request("/study/mock", "POST", value, cookie);
+    expect((await build(input, "")).status).toBe(401);
+    expect((await build(input, other)).status).toBe(404);
+    expect((await build({ ...input, course_id: otherCourse }, other)).status).toBe(409);
+    expect((await request("/study/mock", "POST", input, owner, "https://other.example.test")).status).toBe(403);
+    expect((await build({ ...input, questions: [{ card_id: flashcard.id, points: 1 }] })).status).toBe(400);
+    expect((await build({ ...input, questions: [{ card_id: first.id, points: 1 }, { card_id: first.id, points: 2 }] })).status).toBe(400);
+    expect((await build({ ...input, questions: [{ card_id: crypto.randomUUID(), points: 1 }] })).status).toBe(409);
+
+    const builtResponse = await build();
+    expect(builtResponse.status).toBe(200);
+    const built = mockExamBuildResult.parse(await builtResponse.json());
+    expect(built.questions).toEqual([
+      expect.objectContaining({
+        card_id: first.id, version: first.version, points: 4, topic: "Graphs",
+        choices: ["Breadth-first search", "Depth-first search"],
+        source: { ...first.source, name: "Synthetic mock source" },
+      }),
+      expect.objectContaining({ card_id: second.id, version: second.version, points: 2, topic: "Induction" }),
+    ]);
+    expect(JSON.stringify(built)).not.toContain("correct_choice");
+    expect(JSON.stringify(built)).not.toContain("explanation");
+
+    const submission: MockExamSubmission = { course_id, questions: built.questions, answers: [0, 0] };
+    const grade = (value = submission, cookie = owner) => request("/study/mock/grade", "POST", value, cookie);
+    expect((await grade(submission, "")).status).toBe(401);
+    expect((await grade(submission, other)).status).toBe(404);
+    expect((await grade({ ...submission, answers: [0, 2] })).status).toBe(400);
+    expect((await grade({ ...submission, answers: [0] })).status).toBe(400);
+    const result = mockExamResult.parse(await (await grade()).json());
+    expect(result).toEqual({
+      earned: 4, possible: 6, unanswered: 0,
+      topics: [{ topic: "Induction", earned: 0, possible: 2 }, { topic: "Graphs", earned: 4, possible: 4 }],
+      items: [
+        { card_id: first.id, choice: 0, correct_choice: 0, earned: 4, possible: 4 },
+        { card_id: second.id, choice: 0, correct_choice: 1, earned: 0, possible: 2 },
+      ],
+    });
+
+    const edited = studyCard.parse(await (await request(`/study/cards/${first.id}`, "PATCH", {
+      expected_version: first.version,
+      source: first.source,
+      content: { ...first.content, prompt: "Which traversal uses a queue?" },
+    }, owner)).json());
+    expect((await grade()).status).toBe(409);
+    const rebuilt = mockExamBuildResult.parse(await (await build({
+      course_id, questions: [{ card_id: edited.id, points: 4 }, { card_id: second.id, points: 2 }],
+    })).json());
+    expect(rebuilt.questions[0]).toMatchObject({ version: edited.version, prompt: "Which traversal uses a queue?" });
+    expect(mockExamResult.parse(await (await grade({ ...submission, questions: rebuilt.questions, answers: [1, null] })).json()))
+      .toMatchObject({ earned: 0, possible: 6, unanswered: 1 });
+
+    expect((await request(`/study/cards/${second.id}/archive`, "POST", {
+      expected_version: second.version, archived: true,
+    }, owner)).status).toBe(200);
+    expect((await build({ ...input, questions: [{ card_id: second.id, points: 2 }] })).status).toBe(409);
   });
 });
 
