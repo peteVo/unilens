@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { studyMastery, type StudyMastery as MasteryResult } from "../../../packages/core/study-mastery";
-import { readBoundedText } from "../../../packages/core/ndjson";
+import { fetchStudy } from "./StudyClient";
 import { useText } from "./text";
 
 export function StudyMastery({ courseId, revision }: { courseId: string; revision: number }) {
@@ -13,24 +13,13 @@ export function StudyMastery({ courseId, revision }: { courseId: string; revisio
     const request = new AbortController();
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
     setFailed(false);
-    void (async () => {
-      try {
-        const response = await fetch("/api/study/mastery?course_id=" + encodeURIComponent(courseId), {
-          cache: "no-store", credentials: "same-origin", redirect: "error", signal,
-        });
-        if (!response.ok) {
-          void response.body?.cancel().catch(() => undefined);
-          throw new Error("Topic estimate unavailable");
-        }
-        let body = "";
-        await readBoundedText(response, 192 * 1024, signal, (chunk) => { body += chunk; });
-        signal.throwIfAborted();
-        const mastery = studyMastery.parse(JSON.parse(body));
+    void fetchStudy("/mastery?course_id=" + encodeURIComponent(courseId), studyMastery, { signal })
+      .then((mastery) => {
         if (!signal.aborted) setResult({ courseId, revision, mastery });
-      } catch {
+      })
+      .catch(() => {
         if (!request.signal.aborted) setFailed(true);
-      }
-    })();
+      });
     return () => request.abort();
   }, [courseId, revision, attempt]);
 

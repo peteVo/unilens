@@ -1662,6 +1662,11 @@ describe("private Study cards and review schedules", () => {
   it("commits one schedule for racing reviews, grades quizzes, and retains history across content edits", async () => {
     const owner = await account();
     const { input, add } = await studyFixture(owner);
+    const masteryPath = "/study/mastery?course_id=" + input.course_id;
+    expect((await request(masteryPath)).status).toBe(401);
+    const outsider = await account("other-mastery@example.test");
+    expect((await request(masteryPath, "GET", undefined, outsider)).status).toBe(404);
+    const readMastery = async () => (await request(masteryPath, "GET", undefined, owner)).json();
     const content = {
       kind: "quiz" as const, topic: "Networks", prompt: "What confirms receipt?",
       choices: ["A timeout", "An acknowledgement"], correct_choice: 1, explanation: "The peer returns an acknowledgement.",
@@ -1694,10 +1699,16 @@ describe("private Study cards and review schedules", () => {
     const rename = { source: card.source, content: { ...content, topic: "Transport" }, expected_version: first.card.version };
     const renamed = studyCard.parse(await (await request(route, "PATCH", rename, owner)).json());
     expect(renamed).toMatchObject({ box: first.card.box, due_day: first.card.due_day, version: first.card.version + 1 });
+    expect(await readMastery()).toMatchObject({ topics: expect.arrayContaining([
+      { topic: "Transport", active_cards: 1, reviewed_cards: 1, remembered_cards: 1, percent: null },
+    ]) });
     const update = { ...rename, content: { ...rename.content, correct_choice: 0 }, expected_version: renamed.version };
     const edited = studyCard.parse(await (await request(route, "PATCH", update, owner)).json());
     expect(edited).toMatchObject({ box: 0, version: renamed.version + 1, due_day: berlinDay(new Date(edited.updated_at)) });
     expect(sqlite.prepare("SELECT content_version FROM study_cards WHERE id=?").get(card.id)?.content_version).toBe(edited.version);
+    expect(await readMastery()).toMatchObject({ topics: expect.arrayContaining([
+      { topic: "Transport", active_cards: 1, reviewed_cards: 0, remembered_cards: 0, percent: null },
+    ]) });
     const latest = studyReviewResult.parse(await (await submit({ ...review, id: crypto.randomUUID(), expected_version: edited.version })).json());
     expect(latest.review).toMatchObject({ choice: 1, outcome: "again", box: 0 });
     const archived = studyCard.parse(await (await request(route + "/archive", "POST", {

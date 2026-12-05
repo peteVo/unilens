@@ -26,7 +26,7 @@ export async function fetchStudy<T>(
     throw new StudyRequestError(response.status);
   }
   let json = "";
-  await readBoundedText(response, path.startsWith("?") ? 8 * 1024 * 1024 : 64 * 1024, signal,
+  await readBoundedText(response, path.startsWith("?") ? 8 * 1024 * 1024 : 192 * 1024, signal,
     (chunk) => { json += chunk; }, new TextDecoder("utf-8", { fatal: true }));
   signal.throwIfAborted();
   return schema.parse(JSON.parse(json));

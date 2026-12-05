@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { berlinDay, type Course } from "../../../packages/core/index";
 import {
   studyCard, studyWorkspace, type StudyCard, type StudyCreateInput, type StudyEditInput, type StudyWorkspace,
@@ -6,6 +6,7 @@ import {
 import type { LibraryCitation } from "./Library";
 import { fetchStudy, formatStudyDay, StudyRequestError } from "./StudyClient";
 import { StudyEditor, type StudyDraft } from "./StudyEditor";
+import { StudyMastery } from "./StudyMastery";
 import { StudyReview, StudyReviewHistory } from "./StudyReview";
 import { useLocale, useText } from "./text";
 
@@ -18,10 +19,9 @@ type StudyProps = {
   draft?: StudyDraft;
   openPractice: () => void;
   openCitation: (courseId: string, citation: LibraryCitation) => void;
-  renderMastery?: (courseId: string, revision: number) => ReactNode;
 };
 
-export function Study({ courses, draft, openPractice, openCitation, renderMastery }: StudyProps) {
+export function Study({ courses, draft, openPractice, openCitation }: StudyProps) {
   const tx = useText();
   const [courseId, setCourseId] = useState(draft?.courseId ?? courses[0]?.id ?? "");
   const [creation, setCreation] = useState(draft);
@@ -37,19 +37,18 @@ export function Study({ courses, draft, openPractice, openCitation, renderMaster
       {courses.some(({ id }) => id === courseId) ? (
         <CourseStudy key={courseId} courseId={courseId} draft={creation?.courseId === courseId ? creation : undefined}
           onDraftClosed={() => setCreation(undefined)} openPractice={openPractice}
-          openCitation={(citation) => openCitation(courseId, citation)} renderMastery={renderMastery} />
+          openCitation={(citation) => openCitation(courseId, citation)} />
       ) : <p>{tx("Choose a module to study its cards.")}</p>}
     </div>
   );
 }
 
-function CourseStudy({ courseId, draft, onDraftClosed, openPractice, openCitation, renderMastery }: {
+function CourseStudy({ courseId, draft, onDraftClosed, openPractice, openCitation }: {
   courseId: string;
   draft?: StudyDraft;
   onDraftClosed: () => void;
   openPractice: () => void;
   openCitation: (citation: LibraryCitation) => void;
-  renderMastery: StudyProps["renderMastery"];
 }) {
   const tx = useText();
   const locale = useLocale();
@@ -205,7 +204,7 @@ function CourseStudy({ courseId, draft, onDraftClosed, openPractice, openCitatio
           </ul>
         ) : !!workspace.cards.length && <p>{tx("No cards in this view.")}</p>}
       </section>
-      {renderMastery?.(courseId, changes)}
+      <StudyMastery courseId={courseId} revision={changes} />
     </>
   );
 }
