@@ -9,11 +9,13 @@ import {
   mockQuestionSnapshot,
   type MockExamQuestion,
 } from "../../packages/core/mock-exams";
-type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
+import { examPrepRoutes, type ExamPrepEnv } from "./exam-prep";
+type Environment = ExamPrepEnv;
 type CardRow = { id: string; version: number; source: string; content: string };
 const fields = "id,version,source,content";
 
 export const mockExams = new Hono<Environment>();
+mockExams.route("/", examPrepRoutes);
 
 function decode(row: CardRow) {
   return {

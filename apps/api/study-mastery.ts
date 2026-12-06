@@ -14,12 +14,12 @@ type LatestReview = { topic: string; review_day: string | null; outcome: StudyOu
 
 export const studyMasteryRoutes = new Hono<Environment>();
 
-studyMasteryRoutes.get("/mastery", async (c) => {
-  const course = studyCourseId.parse(c.req.query("course_id"));
-  const user = c.get("user");
-  const db = c.env.DB;
-  if (!(await db.prepare("SELECT id FROM courses WHERE id=? AND user_id=?").bind(course, user).first()))
-    return c.json({ error: "Course not found." }, 404);
+export async function loadCourseTopicMastery(
+  db: D1Database,
+  user: string,
+  course: string,
+  today = berlinDay(new Date()),
+) {
   const { results } = await db.prepare(
     `SELECT json_extract(s.content,'$.topic') AS topic,r.review_day,r.outcome
        FROM study_cards s
@@ -32,8 +32,17 @@ studyMasteryRoutes.get("/mastery", async (c) => {
        WHERE s.user_id=? AND s.course_id=? AND s.archived=0
        ORDER BY s.created_at,s.id`,
   ).bind(user, course).all<LatestReview>();
-  const topics = estimateTopicMastery(results.map(({ topic, review_day, outcome }) => ({
+  return estimateTopicMastery(results.map(({ topic, review_day, outcome }) => ({
     topic, archived: false, latest_review: review_day && outcome ? { review_day, outcome } : null,
-  })), berlinDay(new Date()));
+  })), today);
+}
+
+studyMasteryRoutes.get("/mastery", async (c) => {
+  const course = studyCourseId.parse(c.req.query("course_id"));
+  const user = c.get("user");
+  const db = c.env.DB;
+  if (!(await db.prepare("SELECT id FROM courses WHERE id=? AND user_id=?").bind(course, user).first()))
+    return c.json({ error: "Course not found." }, 404);
+  const topics = await loadCourseTopicMastery(db, user, course);
   return c.json<StudyMastery>({ window_days: masteryWindowDays, minimum_cards: masteryMinimumCards, topics });
 });
