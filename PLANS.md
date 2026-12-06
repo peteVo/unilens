@@ -34,7 +34,7 @@ This is the proposed development sequence, not a claim of implementation. The le
 4. Review diffs for data migration, authorization, privacy, EN/DE/VI, accessibility, resource use and regressions. No secrets, generated private outputs or personal records in commits.
 5. Commit locally, update ledger and evidence; push/PR only with explicit user authorization. Reconcile CI before claiming passed. Preserve user edits; no force pushes.
 
-## Initial status (2026-12-02)
+## Phase I historical baseline (2026-12-02)
 
 Planning only; GitHub docs were prepared without running application tests. Existing feature claims are from repository documentation and must be revalidated locally. M0–M9 are pending implementation. Repository name change and actual Linux validation are not assumed complete. Known prior blockers: Cloudflare Free CPU limit; no direct approved university OAuth integration; closed-browser background push unimplemented; Windows physical observations and arbitrary OCR/Q&A accuracy not fully verified.
 
@@ -50,6 +50,60 @@ Planning only; GitHub docs were prepared without running application tests. Exis
 | M7 | done | Past exams are indexed by exact saved PDF revision with availability, editing and archive; mock exams are server-graded with topic rubrics and gap-based revision planning. |
 | M8 | passed | Source-linked concepts, explicit cross-module scope and accessible list verified with synthetic data. |
 | M9 | passed | Local release verified on Linux. The hosted matrix covers Ubuntu and Windows; physical Windows and public release checks remain open. |
+
+## Phase II — desktop product and public release (approved 2026-12-06)
+
+M0–M9 are a completed **local MVP scope**, not a public release or proof of real AI quality. The next objective is a published, installable Windows/Linux application, not another developer-only web project. Start M10 after reviewing master `58798e3` and the successful Windows/Ubuntu Checks #65 (https://github.com/peteVo/unilens/actions/runs/47566580725). Preserve the historical ledger below. All M10–M28 are pending at this checkpoint.
+
+### Release train and milestones
+
+| ID | Deliverable | Dependencies | Acceptance gate |
+|---|---|---|---|
+| M10 | Architecture audit and desktop spike | M9 | Verify current baseline and code paths; compare Electron (preferred) with alternatives using a runnable Windows/Linux packaging spike; measure startup, RSS, disk, IPC/loopback boundaries and PDF rendering; ADR records shell/runtime/data migration choice and measurable budgets; no rewrite without evidence. |
+| M11 | Native local backend and storage | M10 | Preserve Hono/core logic using a tested Node runtime and SQLite adapter (or justified equivalent); contract-test D1/SQLite parity, transactions, ownership, schema and concurrency. Managed originals in app data, configurable resource quotas, integrity hashes and crash-safe writes. Migrate legacy Gobbler/UniLens workspace via explicit verified backup/import, preserve IDs/citations/settings/encrypted data, exercise rollback; retain web adapter where practical. |
+| M12 | Desktop shell and lifecycle | M10/M11 contracts | Package frontend/backend; single instance, app-data paths, graceful shutdown, background jobs, file dialogs, tray and native notifications; restrict renderer sandbox, IPC and external links; no developer ports exposed, no arbitrary shell/filesystem access. Installed app smoke on Windows and Linux; existing flows pass. |
+| M13 | First-run onboarding and diagnostics | M11/M12 | Clean install opens GUI, language/local profile setup, automatic migrations/secrets, optional import and skip-AI path; no manual terminal, env files, account with external service or database setup. GUI diagnostics, backup/restore, source and model status; offline academic core tested. |
+| M14 | Integrated AI model manager | M12/M13 | Detect hardware and existing Ollama, offer optional guided/runtime setup, download progress/cancel/resume/removal, integrity/license checks, memory/disk limits and safe local endpoints; no hidden network or model download. GUI cloud BYOK setup with OS-backed secret storage where available and explicit egress consent; deterministic mocks and separately approved real-model tests. CPU-only low-resource fallback; AI can be skipped. |
+| M15 | Desktop installers and updater | M12–M14 | CI builds Windows x64 per-user installer and Linux x86_64 AppImage plus suitable native package; test clean install/launch/uninstall, version-to-version update, data preservation, interrupted migration/recovery. Signed/trusted update metadata and artifacts; test tampering; no auto-update from unsigned/untrusted sources. Document Linux package-manager update channels, SmartScreen/signing barriers, release artifacts and checksums. Produce candidate without public publish unless authorized. |
+| M16 | Scalable document library | M11/M15 | Configurable local limits, managed filesystem and mapped folders, recursive import/watch with clear scope, deduplication/revisions, background resumable indexing, bounded CPU/RAM, safe cancellation/deletion; benchmark realistic multi-semester corpora, prevent path traversal/symlink escape; exact evidence survives restart. |
+| M17 | Persistent advanced retrieval | M16/M14 | Persistent model-versioned embeddings, lexical/vector ranking and reranking, incremental rebuild, multilingual chunking and page/region/notation provenance. Compare against old 16-candidate approach with public/authorized fixture benchmark (recall, citation precision, abstention, latency, disk/RAM); wrong-module/account and injection checks. Real-model evaluation separate from mocks. |
+| M18 | AI study studio | M17 | Generate editable, reviewable cited flashcards, quizzes, summaries and glossaries from selected chapters/lectures; no silent saving, dedupe, batch progress/cancel, robust review history, improved spaced repetition and Anki import/export. Evaluate usefulness, groundedness and import round-trip with real authorized examples. |
+| M19 | Whole-document translation | M16/M17/M14 | Resumable batch jobs, glossary/translation memory, page mapping, original preservation and layout-aware reconstruction with overflow/uncertainty and paired fallback. Test text, scan, multi-column, tables, formulas and diagrams in EN/DE/VI; actual export fidelity visual review, no claim of perfect reconstruction. |
+| M20 | Personal AI tutor | M17/M18 | Persistent module conversations with delete/export, progressive hints, adaptive explanations, visual/handwritten input, exact citations and feedback; no unsupported correctness claims or automatic coursework submission. Benchmark representative real questions and model failures; explicit consent for cloud. |
+| M21 | Intelligent exam preparation | M18/M20 | Extract candidate topics/questions from authorized past exams, generate reviewable cited mock exams, support written-answer rubric feedback, revision plans and uncertainty-aware mastery; validate against representative exams, no exam prediction or guaranteed grades. |
+| M22 | Automatic concept graph | M17/M18 | Propose source-linked concepts/prerequisites, review/merge/reject suggestions, confidence and editability, explicit cross-module opt-in, scalable accessible graph/table and provenance. Evaluate relationship accuracy and graph performance. |
+| M23 | University integration framework | M15; independent after stable contracts | Generic calendar/folder adapters, supported institution configuration, approved Moodle API only with consent, clear stale/partial coverage and revocation. Test with synthetic connectors and documented authorization gate; no SSO bypass, scraped private data or automatic registration/submission. |
+| M24 | Optional private cross-device access | M11/M15/M23 contracts | Keep local desktop authoritative; design reviewed opt-in authenticated HTTPS/private network profile for mobile PWA, trusted proxy, per-device revocation, secure secrets, no public exposure by default. Synthetic sync/reconnect/recovery, notification dedupe/quiet hours, actual phone/desktop check with authorization; no mandatory hosted service. |
+| M25 | Performance, UX and accessibility | M16–M24 as applicable | Consolidated navigation/onboarding, lazy loading, background work scheduling, keyboard/screen-reader usability, high DPI and narrow layouts, theme/i18n completeness. Benchmark startup, RAM, indexing and large libraries against M10 budgets on ThinkPad and representative Windows; disclose failures and regressions. |
+| M26 | Security, privacy and reliability hardening | M11–M25 | Threat model and independent review of IPC, PDF handling, local network, updater trust, secrets, tenant boundaries, AI egress/injection, dependency/license/SBOM, backups and recovery. No release-blocking findings; test tampered packages, corrupt DB, full disk, crashes, cancellation and rollback; independent external review status explicit. |
+| M27 | Distribution and release documentation | M15/M25/M26 | Landing/download page, screenshots, quickstart, support/issue templates, privacy policy, license and third-party notices, changelog, package checksums/signing and release workflow. Prepare WinGet/Flathub/AUR or other channels only where supported; store submission, credentials, signing expense and publication require owner approval. |
+| M28 | Release acceptance and publication candidate | M23–M27 and all required earlier gates | Test actual installer on clean Windows 11 and Linux Ubuntu/Fedora/Arch environments (VM/physical evidence labeled); first-run without developer tools, offline use, GUI AI setup, upgrades/uninstall/restore, real coursework and beta feedback; no unresolved release blockers. Produce reproducible candidate, exact artifact hashes, release checklist and approval request. Public tag/release/store submission only on explicit owner authorization. |
+
+### Release checkpoints
+
+- **Phase A / Desktop Alpha (M10–M15), proposed v0.2.0:** installable on clean Windows and Linux, full academic core with AI optional, automatic migration and backup, verified installer/update paths. Do not delay a useful alpha for advanced learning features. Unsigned local test builds may exist but are not a trusted public update channel.
+- **Phase B / Public Beta (M16–M22), proposed v0.5.0:** scalable library, evaluated AI retrieval and generation, batch translation, tutor, exams and graph. Real AI quality and UX evidence required; beta publication requires owner approval.
+- **Phase C / Stable (M23–M28), proposed v1.0.0:** reviewed optional connectivity, usability/security, packaging/docs and clean-system acceptance. Public release approval remains separate; version numbers are targets, not dates.
+
+### Product and engineering constraints
+
+- Ordinary users install and launch without Node.js, pnpm, Python, Wrangler, Docker, Git, manual ports or env files. Developer dependencies remain allowed in source/CI. Do not bundle unnecessary services; do not make AI or internet mandatory for core features.
+- Electron is the preferred initial hypothesis, not a predetermined architecture. Verify packaged native runtime dependencies on Windows and Linux. Preserve React/TypeScript, Hono, PDF.js and the existing PWA/MCP where reasonable. Use an ADR before moving D1 to native SQLite; exercise transactional parity and legacy migration on copies only. Never automatically delete legacy state or alter stable identities without compatibility tests.
+- Primary release targets: Windows x64 installer and Linux x86_64 AppImage plus DEB initially, RPM/Flatpak/AUR/WinGet evaluated in M15/M27. Document supported distro/architecture matrix and prerequisite limitations (e.g. AppImage/FUSE). Package updates via native manager where appropriate; do not promise one updater for every format.
+- Local-first, free core, no advertising or external-account requirement; cloud/remote inference optional, explicit per-use data consent, no paid resources, telemetry opt-in only, no credentials or private academic data in logs, test artifacts or crash uploads. Preserve EN/DE/VI, keyboard access, provenance and account isolation.
+- Model downloads require visible size/license, consent and verified integrity from approved sources; no large downloads or real paid inference by autonomous agents without approval. Use synthetic/publicly licensed fixtures, optionally authorized real data isolated from Git/CI.
+- CI builds on native Windows and Linux; test installed binaries, not only web dev server. Separate packaging/build checks, installed-app smoke, actual clean VM/hardware checks, migration/rollback and real-model benchmark. Record exact OS/runtime, commands, results, candidate hashes and missing evidence. CI is not proof of physical device behavior.
+- Every delegated worker/reviewer at any depth must be GPT-6 Luna only (existing Luna Max setting retained). No Sol subagents, no model fallback. If unavailable, lead handles work sequentially. Limit concurrency and serialize builds on ThinkPad; continue safe independent tasks when external approval is blocking.
+
+### Phase II live status
+
+| Phase | Status | Next |
+|---|---|---|
+| A — M10–M15 | pending | M10 baseline, architecture spike and ADR |
+| B — M16–M22 | pending | After Alpha gates / agreed dependencies |
+| C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
+
+Milestone rows above begin pending; update individual status and evidence in the durable ledger as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
 
 ## Durable session ledger (append/update every checkpoint)
 
