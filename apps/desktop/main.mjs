@@ -38,7 +38,7 @@ async function start() {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const database = path.join(directory, desktopDatabaseName);
   const secrets = localSecrets(path.join(directory, desktopSecretsName), database, parseDesktopSecrets);
-  const db = openD1Database(database, { migrationsDir });
+  const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: 2 * 1024 ** 3 });
   const accessKey = randomBytes(32).toString("base64url");
   let server;
   try {

@@ -109,7 +109,7 @@ export async function importLegacyWorkspace(
     const database = path.join(pending, desktopDatabaseName);
     await rename(snapshot, database);
     await rename(path.join(pending, "secrets.json"), path.join(pending, desktopSecretsName));
-    openD1Database(database, { migrationsDir }).close();
+    openD1Database(database, { migrationsDir, maxDatabaseBytes }).close();
     await rm(path.join(pending, "manifest.json"));
     await requireUnusedDestination(target);
     await rename(pending, target);

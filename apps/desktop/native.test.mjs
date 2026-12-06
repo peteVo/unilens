@@ -48,6 +48,22 @@ test("a failed migration leaves its schema and ledger changes rolled back", asyn
   }
 });
 
+test("the native database quota rejects a large write and leaves the workspace writable", async () => {
+  const db = openD1Database(":memory:", { maxDatabaseBytes: 16 * 1024 });
+  try {
+    await db.prepare("CREATE TABLE fixture(data BLOB)").run();
+    await assert.rejects(db.batch([
+      db.prepare("INSERT INTO fixture VALUES (ZEROBLOB(8))"),
+      db.prepare("INSERT INTO fixture VALUES (ZEROBLOB(16384))"),
+    ]), { name: "WorkspaceStorageFullError" });
+    assert.equal(await db.prepare("SELECT count(*) AS count FROM fixture").first("count"), 0);
+    await db.prepare("INSERT INTO fixture VALUES (ZEROBLOB(8))").run();
+    assert.equal(await db.prepare("SELECT count(*) AS count FROM fixture").first("count"), 1);
+  } finally {
+    db.close();
+  }
+});
+
 test("the desktop gateway keeps its request key private and uses its bound origin", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-gateway-"));
   const accessKey = "fixture-only-gateway-key";

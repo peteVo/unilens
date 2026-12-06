@@ -27,7 +27,9 @@ The smoke used Electron 45.6.1 and its bundled Node 24.23.0. It verified the san
 
 ## Native workspace and legacy import
 
-New desktop profiles keep SQLite and the matching session and feed secrets together in an app-data workspace directory. The native API regression uses the same Hono route fixtures as the web API. The legacy importer takes a completed full-backup directory with the database, manifest and matching secrets. It stages bounded copies under the same app-data parent, checks the schema against the recorded migration history, verifies the backup, applies newer migrations and commits the directory with one rename. Only an unused desktop workspace can be selected. The original backup remains available to the matching old app for rollback. The shared per-PDF and per-account PDF limits continue to apply. GUI import and storage controls are tracked in M11 and M13.
+New desktop profiles keep SQLite and the matching session and feed secrets together in an app-data workspace directory. The native API regression uses the same Hono route fixtures as the web API. The legacy importer takes a completed full-backup directory with the database, manifest and matching secrets. It stages bounded copies under the same app-data parent, checks the schema against the recorded migration history, verifies the backup, applies newer migrations and commits the directory with one rename. Only an unused desktop workspace can be selected. The original backup remains available to the matching old app for rollback. The shared per-PDF and per-account PDF limits continue to apply.
+
+The desktop runtime uses a 2 GiB maximum for SQLite database pages. The adapter accepts a different byte limit and rejects an over-limit workspace before starting migrations. Full-storage errors return an actionable EN, DE or VI message, and failed transactions roll back. SQLite journals and backup directories use additional space. The graphical import and storage controls belong to M13.
 
 ## Developer checks
 

@@ -36,15 +36,35 @@ function sqlValue(value) {
   return value === undefined ? null : value;
 }
 
-export function openD1Database(file, { migrationsDir } = {}) {
+function limitStorage(db, bytes) {
+  if (!Number.isSafeInteger(bytes) || bytes < 1) throw new RangeError("Invalid workspace storage limit");
+  const { page_size } = db.prepare("PRAGMA page_size").get();
+  const pages = Math.floor(bytes / page_size);
+  const { page_count } = db.prepare("PRAGMA page_count").get();
+  if (!pages || page_count > pages) throw new RangeError("The workspace exceeds the configured storage limit");
+  const { max_page_count } = db.prepare(`PRAGMA max_page_count=${pages}`).get();
+  if (max_page_count !== pages) throw new RangeError("Unsupported workspace storage limit");
+}
+
+function reportStorageFailure(error) {
+  if (error?.code === "ERR_SQLITE_ERROR" && (error.errcode & 0xff) === 13) {
+    const storageError = new Error("Workspace storage is full", { cause: error });
+    storageError.name = "WorkspaceStorageFullError";
+    throw storageError;
+  }
+  throw error;
+}
+
+export function openD1Database(file, { migrationsDir, maxDatabaseBytes } = {}) {
   if (file !== ":memory:") mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=2000");
+    if (maxDatabaseBytes !== undefined) limitStorage(db, maxDatabaseBytes);
     if (migrationsDir) migrate(db, migrationsDir);
   } catch (error) {
     db.close();
-    throw error;
+    reportStorageFailure(error);
   }
   return { ...createD1Adapter(db), close: () => db.close() };
 }
@@ -53,7 +73,7 @@ export function createD1Adapter(db) {
   const executeStatement = new WeakMap();
   const statistics = db.prepare("SELECT changes() AS changes, total_changes() AS total, last_insert_rowid() AS last_row_id");
   function prepare(sql, values = []) {
-    function execute() {
+    function run() {
       const compiled = db.prepare(sql);
       if (compiled.columns().length) {
         const { total: before } = statistics.get();
@@ -72,6 +92,13 @@ export function createD1Adapter(db) {
         meta: { changes: Number(changes), last_row_id: Number(lastInsertRowid) },
       };
     }
+    function execute() {
+      try {
+        return run();
+      } catch (error) {
+        reportStorageFailure(error);
+      }
+    }
     const statement = {
       bind: (...args) => prepare(sql, args.map(sqlValue)),
       async first(column) {
@@ -89,11 +116,15 @@ export function createD1Adapter(db) {
     prepare,
     async batch(statements) {
       // Execute synchronously inside one transaction so requests cannot interleave.
-      return transaction(db, () => statements.map((statement) => {
-        const execute = executeStatement.get(statement);
-        if (!execute) throw new TypeError("Batch statements must belong to this database");
-        return execute();
-      }));
+      try {
+        return transaction(db, () => statements.map((statement) => {
+          const execute = executeStatement.get(statement);
+          if (!execute) throw new TypeError("Batch statements must belong to this database");
+          return execute();
+        }));
+      } catch (error) {
+        reportStorageFailure(error);
+      }
     },
   };
 }

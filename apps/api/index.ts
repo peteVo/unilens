@@ -1108,6 +1108,8 @@ app.post("/api/ai/extract", async (c) => {
   });
 });
 app.onError((err, c) => {
+  if (err.name === "WorkspaceStorageFullError")
+    return c.json({ error: "The local workspace is full. Free storage and try again." }, 507);
   if (!(err instanceof z.ZodError || err instanceof SyntaxError))
     console.error("Request failed", {
       kind: err.name,

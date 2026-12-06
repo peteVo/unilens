@@ -2263,6 +2263,10 @@
     "de": "Anfrage fehlgeschlagen. Versuche es erneut.",
     "vi": "Yêu cầu thất bại. Vui lòng thử lại."
   },
+  "The local workspace is full. Free storage and try again.": {
+    "de": "Der lokale Arbeitsbereich ist voll. Gib Speicherplatz frei und versuche es erneut.",
+    "vi": "Không gian làm việc cục bộ đã đầy. Hãy giải phóng dung lượng rồi thử lại."
+  },
   "Not found": {
     "de": "Nicht gefunden",
     "vi": "Không tìm thấy"
