@@ -19,7 +19,7 @@ import { acquireSource, ingest, syncFeed, checkSources } from "./sync";
 import { restoreRecords } from "./restore";
 import { answerCourse } from "./assistant";
 import { assistantExternal } from "./assistant-external";
-import { library } from "./library";
+import { library, pruneUnreferencedManagedFiles } from "./library";
 import { pastExams } from "./past-exams";
 import { study } from "./study";
 import { studyMasteryRoutes } from "./study-mastery";
@@ -28,7 +28,7 @@ import { knowledgeGraph } from "./knowledge-graph";
 import { exerciseTutor } from "./exercise-tutor";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
-import { libraryPartBytes } from "../../packages/core/library";
+import { libraryPartBytes, type LibraryFileStore } from "../../packages/core/library";
 import { assistantStreamType } from "../../packages/core/assistant-stream";
 import { courseAnswerFailure, streamCourseAnswer } from "./course-stream";
 import { combineSemanticPassages } from "../../packages/core/semantic-retrieval";
@@ -54,6 +54,7 @@ import {
 
 type Env = {
   DB: D1Database;
+  LIBRARY_FILES?: LibraryFileStore;
   ASSETS: Fetcher;
   APP_ORIGIN: string;
   SESSION_SECRET: string;
@@ -540,14 +541,22 @@ app.put("/api/courses/:id", async (c) => {
     : c.json({ error: "Course not found" }, 404);
 });
 app.delete("/api/courses/:id", async (c) => {
+  const user = c.get("user");
+  const courseId = c.req.param("id");
+  const files = c.env.LIBRARY_FILES;
+  const candidateHashes = files
+    ? (await c.env.DB.prepare(
+        "SELECT DISTINCT sha256 FROM library_revisions WHERE user_id=? AND course_id=? AND state='ready'",
+      ).bind(user, courseId).all<{ sha256: string }>()).results.map((row) => row.sha256)
+    : [];
   const r = await c.env.DB.prepare(
     "DELETE FROM courses WHERE id=? AND user_id=?",
   )
-    .bind(c.req.param("id"), c.get("user"))
+    .bind(courseId, user)
     .run();
-  return r.meta.changes
-    ? c.json({ ok: true })
-    : c.json({ error: "Course not found" }, 404);
+  if (!r.meta.changes) return c.json({ error: "Course not found" }, 404);
+  await pruneUnreferencedManagedFiles(c.env.DB, files, candidateHashes);
+  return c.json({ ok: true });
 });
 app.on(["POST", "PUT"], "/api/items/:id?", async (c) => {
   if (c.req.method === "POST" && c.req.param("id"))

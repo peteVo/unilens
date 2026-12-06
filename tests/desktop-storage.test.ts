@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "vitest";
-import { crypt } from "../apps/api/security";
+import { SignJWT } from "jose";
+import { app } from "../apps/api/index";
+import { crypt, hash } from "../apps/api/security";
+import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
 import { desktopDatabaseName, desktopSecretsName, importLegacyWorkspace } from "../apps/desktop/legacy-storage";
-import { createBackup } from "../scripts/backup";
+import { createManagedFileStore, databaseSizeOrZero, desktopFilesDirName } from "../apps/desktop/managed-files";
+import { createBackup, verifyBackup } from "../scripts/backup";
 
 const migrationsDir = path.resolve("migrations");
 const secrets = {
@@ -107,6 +111,296 @@ test("rejects an oversized or incompatible legacy workspace before committing it
     await expect(importLegacyWorkspace(backup, destination, { migrationsDir })).rejects.toThrow("schema does not match");
     expect(await readdir(parent)).toEqual([]);
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+async function authCookie(db: ReturnType<typeof openD1Database>, userId: string, email: string) {
+  await db.prepare(
+    "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES (?,?,'hash','salt','2026-12-06')",
+  ).bind(userId, email).run();
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode(secrets.SESSION_SECRET));
+  await db.prepare(
+    "INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,'2099-01-01')",
+  ).bind(await hash(token), userId).run();
+  return `session=${token}`;
+}
+
+test("desktop managed file storage persists verified PDFs outside SQLite, enforces quotas and deduplicates deletions", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-managed-files-"));
+  const dbPath = path.join(root, desktopDatabaseName);
+  const filesDir = path.join(root, desktopFilesDirName);
+  const db = openD1Database(dbPath, { migrationsDir });
+  let tightenedDbLimit = 0;
+  const managedFiles = createManagedFileStore(filesDir, {
+    maxTotalBytes: 2 * 1024 * 1024,
+    getDatabaseBytes: () => databaseSizeOrZero(dbPath),
+    onUsageChange(managedBytes, limitBytes) {
+      tightenedDbLimit = limitBytes - managedBytes;
+      db.setStorageLimit(Math.max(4096, tightenedDbLimit));
+    },
+  });
+  const env = {
+    ...secrets,
+    DB: db as unknown as D1Database,
+    LIBRARY_FILES: managedFiles,
+    APP_ORIGIN: "http://127.0.0.1:8787",
+    ASSETS: { fetch: async () => new Response("not found", { status: 404 }) } as unknown as Fetcher,
+  };
+  const request = (url: string, init: RequestInit = {}) =>
+    app.request(`http://127.0.0.1:8787${url}`, {
+      ...init,
+      headers: { Origin: env.APP_ORIGIN, ...(init.headers as Record<string, string>) },
+    }, env);
+  try {
+    const ownerCookie = await authCookie(db, "owner-1", "owner@example.test");
+    const otherCookie = await authCookie(db, "other-1", "other@example.test");
+    await db.prepare("INSERT INTO courses (id,user_id,name,code,color) VALUES ('c1','owner-1','Systems','SYS','sage')").run();
+    await db.prepare("INSERT INTO courses (id,user_id,name,code,color) VALUES ('c2','owner-1','Networks','NET','sage')").run();
+    await db.prepare("INSERT INTO courses (id,user_id,name,code,color) VALUES ('c-other','other-1','Other','OTH','sage')").run();
+    const pdf = await readFile("tests/fixtures/exercise.pdf");
+    const sha256 = createHash("sha256").update(pdf).digest("hex");
+
+    async function uploadTo(courseId: string, bytes: Buffer, name: string) {
+      const digest = createHash("sha256").update(bytes).digest("hex");
+      const start = await request("/api/library/uploads", {
+        method: "POST",
+        headers: { Cookie: ownerCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          course_id: courseId, name, source_url: "", sha256: digest,
+          byte_length: bytes.byteLength, page_count: 1,
+        }),
+      });
+      expect(start.status).toBe(201);
+      const created = await start.json() as { document_id: string; revision_id: string };
+      const part = await request(`/api/library/uploads/${created.revision_id}/parts/0`, {
+        method: "PUT",
+        headers: { Cookie: ownerCookie, "Content-Type": "application/octet-stream" },
+        body: new Uint8Array(bytes),
+      });
+      expect(part.status).toBe(200);
+      const finish = await request(`/api/library/uploads/${created.revision_id}/finish`, {
+        method: "POST",
+        headers: { Cookie: ownerCookie },
+      });
+      return { created, finish, digest };
+    }
+
+    const first = await uploadTo("c1", pdf, "Exercise 1.pdf");
+    expect(first.finish.status).toBe(200);
+    // SQLite library_parts rows are cleared after atomic managed-file commit.
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM library_parts").first("n")).toBe(0);
+    expect(managedFiles.totalBytes()).toBe(pdf.length);
+
+    // Reading the revision streams exact bytes back; other account is denied.
+    const fetched = await request(`/api/library/revisions/${first.created.revision_id}/parts/0`, {
+      headers: { Cookie: ownerCookie },
+    });
+    expect(fetched.status).toBe(200);
+    expect(Buffer.from(await fetched.arrayBuffer())).toEqual(pdf);
+    const forbidden = await request(`/api/library/revisions/${first.created.revision_id}/parts/0`, {
+      headers: { Cookie: otherCookie },
+    });
+    expect(forbidden.status).toBe(404);
+
+    // Idempotent PUT part retry on a ready managed revision still succeeds.
+    const retryPart = await request(`/api/library/uploads/${first.created.revision_id}/parts/0`, {
+      method: "PUT",
+      headers: { Cookie: ownerCookie, "Content-Type": "application/octet-stream" },
+      body: new Uint8Array(pdf),
+    });
+    expect(retryPart.status).toBe(200);
+
+    // Same PDF in a second course deduplicates on disk and survives deleting the first document.
+    const second = await uploadTo("c2", pdf, "Exercise copy.pdf");
+    expect(second.finish.status).toBe(200);
+    expect(managedFiles.totalBytes()).toBe(pdf.length);
+    const delFirst = await request(`/api/library/documents/${first.created.document_id}`, {
+      method: "DELETE",
+      headers: { Cookie: ownerCookie },
+    });
+    expect(delFirst.status).toBe(200);
+    expect(managedFiles.totalBytes()).toBe(pdf.length);
+    expect((await request(`/api/library/revisions/${second.created.revision_id}/parts/0`, {
+      headers: { Cookie: ownerCookie },
+    })).status).toBe(200);
+
+    // Quota check: lowering limit below used bytes fails; tight limit rejects a new distinct PDF with 507.
+    expect(tightenedDbLimit).toBe(2 * 1024 * 1024 - pdf.length);
+    expect(() => managedFiles.setStorageLimit(100)).toThrow(RangeError);
+    const currentUsed = managedFiles.totalBytes() + databaseSizeOrZero(dbPath);
+    managedFiles.setStorageLimit(currentUsed + 200);
+    const bigPdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(400, 0x41)]);
+    const overQuota = await uploadTo("c2", bigPdf, "Over quota.pdf");
+    expect(overQuota.finish.status).toBe(507);
+    expect(managedFiles.totalBytes()).toBe(pdf.length);
+
+    // Multi-user deduplication + finish vs DELETE race: an in-flight uploading revision for another user
+    // protects the shared managed file when owner-1 deletes their last referencing course.
+    managedFiles.setStorageLimit(2 * 1024 * 1024);
+    const otherStart = await request("/api/library/uploads", {
+      method: "POST",
+      headers: { Cookie: otherCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        course_id: "c-other", name: "Shared.pdf", source_url: "", sha256,
+        byte_length: pdf.length, page_count: 1,
+      }),
+    });
+    expect(otherStart.status).toBe(201);
+    const otherUpload = await otherStart.json() as { document_id: string; revision_id: string };
+    expect((await request(`/api/library/uploads/${otherUpload.revision_id}/parts/0`, {
+      method: "PUT",
+      headers: { Cookie: otherCookie, "Content-Type": "application/octet-stream" },
+      body: new Uint8Array(pdf),
+    })).status).toBe(200);
+
+    // Deleting owner-1's course must NOT remove the file while other-1's upload references the same hash.
+    const delCourse = await request("/api/courses/c2", {
+      method: "DELETE",
+      headers: { Cookie: ownerCookie },
+    });
+    expect(delCourse.status).toBe(200);
+    expect(managedFiles.totalBytes()).toBe(pdf.length);
+
+    // other-1 finishes upload and reads exact bytes; owner-1 cannot read other-1's revision.
+    expect((await request(`/api/library/uploads/${otherUpload.revision_id}/finish`, {
+      method: "POST",
+      headers: { Cookie: otherCookie },
+    })).status).toBe(200);
+    const otherRead = await request(`/api/library/revisions/${otherUpload.revision_id}/parts/0`, {
+      headers: { Cookie: otherCookie },
+    });
+    expect(otherRead.status).toBe(200);
+    expect(Buffer.from(await otherRead.arrayBuffer())).toEqual(pdf);
+    expect((await request(`/api/library/revisions/${otherUpload.revision_id}/parts/0`, {
+      headers: { Cookie: ownerCookie },
+    })).status).toBe(404);
+
+    // Crash temp file cleanup removes stale .tmp-* without harming committed originals.
+    const staleTmp = path.join(filesDir, sha256.slice(0, 2), ".tmp-crash-leftover");
+    await writeFile(staleTmp, "partial");
+    expect(await managedFiles.pruneTempFiles()).toBe(1);
+    expect(managedFiles.totalBytes()).toBe(pdf.length);
+
+    // Deleting the final referencing document prunes the unreferenced managed file from disk.
+    expect((await request(`/api/library/documents/${otherUpload.document_id}`, {
+      method: "DELETE",
+      headers: { Cookie: otherCookie },
+    })).status).toBe(200);
+    expect(managedFiles.totalBytes()).toBe(0);
+  } finally {
+    db.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("backups, verification and workspace import round-trip managed files, detect tampering and preserve legacy parts", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-managed-backup-"));
+  const sourceDir = path.join(root, "workspace");
+  const dbPath = path.join(sourceDir, desktopDatabaseName);
+  const filesDir = path.join(sourceDir, desktopFilesDirName);
+  const db = openD1Database(dbPath, { migrationsDir });
+  const managedFiles = createManagedFileStore(filesDir, {
+    maxTotalBytes: 8 * 1024 * 1024,
+    getDatabaseBytes: () => databaseSizeOrZero(dbPath),
+  });
+  try {
+    await db.prepare(
+      "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES ('u','m@example.test','h','s','2026-12-06')",
+    ).run();
+    await db.prepare(
+      "INSERT INTO courses (id,user_id,name,code,color) VALUES ('c','u','Algorithms','ALG','sage')",
+    ).run();
+    await db.prepare(
+      "INSERT INTO library_documents (id,user_id,course_id,name,created_at) VALUES ('doc-managed','u','c','Lecture 1','2026-12-06')",
+    ).run();
+    await db.prepare(
+      "INSERT INTO library_documents (id,user_id,course_id,name,created_at) VALUES ('doc-legacy','u','c','Legacy Notes','2026-12-06')",
+    ).run();
+    const pdf = await readFile("tests/fixtures/exercise.pdf");
+    const managedSha = createHash("sha256").update(pdf).digest("hex");
+    await managedFiles.put(managedSha, pdf);
+    await db.prepare(
+      `INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+       VALUES ('rev-managed','doc-managed','u','c','Lecture 1',?,?,1,'2026-12-06','ready')`,
+    ).bind(managedSha, pdf.length).run();
+
+    const legacyBytes = Buffer.from("%PDF-1.4\nLegacy SQLite stored part\n");
+    const legacySha = createHash("sha256").update(legacyBytes).digest("hex");
+    await db.prepare(
+      `INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+       VALUES ('rev-legacy','doc-legacy','u','c','Legacy Notes',?,?,1,'2026-12-06','ready')`,
+    ).bind(legacySha, legacyBytes.length).run();
+    await db.prepare(
+      "INSERT INTO library_parts (revision_id,part_index,content) VALUES ('rev-legacy',0,?)",
+    ).bind(legacyBytes).run();
+
+    const backupsRoot = path.join(root, "backups");
+    const manifest = await createBackup(dbPath, backupsRoot, secrets, new Date("2026-12-06T12:00:00.000Z"), {
+      managedFilesDir: filesDir,
+    });
+    expect(manifest.managed_files).toEqual({ [managedSha]: pdf.length });
+    const backupDir = path.join(backupsRoot, (await readdir(backupsRoot))[0]);
+    expect((await verifyBackup(backupDir)).managed_files).toEqual({ [managedSha]: pdf.length });
+
+    // Import into a clean desktop workspace preserves both managed files and legacy parts, and keeps source intact.
+    const importedDir = path.join(root, "profile", "imported-workspace");
+    await importLegacyWorkspace(backupDir, importedDir, { migrationsDir });
+    const importedFile = path.join(importedDir, desktopFilesDirName, managedSha.slice(0, 2), `${managedSha}.pdf`);
+    expect(await readFile(importedFile)).toEqual(pdf);
+    expect((await stat(importedFile)).isFile()).toBe(true);
+    // Original backup remains untouched for rollback.
+    expect((await verifyBackup(backupDir)).managed_files).toEqual({ [managedSha]: pdf.length });
+
+    // Oversized combined DB + managed_files limit rejects cleanly without leaving partial state.
+    const tightTarget = path.join(root, "profile-tight", "imported-workspace");
+    const dbOnlySize = (await stat(path.join(backupDir, "workspace.sqlite"))).size;
+    await expect(
+      importLegacyWorkspace(backupDir, tightTarget, { migrationsDir, maxDatabaseBytes: dbOnlySize + 1 }),
+    ).rejects.toThrow("import limit");
+    expect(await readdir(path.dirname(tightTarget))).toEqual([]);
+
+    // Tampering with manifest.json (omitted or wrong managed_files) is rejected by verifyBackup.
+    const manifestPath = path.join(backupDir, "manifest.json");
+    const validManifest = await readFile(manifestPath, "utf8");
+    const omittedManaged = JSON.parse(validManifest);
+    delete omittedManaged.managed_files;
+    await writeFile(manifestPath, JSON.stringify(omittedManaged));
+    await expect(verifyBackup(backupDir)).rejects.toThrow("missing managed_files");
+    const wrongSize = JSON.parse(validManifest);
+    wrongSize.managed_files[managedSha] = pdf.length + 1;
+    await writeFile(manifestPath, JSON.stringify(wrongSize));
+    await expect(verifyBackup(backupDir)).rejects.toThrow("size mismatch");
+    await writeFile(manifestPath, validManifest);
+
+    // Tampering with a backed-up managed file (extra file, modified byte, symlink) is rejected by verifyBackup.
+    const backedFile = path.join(backupDir, desktopFilesDirName, managedSha.slice(0, 2), `${managedSha}.pdf`);
+    const extraFile = path.join(backupDir, desktopFilesDirName, managedSha.slice(0, 2), `${"0".repeat(64)}.pdf`);
+    await writeFile(extraFile, "unexpected");
+    await expect(verifyBackup(backupDir)).rejects.toThrow("Unexpected managed file");
+    await rm(extraFile);
+
+    const tampered = Buffer.from(pdf);
+    tampered[tampered.length - 1] ^= 0xff;
+    await writeFile(backedFile, tampered);
+    await expect(verifyBackup(backupDir)).rejects.toThrow("Managed PDF backup fingerprint mismatch");
+    await writeFile(backedFile, pdf);
+
+    if (process.platform !== "win32") {
+      await rm(backedFile);
+      await symlink(path.join(sourceDir, desktopDatabaseName), backedFile);
+      await expect(verifyBackup(backupDir)).rejects.toThrow();
+      const backupFilesRoot = path.join(backupDir, desktopFilesDirName);
+      await rm(backupFilesRoot, { recursive: true, force: true });
+      await symlink(filesDir, backupFilesRoot);
+      await expect(verifyBackup(backupDir)).rejects.toThrow("invalid");
+    }
+  } finally {
+    db.close();
     await rm(root, { recursive: true, force: true });
   }
 });

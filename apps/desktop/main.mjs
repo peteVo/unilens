@@ -70,7 +70,8 @@ function createTray(window) {
 
 async function start() {
   const profile = app.getPath("userData");
-  const { default: api, createBackup, createDesktopModelTransfers, desktopDatabaseName, desktopSecretsName, importLegacyWorkspace,
+  const { default: api, createBackup, createDesktopModelTransfers, createManagedFileStore, databaseSizeOrZero, desktopDatabaseName,
+    desktopFilesDirName, desktopSecretsName, importLegacyWorkspace,
     inspectDesktopModels, parseDesktopSecrets, requireLocalOllama, verifyDesktopModel } = await import("./build/api.mjs");
   const importedDirectory = path.join(profile, "imported-workspace");
   const defaultDirectory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
@@ -81,8 +82,26 @@ async function start() {
   const preferences = readDesktopPreferences(profile, app.getLocale());
   const modelTransfers = createDesktopModelTransfers(profile);
   const runtime = createDesktopRuntime(profile, { verifyLocal: requireLocalOllama });
-  const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: preferences.storageGiB * 1024 ** 3 });
-  const bindings = { ...secrets, DB: db };
+  const storageBytes = preferences.storageGiB * 1024 ** 3;
+  const managedFilesDir = path.join(directory, desktopFilesDirName);
+  let db;
+  const managedFiles = createManagedFileStore(managedFilesDir, {
+    maxTotalBytes: storageBytes,
+    getDatabaseBytes: () => databaseSizeOrZero(database),
+    onUsageChange(managedBytes, limitBytes) {
+      try {
+        db?.setStorageLimit(Math.max(4096, limitBytes - managedBytes));
+      } catch {
+        // Best-effort tightening; put() already checked the combined DB + files budget.
+      }
+    },
+  });
+  await managedFiles.pruneTempFiles();
+  db = openD1Database(database, {
+    migrationsDir,
+    maxDatabaseBytes: Math.max(4096, storageBytes - managedFiles.totalBytes()),
+  });
+  const bindings = { ...secrets, DB: db, LIBRARY_FILES: managedFiles };
   const credentials = createCourseCredentials({ profile, safeStorage, bindings });
   let configuredModel = preferences.localModel;
   const setModel = (model) => {
@@ -95,7 +114,9 @@ async function start() {
       if (verified && configuredModel === saved) setModel(saved);
     });
   }
-  const backups = startDesktopBackups({ db, database, directory: path.join(profile, "backups"), secrets, createBackup });
+  const backups = startDesktopBackups({
+    db, database, directory: path.join(profile, "backups"), secrets, createBackup, managedFilesDir,
+  });
   const accessKey = randomBytes(32).toString("base64url");
   let server;
   try {
@@ -136,7 +157,7 @@ async function start() {
   };
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
-  const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
+  const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, backups, profile,
     importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
     credentials, runtime, openOllamaSetup: () => shell.openExternal("https://ollama.com/download") });
   const tray = createTray(window);

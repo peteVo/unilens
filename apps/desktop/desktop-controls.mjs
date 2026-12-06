@@ -34,7 +34,7 @@ function writeDesktopPreferences(profile, prefs) {
   }
 }
 
-export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
+export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, backups, profile,
   importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
   credentials, runtime, openOllamaSetup }) {
   let importing;
@@ -76,9 +76,22 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     },
     "desktop:storage-limit": (value) => {
       if (!quotaGiB.has(value) || importing || imported) return false;
+      const bytes = value * gibibyte;
+      const previousBytes = prefs.storageGiB * gibibyte;
+      const managedUsed = managedFiles?.totalBytes() ?? 0;
+      const dbBytes = bytes - managedUsed;
+      const previousDbBytes = Math.max(4096, previousBytes - managedUsed);
+      if (dbBytes < 4096) return false;
       try {
-        db.setStorageLimit(value * gibibyte);
+        managedFiles?.setStorageLimit(bytes);
       } catch (error) {
+        if (error instanceof RangeError) return false;
+        throw error;
+      }
+      try {
+        db.setStorageLimit(dbBytes);
+      } catch (error) {
+        try { managedFiles?.setStorageLimit(previousBytes); } catch { /* retain previous state */ }
         if (error instanceof RangeError) return false;
         throw error;
       }
@@ -86,7 +99,8 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
       try {
         writeDesktopPreferences(profile, next);
       } catch (error) {
-        db.setStorageLimit(prefs.storageGiB * gibibyte);
+        try { managedFiles?.setStorageLimit(previousBytes); } catch { /* ignore */ }
+        try { db.setStorageLimit(previousDbBytes); } catch { /* ignore */ }
         throw error;
       }
       prefs = next;

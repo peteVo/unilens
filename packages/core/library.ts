@@ -43,3 +43,9 @@ export type LibraryUpload = {
   revision_id: string;
   state: "uploading" | "ready";
 };
+
+export interface LibraryFileStore {
+  put(sha256: string, bytes: Uint8Array): Promise<void>;
+  readRange(sha256: string, offset: number, length: number, expectedSize: number): Promise<Uint8Array | null>;
+  delete(sha256: string): Promise<void>;
+}

@@ -8,3 +8,8 @@ export {
   importLegacyWorkspace,
   parseDesktopSecrets,
 } from "./legacy-storage";
+export {
+  createManagedFileStore,
+  databaseSizeOrZero,
+  desktopFilesDirName,
+} from "./managed-files";

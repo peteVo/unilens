@@ -7,6 +7,7 @@ import {
   libraryMaxPdfPages,
   libraryPartBytes,
   type LibraryDocument,
+  type LibraryFileStore,
   type LibraryMaterialPage,
   type LibraryRevision,
   type LibraryUpload,
@@ -19,7 +20,12 @@ import { libraryTranslations } from "./library-translations";
 import { libraryVisual } from "./library-visual";
 
 type Environment = {
-  Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string; LOCAL_AI_VISION_MODEL?: string };
+  Bindings: {
+    DB: D1Database;
+    LIBRARY_FILES?: LibraryFileStore;
+    LOCAL_AI_MODEL?: string;
+    LOCAL_AI_VISION_MODEL?: string;
+  };
   Variables: { user: string };
 };
 type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
@@ -92,17 +98,42 @@ function ownedCourse(db: D1Database, user: string, course: string) {
     .bind(course, user).first();
 }
 
-function readPart(
+async function readPart(
   db: D1Database,
   user: string,
   revision: string,
   index: number,
   readyOnly = false,
+  files?: LibraryFileStore,
 ) {
-  return db.prepare(
+  const row = await db.prepare(
     `SELECT p.content FROM library_parts p JOIN library_revisions r ON r.id=p.revision_id
      WHERE r.user_id=? AND r.id=? AND p.part_index=? AND (?=0 OR r.state='ready')`,
   ).bind(user, revision, index, Number(readyOnly)).first<{ content: PartContent }>();
+  if (row || !files) return row;
+  const meta = await db.prepare(
+    "SELECT sha256,byte_length FROM library_revisions WHERE user_id=? AND id=? AND state='ready'",
+  ).bind(user, revision).first<Pick<LibraryRevision, "sha256" | "byte_length">>();
+  if (!meta) return null;
+  const length = partSize(meta.byte_length, index);
+  if (!length) return null;
+  const content = await files.readRange(meta.sha256, index * libraryPartBytes, length, meta.byte_length);
+  return content ? { content } : null;
+}
+
+export async function pruneUnreferencedManagedFiles(
+  db: D1Database,
+  files: LibraryFileStore | undefined,
+  hashes: Iterable<string>,
+) {
+  if (!files) return;
+  for (const sha256 of new Set(hashes)) {
+    // Retain managed files referenced by either ready or in-flight uploading revisions.
+    const referenced = await db.prepare(
+      "SELECT 1 FROM library_revisions WHERE sha256=? LIMIT 1",
+    ).bind(sha256).first();
+    if (!referenced) await files.delete(sha256).catch(() => undefined);
+  }
 }
 
 library.get("/", async (c) => {
@@ -243,6 +274,11 @@ library.post("/uploads", async (c) => {
   const document = input.document_id ?? crypto.randomUUID();
   const revision = crypto.randomUUID();
   const createdAt = now.toISOString();
+  const expiredHashes = c.env.LIBRARY_FILES
+    ? (await db.prepare(
+        "SELECT DISTINCT sha256 FROM library_revisions WHERE user_id=? AND state='uploading' AND created_at<?",
+      ).bind(user, cutoff).all<{ sha256: string }>()).results.map((row) => row.sha256)
+    : [];
   const changes = [
     db.prepare(
       "DELETE FROM library_revisions WHERE user_id=? AND state='uploading' AND created_at<?",
@@ -269,6 +305,7 @@ library.post("/uploads", async (c) => {
       return c.json({ error: "The PDF library or pending upload queue is full." }, 409);
     throw error;
   }
+  if (expiredHashes.length) await pruneUnreferencedManagedFiles(db, c.env.LIBRARY_FILES, expiredHashes);
   return c.json<LibraryUpload>({ document_id: document, revision_id: revision, state: "uploading" }, 201);
 });
 
@@ -294,7 +331,7 @@ library.put("/uploads/:revision/parts/:index", async (c) => {
   ).bind(index, bytes, user, revision).run();
   if (inserted.meta.changes) return c.json({ ok: true });
 
-  const saved = await readPart(db, user, revision, index);
+  const saved = await readPart(db, user, revision, index, false, c.env.LIBRARY_FILES);
   if (!saved) return c.json({ error: "Upload not found" }, 404);
   if (saved.content.length !== expected || !bytes.every((value, i) => value === saved.content[i]))
     return c.json({ error: "This PDF part already contains different bytes." }, 409);
@@ -324,6 +361,31 @@ library.post("/uploads/:revision/finish", async (c) => {
   if (sha256 !== upload.sha256)
     return c.json({ error: "The PDF bytes do not match the upload fingerprint." }, 422);
 
+  const files = c.env.LIBRARY_FILES;
+  if (files) {
+    await files.put(sha256, bytes);
+    let updated: D1Result;
+    try {
+      [updated] = await db.batch([
+        db.prepare(
+          "UPDATE library_revisions SET state='ready' WHERE user_id=? AND id=? AND state='uploading'",
+        ).bind(user, revision),
+        db.prepare(
+          `DELETE FROM library_parts WHERE revision_id=?
+           AND EXISTS (SELECT 1 FROM library_revisions WHERE id=? AND user_id=? AND state='ready')`,
+        ).bind(revision, revision, user),
+      ]);
+    } catch (error) {
+      await pruneUnreferencedManagedFiles(db, files, [sha256]).catch(() => undefined);
+      throw error;
+    }
+    if (!updated.meta.changes && !(await findRevision(db, user, revision))) {
+      await pruneUnreferencedManagedFiles(db, files, [sha256]);
+      return c.json({ error: "Upload not found" }, 404);
+    }
+    return c.json(uploadStatus({ ...upload, state: "ready" }));
+  }
+
   const updated = await db.prepare(
     "UPDATE library_revisions SET state='ready' WHERE user_id=? AND id=? AND state='uploading'",
   ).bind(user, revision).run();
@@ -335,13 +397,21 @@ library.post("/uploads/:revision/finish", async (c) => {
 library.delete("/uploads/:revision", async (c) => {
   const user = c.get("user");
   const db = c.env.DB;
+  const revision = resourceId.parse(c.req.param("revision"));
+  const files = c.env.LIBRARY_FILES;
+  const pending = files
+    ? await db.prepare(
+        "SELECT sha256 FROM library_revisions WHERE user_id=? AND id=? AND state='uploading'",
+      ).bind(user, revision).first<{ sha256: string }>()
+    : null;
   const [deleted] = await db.batch([
     db.prepare(
       "DELETE FROM library_revisions WHERE user_id=? AND id=? AND state='uploading'",
-    ).bind(user, resourceId.parse(c.req.param("revision"))),
+    ).bind(user, revision),
     deleteEmptyDocuments(db, user),
   ]);
   if (!deleted.meta.changes) return c.json({ error: "Pending upload not found" }, 404);
+  if (pending) await pruneUnreferencedManagedFiles(db, files, [pending.sha256]);
   return c.json({ ok: true });
 });
 
@@ -352,6 +422,7 @@ library.get("/revisions/:revision/parts/:index", async (c) => {
     resourceId.parse(c.req.param("revision")),
     partIndex.parse(c.req.param("index")),
     true,
+    c.env.LIBRARY_FILES,
   );
   if (!row) return c.json({ error: "PDF part not found" }, 404);
   const bytes = new Uint8Array(row.content);
@@ -362,10 +433,19 @@ library.get("/revisions/:revision/parts/:index", async (c) => {
 });
 
 library.delete("/documents/:id", async (c) => {
+  const user = c.get("user");
+  const documentId = resourceId.parse(c.req.param("id"));
+  const files = c.env.LIBRARY_FILES;
+  const candidateHashes = files
+    ? (await c.env.DB.prepare(
+        "SELECT DISTINCT sha256 FROM library_revisions WHERE user_id=? AND document_id=? AND state='ready'",
+      ).bind(user, documentId).all<{ sha256: string }>()).results.map((r) => r.sha256)
+    : [];
   const result = await c.env.DB.prepare(
     `DELETE FROM library_documents WHERE user_id=? AND id=?
      AND EXISTS (SELECT 1 FROM library_revisions WHERE document_id=library_documents.id AND state='ready')`,
-  ).bind(c.get("user"), resourceId.parse(c.req.param("id"))).run();
+  ).bind(user, documentId).run();
   if (!result.meta.changes) return c.json({ error: "Document not found" }, 404);
+  await pruneUnreferencedManagedFiles(c.env.DB, files, candidateHashes);
   return c.json({ ok: true });
 });

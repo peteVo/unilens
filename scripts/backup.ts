@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { crypt } from "../apps/api/security";
 import { validateFeed } from "../packages/core/index";
 import { libraryPartBytes } from "../packages/core/library";
+import { desktopFilesDirName, managedSha256Pattern } from "../apps/desktop/managed-files";
 
 const additiveTables = [
   "library_documents",
@@ -41,33 +42,106 @@ function hasTable(db: DatabaseSync, table: string) {
   ).get(table) !== undefined;
 }
 
+function pathExistsNoFollow(target: string) {
+  try {
+    fs.lstatSync(target);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+function assertRegularFileNoFollow(target: string) {
+  const info = fs.lstatSync(target);
+  assert(info.isFile() && !info.isSymbolicLink(), "Backup entry must be a regular file");
+}
+
 async function checksum(file: string) {
+  assertRegularFileNoFollow(file);
   const hash = createHash("sha256");
   for await (const bytes of fs.createReadStream(file)) hash.update(bytes);
   return hash.digest("hex");
 }
 
-function verifyLibraryOriginals(db: DatabaseSync) {
+async function verifyLibraryOriginals(
+  db: DatabaseSync,
+  directory: string,
+  manifest: { managed_files?: Record<string, number> },
+) {
   const parts = db.prepare(
     "SELECT part_index,content FROM library_parts WHERE revision_id=? ORDER BY part_index",
   );
   const originals = db.prepare(
     "SELECT id,sha256,byte_length FROM library_revisions WHERE state='ready'",
   );
+  const expectedManaged = new Map<string, number>();
   for (const original of originals.iterate()) {
-    const hash = createHash("sha256");
     const expected = Number(original.byte_length);
+    const sha256 = String(original.sha256);
+    const hash = createHash("sha256");
     let offset = 0;
+    let count = 0;
     for (const part of parts.iterate(String(original.id))) {
+      count++;
       assert(part.content instanceof Uint8Array);
       assert.equal(part.part_index, offset / libraryPartBytes);
       assert.equal(part.content.length, Math.min(libraryPartBytes, expected - offset));
       hash.update(part.content);
       offset += part.content.length;
     }
-    assert.equal(offset, expected);
-    assert.equal(hash.digest("hex"), original.sha256, "PDF backup fingerprint mismatch");
+    if (count > 0) {
+      assert.equal(offset, expected);
+      assert.equal(hash.digest("hex"), sha256, "PDF backup fingerprint mismatch");
+    } else {
+      assert(managedSha256Pattern.test(sha256), "Invalid managed PDF fingerprint");
+      const previous = expectedManaged.get(sha256);
+      assert(previous === undefined || previous === expected, "Conflicting managed PDF byte length");
+      expectedManaged.set(sha256, expected);
+    }
   }
+  const filesRoot = path.join(directory, desktopFilesDirName);
+  if (expectedManaged.size === 0) {
+    assert.equal(manifest.managed_files, undefined, "Unexpected managed_files entry in backup manifest");
+    assert(!pathExistsNoFollow(filesRoot), "Unexpected managed files directory in backup");
+    return;
+  }
+  assert(
+    manifest.managed_files &&
+      typeof manifest.managed_files === "object" &&
+      !Array.isArray(manifest.managed_files),
+    "Backup manifest is missing managed_files",
+  );
+  const manifestEntries = Object.entries(manifest.managed_files);
+  assert.equal(manifestEntries.length, expectedManaged.size, "Backup managed_files count mismatch");
+  const rootStat = fs.lstatSync(filesRoot);
+  assert(rootStat.isDirectory() && !rootStat.isSymbolicLink(), "Backup managed files directory is invalid");
+  const canonicalRoot = fs.realpathSync(filesRoot);
+  const verifiedPaths = new Set<string>();
+  for (const [sha256, expectedSize] of expectedManaged) {
+    assert.equal(manifest.managed_files[sha256], expectedSize, "Backup managed file size mismatch");
+    const shard = path.join(canonicalRoot, sha256.slice(0, 2));
+    const shardStat = fs.lstatSync(shard);
+    assert(shardStat.isDirectory() && !shardStat.isSymbolicLink() && fs.realpathSync(shard) === shard);
+    const target = path.join(shard, `${sha256}.pdf`);
+    const targetStat = fs.lstatSync(target);
+    assert(targetStat.isFile() && !targetStat.isSymbolicLink() && fs.realpathSync(target) === target);
+    assert.equal(targetStat.size, expectedSize, "Managed PDF backup size mismatch");
+    assert.equal(await checksum(target), sha256, "Managed PDF backup fingerprint mismatch");
+    verifiedPaths.add(target);
+  }
+  let discovered = 0;
+  for (const shardEntry of fs.readdirSync(canonicalRoot, { withFileTypes: true })) {
+    assert(shardEntry.isDirectory() && !shardEntry.isSymbolicLink(), "Unexpected entry in backup files directory");
+    const shard = path.join(canonicalRoot, shardEntry.name);
+    for (const fileEntry of fs.readdirSync(shard, { withFileTypes: true })) {
+      assert(fileEntry.isFile() && !fileEntry.isSymbolicLink(), "Unexpected entry in backup files shard");
+      const full = path.join(shard, fileEntry.name);
+      assert(verifiedPaths.has(full), "Unexpected managed file in backup");
+      discovered++;
+    }
+  }
+  assert.equal(discovered, verifiedPaths.size, "Managed backup file count mismatch");
 }
 
 export function findDatabase(root: string) {
@@ -96,14 +170,15 @@ export function findDatabase(root: string) {
   return candidates[0];
 }
 export async function verifyBackup(directory: string) {
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(directory, "manifest.json"), "utf8"),
-  );
+  const manifestPath = path.join(directory, "manifest.json");
   const file = path.join(directory, "workspace.sqlite");
+  const secretsPath = path.join(directory, "secrets.json");
+  assertRegularFileNoFollow(manifestPath);
+  assertRegularFileNoFollow(file);
+  assertRegularFileNoFollow(secretsPath);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   assert.equal(await checksum(file), manifest.sha256);
-  const secrets = JSON.parse(
-    fs.readFileSync(path.join(directory, "secrets.json"), "utf8"),
-  );
+  const secrets = JSON.parse(fs.readFileSync(secretsPath, "utf8"));
   assert(
     secrets.FEED_SECRET?.length >= 32 && secrets.SESSION_SECRET?.length >= 32,
   );
@@ -129,7 +204,10 @@ export async function verifyBackup(directory: string) {
           manifest.counts[table],
         );
       }
-      if ("library_revisions" in manifest.counts) verifyLibraryOriginals(db);
+      if ("library_revisions" in manifest.counts)
+        await verifyLibraryOriginals(db, directory, manifest);
+      else
+        assert(!pathExistsNoFollow(path.join(directory, desktopFilesDirName)), "Unexpected managed files directory in backup");
       for (const row of db
         .prepare("SELECT feed_cipher FROM sources WHERE feed_cipher IS NOT NULL")
         .all()) {
@@ -150,6 +228,7 @@ export async function createBackup(
   root: string,
   secrets: { SESSION_SECRET: string; FEED_SECRET: string },
   now = new Date(),
+  { managedFilesDir }: { managedFilesDir?: string } = {},
 ) {
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const name = now.toISOString().replaceAll(":", "-");
@@ -167,6 +246,7 @@ export async function createBackup(
       { readOnly: true },
     );
     let counts;
+    const managedRevisions = new Map<string, number>();
     try {
       counts = Object.fromEntries(
         tables
@@ -176,13 +256,80 @@ export async function createBackup(
             snapshot.prepare("SELECT COUNT(*) AS n FROM " + table).get()!.n,
           ]),
       );
+      if (hasTable(snapshot, "library_revisions") && hasTable(snapshot, "library_parts")) {
+        const rows = snapshot.prepare(
+          `SELECT DISTINCT r.sha256, r.byte_length
+           FROM library_revisions r
+           WHERE r.state='ready'
+             AND NOT EXISTS (SELECT 1 FROM library_parts p WHERE p.revision_id=r.id)
+           ORDER BY r.sha256`,
+        ).all() as { sha256: string; byte_length: number }[];
+        for (const row of rows) {
+          assert(managedSha256Pattern.test(row.sha256), "Invalid managed PDF fingerprint");
+          const expected = Number(row.byte_length);
+          const previous = managedRevisions.get(row.sha256);
+          assert(previous === undefined || previous === expected, "Conflicting managed PDF byte length");
+          managedRevisions.set(row.sha256, expected);
+        }
+      }
     } finally {
       snapshot.close();
+    }
+    let managed_files: Record<string, number> | undefined;
+    if (managedRevisions.size > 0) {
+      const sourceFilesRoot = managedFilesDir ?? path.join(path.dirname(file), desktopFilesDirName);
+      const sourceRootStat = fs.lstatSync(sourceFilesRoot);
+      assert(sourceRootStat.isDirectory() && !sourceRootStat.isSymbolicLink(), "Managed files directory unavailable");
+      const canonicalSourceRoot = fs.realpathSync(sourceFilesRoot);
+      const targetFilesRoot = path.join(directory, desktopFilesDirName);
+      fs.mkdirSync(targetFilesRoot, { mode: 0o700 });
+      managed_files = {};
+      for (const [sha256, expectedSize] of managedRevisions) {
+        const shardName = sha256.slice(0, 2);
+        const sourceShard = path.join(canonicalSourceRoot, shardName);
+        const sourceShardStat = fs.lstatSync(sourceShard);
+        assert(sourceShardStat.isDirectory() && !sourceShardStat.isSymbolicLink() && fs.realpathSync(sourceShard) === sourceShard);
+        const sourcePath = path.join(sourceShard, `${sha256}.pdf`);
+        const sourceStat = fs.lstatSync(sourcePath);
+        assert(sourceStat.isFile() && !sourceStat.isSymbolicLink() && fs.realpathSync(sourcePath) === sourcePath);
+        assert.equal(sourceStat.size, expectedSize, "Managed PDF size mismatch during backup");
+        const targetShard = path.join(targetFilesRoot, shardName);
+        fs.mkdirSync(targetShard, { recursive: true, mode: 0o700 });
+        const targetPath = path.join(targetShard, `${sha256}.pdf`);
+        const fd = fs.openSync(sourcePath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+        let outFd: number | undefined;
+        try {
+          const opened = fs.fstatSync(fd);
+          assert(opened.isFile() && opened.size === expectedSize && opened.ino === sourceStat.ino && opened.dev === sourceStat.dev);
+          outFd = fs.openSync(targetPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), 0o600);
+          const digest = createHash("sha256");
+          const chunk = Buffer.allocUnsafe(Math.min(1_048_576, expectedSize));
+          let offset = 0;
+          while (offset < expectedSize) {
+            const read = fs.readSync(fd, chunk, 0, Math.min(chunk.length, expectedSize - offset), offset);
+            assert(read > 0, "Managed PDF changed during backup");
+            digest.update(chunk.subarray(0, read));
+            let written = 0;
+            while (written < read) {
+              const n = fs.writeSync(outFd, chunk, written, read - written);
+              assert(n > 0, "Short write during managed PDF backup");
+              written += n;
+            }
+            offset += read;
+          }
+          assert.equal(digest.digest("hex"), sha256, "Managed PDF fingerprint mismatch during backup");
+        } finally {
+          if (outFd !== undefined) fs.closeSync(outFd);
+          fs.closeSync(fd);
+        }
+        managed_files[sha256] = expectedSize;
+      }
     }
     const manifest = {
       created_at: now.toISOString(),
       counts,
       sha256: await checksum(path.join(directory, "workspace.sqlite")),
+      ...(managed_files ? { managed_files } : {}),
     };
     fs.writeFileSync(
       path.join(directory, "secrets.json"),
@@ -192,6 +339,7 @@ export async function createBackup(
     fs.writeFileSync(
       path.join(directory, "manifest.json"),
       JSON.stringify(manifest),
+      { mode: 0o600 },
     );
     await verifyBackup(directory);
     fs.renameSync(directory, path.join(root, name));

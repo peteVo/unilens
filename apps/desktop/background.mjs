@@ -18,7 +18,7 @@ function latestBackup(directory) {
   }
 }
 
-export function startDesktopBackups({ db, database, directory, secrets, createBackup, now = Date.now }) {
+export function startDesktopBackups({ db, database, directory, secrets, createBackup, managedFilesDir, now = Date.now }) {
   let lastBackup = null;
   let failed = false;
   try {
@@ -38,7 +38,13 @@ export function startDesktopBackups({ db, database, directory, secrets, createBa
       try {
         if (!(await db.prepare("SELECT 1 FROM users LIMIT 1").first())) return false;
         if (lastBackup === started) return true;
-        await createBackup(database, directory, secrets, new Date(started));
+        await createBackup(
+          database,
+          directory,
+          secrets,
+          new Date(started),
+          managedFilesDir ? { managedFilesDir } : undefined,
+        );
         lastBackup = started;
         nextAttempt = started + day;
         failed = false;

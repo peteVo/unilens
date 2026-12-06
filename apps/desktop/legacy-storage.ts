@@ -1,10 +1,11 @@
 import { createWriteStream, constants } from "node:fs";
-import { lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { verifyBackup } from "../../scripts/backup";
 import { openD1Database } from "./d1-adapter.mjs";
+import { databaseSizeOrZero, desktopFilesDirName, managedSha256Pattern } from "./managed-files";
 
 const defaultImportLimit = 2 * 1024 ** 3;
 export const desktopDatabaseName = "unilens.db";
@@ -19,9 +20,10 @@ export function parseDesktopSecrets(value: unknown) {
   return { SESSION_SECRET, FEED_SECRET };
 }
 
-async function copyBounded(source: string, destination: string, maxBytes: number) {
+async function copyBounded(source: string, destination: string, maxBytes: number, exactBytes?: number) {
   const entry = await lstat(source);
-  if (!entry.isFile() || !entry.size || entry.size > maxBytes)
+  if (!entry.isFile() || !entry.size || entry.size > maxBytes ||
+      (exactBytes !== undefined && entry.size !== exactBytes))
     throw new Error("A backup file is unavailable or exceeds its import limit");
   const sourceFile = await open(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
@@ -31,9 +33,51 @@ async function copyBounded(source: string, destination: string, maxBytes: number
     const stream = sourceFile.createReadStream({ end: maxBytes, autoClose: false });
     await pipeline(stream, createWriteStream(destination, { flags: "wx", mode: 0o600 }));
     if (stream.bytesRead !== entry.size) throw new Error("A backup file changed during import");
+    return entry.size;
   } finally {
     await sourceFile.close();
   }
+}
+
+async function copyManagedBackupFiles(
+  source: string,
+  pending: string,
+  managedFiles: unknown,
+  remainingBytes: number,
+) {
+  if (!managedFiles || typeof managedFiles !== "object" || Array.isArray(managedFiles))
+    throw new Error("Invalid managed_files backup manifest");
+  const entries = Object.entries(managedFiles as Record<string, unknown>);
+  let totalManaged = 0;
+  for (const [sha256, size] of entries) {
+    if (!managedSha256Pattern.test(sha256) || !Number.isSafeInteger(size) || (size as number) < 1)
+      throw new Error("Invalid managed_files backup manifest");
+    totalManaged += size as number;
+    if (totalManaged > remainingBytes)
+      throw new Error("A backup file is unavailable or exceeds its import limit");
+  }
+  const sourceFilesRoot = path.join(source, desktopFilesDirName);
+  const rootStat = await lstat(sourceFilesRoot);
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink())
+    throw new Error("A backup file is unavailable or exceeds its import limit");
+  const canonicalSourceRoot = await realpath(sourceFilesRoot);
+  const pendingFilesRoot = path.join(pending, desktopFilesDirName);
+  await mkdir(pendingFilesRoot, { mode: 0o700 });
+  for (const [sha256, size] of entries) {
+    const expected = size as number;
+    const shardName = sha256.slice(0, 2);
+    const sourceShard = path.join(canonicalSourceRoot, shardName);
+    const shardStat = await lstat(sourceShard);
+    if (!shardStat.isDirectory() || shardStat.isSymbolicLink() || await realpath(sourceShard) !== sourceShard)
+      throw new Error("A backup file is unavailable or exceeds its import limit");
+    const sourceFile = path.join(sourceShard, `${sha256}.pdf`);
+    if (await realpath(sourceFile) !== sourceFile)
+      throw new Error("A backup file is unavailable or exceeds its import limit");
+    const pendingShard = path.join(pendingFilesRoot, shardName);
+    await mkdir(pendingShard, { recursive: true, mode: 0o700 });
+    await copyBounded(sourceFile, path.join(pendingShard, `${sha256}.pdf`), expected, expected);
+  }
+  return totalManaged;
 }
 
 async function requireUnusedDestination(destination: string) {
@@ -99,9 +143,15 @@ export async function importLegacyWorkspace(
   await mkdir(parent, { recursive: true, mode: 0o700 });
   const pending = await mkdtemp(path.join(parent, ".workspace-import-"));
   try {
-    for (const [file, limit] of [
-      ["manifest.json", 256 * 1024], ["secrets.json", 8 * 1024], ["workspace.sqlite", maxDatabaseBytes],
-    ] as const) await copyBounded(path.join(source, file), path.join(pending, file), limit);
+    await copyBounded(path.join(source, "manifest.json"), path.join(pending, "manifest.json"), 2 * 1024 * 1024);
+    await copyBounded(path.join(source, "secrets.json"), path.join(pending, "secrets.json"), 8 * 1024);
+    const dbBytes = await copyBounded(path.join(source, "workspace.sqlite"), path.join(pending, "workspace.sqlite"), maxDatabaseBytes);
+    const rawManifest = JSON.parse(await readFile(path.join(pending, "manifest.json"), "utf8")) as {
+      managed_files?: unknown;
+    };
+    const managedBytes = rawManifest.managed_files !== undefined
+      ? await copyManagedBackupFiles(source, pending, rawManifest.managed_files, maxDatabaseBytes - dbBytes)
+      : 0;
     parseDesktopSecrets(JSON.parse(await readFile(path.join(pending, "secrets.json"), "utf8")));
     const snapshot = path.join(pending, "workspace.sqlite");
     await checkLegacySchema(snapshot, migrationsDir);
@@ -109,7 +159,11 @@ export async function importLegacyWorkspace(
     const database = path.join(pending, desktopDatabaseName);
     await rename(snapshot, database);
     await rename(path.join(pending, "secrets.json"), path.join(pending, desktopSecretsName));
-    openD1Database(database, { migrationsDir, maxDatabaseBytes }).close();
+    const remainingForDb = maxDatabaseBytes - managedBytes;
+    if (remainingForDb < 4096) throw new Error("A backup file is unavailable or exceeds its import limit");
+    openD1Database(database, { migrationsDir, maxDatabaseBytes: remainingForDb }).close();
+    if (databaseSizeOrZero(database) + managedBytes > maxDatabaseBytes)
+      throw new Error("A backup file is unavailable or exceeds its import limit");
     await rm(path.join(pending, "manifest.json"));
     await requireUnusedDestination(target);
     await rename(pending, target);
