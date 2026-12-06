@@ -52,7 +52,13 @@ export const studyReviewInput = z.object({
   id: z.string().uuid(),
   expected_version: z.number().int().positive(),
   response: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("flashcard"), outcome }),
+    z.object({
+      kind: z.literal("flashcard"),
+      outcome,
+      grade: z.enum(["again", "hard", "good", "easy"]).optional(),
+    }).refine(({ outcome, grade }) =>
+      grade === undefined || outcome === (grade === "again" ? "again" : "remembered"),
+    "Flashcard grade must match the reported review outcome."),
     z.object({ kind: z.literal("quiz"), choice: z.number().int().min(0).max(3) }),
   ]),
 });

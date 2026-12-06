@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { berlinDay } from "../../packages/core/index";
-import type { LibraryPageEvidence } from "../../packages/core/library-evidence";
+import { libraryPageEvidence, type LibraryPageEvidence } from "../../packages/core/library-evidence";
 import { availableMaterial } from "../../packages/core/materials";
 import {
   studyArchiveInput,
@@ -18,9 +18,32 @@ import {
   type StudyReviewResult,
   type StudyWorkspace,
 } from "../../packages/core/study";
-import { studyReviewSchedule, type StudyOutcome } from "../../packages/core/study-schedule";
+import {
+  ankiMaxImportBytes,
+  exportStudyCardsToAnkiTsv,
+  parseAnkiTsv,
+} from "../../packages/core/study-anki";
+import {
+  studyReviewSchedule,
+  studyReviewScheduleAdaptive,
+  type StudyOutcome,
+} from "../../packages/core/study-schedule";
+import {
+  buildStudyStudioMessages,
+  studyContentFingerprint,
+  studyGenerateInput,
+  studyPromptFingerprint,
+  studyStudioFormatSchema,
+  validateStudyDrafts,
+  type StudySourceExcerpt,
+} from "../../packages/core/study-studio";
+import { courseAnswerFailure } from "./course-stream";
+import { createLocalOllamaProvider, type GroundedProvider } from "./grounded-provider";
 
-type Environment = { Bindings: { DB: D1Database }; Variables: { user: string } };
+type Environment = {
+  Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string; STUDY_PROVIDER?: GroundedProvider };
+  Variables: { user: string };
+};
 type CardRow = Omit<StudyCard, "source" | "content" | "archived"> & {
   source: string;
   content: string;
@@ -197,14 +220,29 @@ study.post("/cards/:id/reviews", async (c) => {
     const { response } = input;
     let outcome: StudyOutcome;
     let choice: number | null = null;
+    let schedule: ReturnType<typeof studyReviewSchedule>;
     if (response.kind === "flashcard" && current.content.kind === "flashcard") {
-      outcome = response.outcome;
+      outcome = response.grade
+        ? (response.grade === "again" ? "again" : "remembered")
+        : response.outcome;
+      if (response.grade) {
+        const recent = await db.prepare(
+          `SELECT outcome FROM study_reviews
+           WHERE card_id=?1 AND user_id=?2
+             AND expected_version >= (SELECT content_version FROM study_cards WHERE id=?1 AND user_id=?2)
+           ORDER BY reviewed_at DESC, expected_version DESC, id DESC LIMIT 5`,
+        ).bind(id, user).all<{ outcome: StudyOutcome }>();
+        const recentLapses = recent.results.filter((row) => row.outcome === "again").length;
+        schedule = studyReviewScheduleAdaptive(current.box, response.grade, now, recentLapses);
+      } else {
+        schedule = studyReviewSchedule(current.box, outcome, now);
+      }
     } else if (response.kind === "quiz" && current.content.kind === "quiz" && response.choice < current.content.choices.length) {
       choice = response.choice;
       outcome = choice === current.content.correct_choice ? "remembered" : "again";
+      schedule = studyReviewSchedule(current.box, outcome, now);
     } else return c.json({ error: "The review response does not match the card." }, 400);
 
-    const schedule = studyReviewSchedule(current.box, outcome, now);
     saved = await db.prepare(
       `INSERT INTO study_reviews(id,card_id,user_id,course_id,expected_version,outcome,choice,reviewed_at,
          review_day,due_day,box,interval_days)
@@ -220,4 +258,247 @@ study.post("/cards/:id/reviews", async (c) => {
   const card = await findCard(db, user, id);
   if (!card) return c.json({ error: "Study card not found." }, 404);
   return c.json<StudyReviewResult>({ card, review: studyReviewEvent.parse(saved) });
+});
+
+async function collectStudyExcerpts(
+  db: D1Database,
+  user: string,
+  courseId: string,
+  sources: z.infer<typeof studyGenerateInput>["sources"],
+) {
+  const excerpts: StudySourceExcerpt[] = [];
+  let totalChars = 0;
+  const maxExcerpts = 16;
+  const maxTotalChars = 16_000;
+
+  for (const source of sources) {
+    if (excerpts.length >= maxExcerpts || totalChars >= maxTotalChars) break;
+    const pageFilter = source.pages ? new Set(source.pages) : null;
+    if (source.kind === "revision") {
+      const row = await db.prepare(
+        `SELECT r.name,r.page_count,t.pages
+         FROM library_revisions r JOIN library_revision_text t ON t.revision_id=r.id
+         WHERE r.id=?1 AND r.document_id=?2 AND r.user_id=?3 AND r.course_id=?4 AND r.state='ready'`,
+      ).bind(source.revision_id, source.document_id, user, courseId)
+        .first<{ name: string; page_count: number; pages: string }>();
+      if (!row) continue;
+      const pages = JSON.parse(row.pages) as { page: number; text: string }[];
+      for (const page of pages) {
+        if (excerpts.length >= maxExcerpts || totalChars >= maxTotalChars) break;
+        if (page.page < 1 || page.page > row.page_count) continue;
+        if (pageFilter && !pageFilter.has(page.page)) continue;
+        const text = page.text.trim().slice(0, 1500);
+        if (!text) continue;
+        totalChars += text.length;
+        excerpts.push({
+          id: `e${excerpts.length + 1}`,
+          evidence: {
+            document_id: source.document_id,
+            revision_id: source.revision_id,
+            name: row.name,
+            page: page.page,
+            saved_index: null,
+          },
+          text,
+        });
+      }
+    } else {
+      const row = await db.prepare(
+        `SELECT name,pages FROM materials WHERE id=?1 AND user_id=?2 AND course_id=?3 AND ${availableMaterial}`,
+      ).bind(source.document_id, user, courseId).first<{ name: string; pages: string }>();
+      if (!row) continue;
+      const pages = JSON.parse(row.pages) as { page: number | null; text: string; ocr?: boolean }[];
+      for (let i = 0; i < pages.length; i++) {
+        if (excerpts.length >= maxExcerpts || totalChars >= maxTotalChars) break;
+        const entry = pages[i];
+        if (pageFilter && (entry.page === null || !pageFilter.has(entry.page))) continue;
+        const text = entry.text.trim().slice(0, 1500);
+        if (!text) continue;
+        totalChars += text.length;
+        excerpts.push({
+          id: `e${excerpts.length + 1}`,
+          evidence: {
+            document_id: source.document_id,
+            revision_id: null,
+            name: row.name,
+            page: entry.page,
+            saved_index: i + 1,
+            ...(entry.ocr ? { ocr: true as const } : {}),
+          },
+          text,
+        });
+      }
+    }
+  }
+  return excerpts;
+}
+
+study.post("/generate", async (c) => {
+  const input = studyGenerateInput.parse(await c.req.json());
+  const user = c.get("user");
+  const db = c.env.DB;
+  if (!(await ownedCourse(db, user, input.course_id)))
+    return c.json({ error: "Course not found." }, 404);
+  const provider = c.env.STUDY_PROVIDER ??
+    (c.env.LOCAL_AI_MODEL ? createLocalOllamaProvider(c.env.LOCAL_AI_MODEL) : null);
+  if (!provider)
+    return c.json({ error: "Local AI is not ready. Configure a local model in Settings." }, 503);
+
+  const excerpts = await collectStudyExcerpts(db, user, input.course_id, input.sources);
+  if (!excerpts.length)
+    return c.json({ error: "No readable indexed pages were found in the selected sources." }, 404);
+
+  const existingRows = await db.prepare(
+    "SELECT content FROM study_cards WHERE user_id=? AND course_id=? AND archived=0",
+  ).bind(user, input.course_id).all<{ content: string }>();
+  const existingFingerprints = new Set<string>();
+  for (const row of existingRows.results) {
+    try {
+      existingFingerprints.add(studyContentFingerprint(JSON.parse(row.content)));
+    } catch {
+      /* ignore malformed legacy row */
+    }
+  }
+
+  let raw: string;
+  try {
+    raw = await provider.complete({
+      messages: buildStudyStudioMessages(excerpts, input.kinds, input.language, input.max_items),
+      format: studyStudioFormatSchema,
+    }, c.req.raw.signal);
+  } catch (error) {
+    if (c.req.raw.signal.aborted) throw error;
+    const failure = courseAnswerFailure(error);
+    return c.json({ error: failure.error }, failure.status);
+  }
+
+  try {
+    const result = validateStudyDrafts(raw, excerpts, input.kinds, existingFingerprints, input.max_items);
+    return c.json(result);
+  } catch {
+    return c.json({ error: "Local AI returned an invalid study draft format." }, 502);
+  }
+});
+
+study.get("/anki/export", async (c) => {
+  const course = studyCourseId.parse(c.req.query("course_id"));
+  const user = c.get("user");
+  const db = c.env.DB;
+  if (!(await ownedCourse(db, user, course))) return c.json({ error: "Course not found." }, 404);
+  const { results } = await db.prepare(
+    `SELECT ${cardFields} FROM study_cards WHERE user_id=? AND course_id=? AND archived=0
+     ORDER BY due_day,id LIMIT ?`,
+  ).bind(user, course, studyCardLimit).all<CardRow>();
+  const tsv = exportStudyCardsToAnkiTsv(results.map(decodeCard));
+  return c.body(tsv, 200, {
+    "Content-Type": "text/tab-separated-values; charset=utf-8",
+    "Content-Disposition": 'attachment; filename="unilens-study.txt"',
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+});
+
+const ankiImportInput = z.object({
+  course_id: studyCourseId,
+  tsv: z.string().min(1).max(ankiMaxImportBytes),
+  default_source: libraryPageEvidence,
+  fallback_topic: z.string().trim().min(1).max(80).default("Imported"),
+  dry_run: z.boolean().default(true),
+});
+
+study.post("/anki/import", async (c) => {
+  const input = ankiImportInput.parse(await c.req.json());
+  const user = c.get("user");
+  const db = c.env.DB;
+  if (!(await ownedCourse(db, user, input.course_id)))
+    return c.json({ error: "Course not found." }, 404);
+  const verifiedSource = await readEvidence(db, user, input.course_id, input.default_source);
+  if (!verifiedSource)
+    return c.json({ error: "The study source is unavailable or has changed." }, 409);
+
+  let parsed;
+  try {
+    parsed = parseAnkiTsv(input.tsv, { fallbackTopic: input.fallback_topic });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : "Invalid Anki TSV." }, 400);
+  }
+
+  const existingRows = await db.prepare(
+    "SELECT content FROM study_cards WHERE user_id=? AND course_id=? AND archived=0",
+  ).bind(user, input.course_id).all<{ content: string }>();
+  const seenPrompts = new Set<string>();
+  for (const row of existingRows.results) {
+    try {
+      const parsedCard = JSON.parse(row.content) as StudyCard["content"];
+      seenPrompts.add(studyPromptFingerprint(parsedCard.topic, parsedCard.prompt));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const candidates: { topic: string; prompt: string; answer: string }[] = [];
+  let skipped_duplicates = 0;
+  for (const row of parsed.rows) {
+    // Dedupe by normalized (topic, prompt) so exported quizzes do not re-import as duplicate flashcards.
+    const fp = studyPromptFingerprint(row.topic, row.prompt);
+    if (seenPrompts.has(fp)) {
+      skipped_duplicates++;
+      continue;
+    }
+    seenPrompts.add(fp);
+    candidates.push({ topic: row.topic, prompt: row.prompt, answer: row.answer });
+  }
+
+  if (input.dry_run) {
+    const existingCount = Number(
+      (await db.prepare("SELECT COUNT(*) AS n FROM study_cards WHERE user_id=?").bind(user).first<{ n: number }>())?.n ?? 0,
+    );
+    const remaining = Math.max(0, studyCardLimit - existingCount);
+    const eligible = candidates.slice(0, remaining);
+    return c.json({
+      dry_run: true,
+      preview: eligible.map((item) => ({
+        source: verifiedSource,
+        content: { kind: "flashcard" as const, ...item },
+      })),
+      imported: 0,
+      skipped_duplicates,
+      skipped_limit: Math.max(0, candidates.length - eligible.length),
+      invalid_rows: parsed.invalidRows,
+    });
+  }
+
+  const now = new Date();
+  const time = now.toISOString();
+  const today = berlinDay(now);
+  const savedCards: StudyCard[] = [];
+  let skipped_limit = 0;
+  for (const item of candidates) {
+    const content = { kind: "flashcard" as const, ...item };
+    const row = await db.prepare(
+      `INSERT INTO study_cards(id,user_id,course_id,source,content,due_day,created_at,updated_at)
+       SELECT ?1,?2,?3,?4,?5,?6,?7,?7 WHERE EXISTS (SELECT id FROM courses WHERE id=?3 AND user_id=?2)
+         AND (SELECT COUNT(*) FROM study_cards WHERE user_id=?2) < ?8
+       RETURNING ${cardFields}`,
+    ).bind(
+      crypto.randomUUID(), user, input.course_id, JSON.stringify(verifiedSource),
+      JSON.stringify(content), today, time, studyCardLimit,
+    ).first<CardRow>();
+    if (!row) {
+      if (!(await ownedCourse(db, user, input.course_id)))
+        return c.json({ error: "Course not found." }, 404);
+      skipped_limit++;
+      continue;
+    }
+    savedCards.push(decodeCard(row));
+  }
+
+  return c.json({
+    dry_run: false,
+    cards: savedCards,
+    imported: savedCards.length,
+    skipped_duplicates,
+    skipped_limit,
+    invalid_rows: parsed.invalidRows,
+  }, savedCards.length ? 201 : 200);
 });
