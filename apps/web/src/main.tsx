@@ -1,5 +1,5 @@
 import { LanguageContext, translate, useText, useLocale } from "./text";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { createRoot } from "react-dom/client";
 import {
@@ -59,6 +59,7 @@ import { useReminders } from "./reminders";
 import { Restore } from "./Restore";
 import { MaterialDates } from "./MaterialDates";
 import { Assistant } from "./Assistant";
+import { DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { Library, type LibraryCitation } from "./Library";
 import { Study } from "./Study";
 import { Exams } from "./Exams";
@@ -147,11 +148,16 @@ function App() {
   const [libraryModule, setLibraryModule] = useState("");
   const [libraryCitation, setLibraryCitation] = useState<LibraryCitation>();
   const [studyDraft, setStudyDraft] = useState<(StudyDraft & { owner: string })>();
+  const [desktopProfile, setDesktopProfile] = useState<DesktopProfile>();
+  const [desktopRegistration, setDesktopRegistration] = useState(false);
   const searching = Boolean(search.trim());
   const dialog = useRef<HTMLDialogElement>(null),
     previousFocus = useRef<HTMLElement | null>(null);
-  const prefs = data.preferences,
-    t = messages[prefs.language],
+  const prefs = useMemo(
+    () => desktopProfile && !email ? { ...data.preferences, language: desktopProfile.language } : data.preferences,
+    [data.preferences, desktopProfile, email],
+  );
+  const t = messages[prefs.language],
     locale = { en: "en-GB", de: "de-DE", vi: "vi-VN" }[prefs.language];
   const tx = (text: string, ...values: unknown[]) =>
     translate(prefs.language, text, ...values);
@@ -187,6 +193,13 @@ function App() {
     const next = await api<Snapshot>("/data");
     setData(next);
   }
+  useEffect(() => {
+    const bridge = window.uniLensDesktop;
+    if (bridge) void bridge.profile().then(setDesktopProfile).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (modal !== "auth") setDesktopRegistration(false);
+  }, [modal]);
   useEffect(() => {
     (async () => {
       try {
@@ -692,6 +705,12 @@ function App() {
                 </>
               )}
             </div>
+            {!loading && isDemo && desktopProfile?.firstRun && (
+              <DesktopSetup profile={desktopProfile} onProfile={setDesktopProfile} onCreate={() => {
+                setDesktopRegistration(true);
+                setModal("auth");
+              }} />
+            )}
             {!online && (
               <div className="alert" role="status">
                 {tx(
@@ -1540,6 +1559,9 @@ function App() {
                         ["127.0.0.1", "localhost", "[::1]"].includes(
                           location.hostname,
                         ) && <LocalStatus />}
+                      {!isDemo && desktopProfile && (
+                        <DesktopStorage profile={desktopProfile} onProfile={setDesktopProfile} />
+                      )}
                       <ReminderSettings
                         email={email}
                         prefs={prefs}
@@ -1734,12 +1756,20 @@ function App() {
           {modal === "auth" && (
             <Auth
               busy={busy}
+              initialAction={desktopRegistration ? "register" : "login"}
               submit={async (action, values) => {
                 setBusy(true);
                 setError("");
                 try {
                   const me = await api("/auth/" + action, "POST", values);
                   setEmail(me.email);
+                  if (action === "register" && desktopProfile && desktopProfile.language !== "en") {
+                    try {
+                      await api("/preferences", "PUT", { ...defaultPreferences, language: desktopProfile.language });
+                    } catch (error) {
+                      setError((error as Error).message);
+                    }
+                  }
                   await load();
                   setModal(null);
                   setNotice(
@@ -2196,12 +2226,14 @@ function Empty({ text }: { text: string }) {
 function Auth({
   submit,
   busy,
+  initialAction,
 }: {
   submit: (action: string, v: unknown) => Promise<void>;
   busy: boolean;
+  initialAction: "login" | "register";
 }) {
   const tx = useText();
-  const [action, setAction] = useState("login");
+  const [action, setAction] = useState<string>(initialAction);
   const [registrationOpen, setRegistrationOpen] = useState(false);
   useEffect(() => {
     api("/auth/options")

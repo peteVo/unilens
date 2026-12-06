@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,25 +8,34 @@ import { _electron as electron, expect } from "@playwright/test";
 const executable = process.argv[2];
 if (!executable) throw new Error("Supply the path to the packaged UniLens executable.");
 const profile = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-smoke-"));
+const importedProfile = path.join(profile, "import-test-profile");
 const fixture = fileURLToPath(new URL("../../tests/fixtures/blank-page.pdf", import.meta.url));
 const email = "desktop-smoke@example.test";
 const password = "desktop-smoke-synthetic-pass";
 const started = performance.now();
-const launch = () => electron.launch({
+const launch = (userData = profile) => electron.launch({
   executablePath: path.resolve(executable),
-  args: [`--user-data-dir=${profile}`],
+  args: [`--user-data-dir=${userData}`],
   chromiumSandbox: true,
   timeout: 20_000,
 });
-async function openLibrary(page) {
+async function navigate(page, label) {
   const toggle = page.getByRole("button", { name: "Open navigation" });
-  if (await toggle.isVisible()) await toggle.click();
-  await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
+  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  await page.getByRole("navigation").getByRole("button", { name: label, exact: true }).click();
+}
+function setupLanguage(page) {
+  return page.locator("section[aria-labelledby=desktop-setup-title]").getByRole("combobox");
+}
+async function enterCredentials(page) {
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password · at least 12 characters").fill(password);
 }
 let app;
 try {
   app = await launch();
   const page = await app.firstWindow();
+  await setupLanguage(page).selectOption("en");
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const startupMs = Math.round(performance.now() - started);
   const bundledRuntime = await app.evaluate(({ app }) => ({
@@ -50,10 +59,11 @@ try {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:[1-9]\d*$/);
   assert.equal((await fetch(`${origin}/api/auth/options`, { signal: AbortSignal.timeout(3000) })).status, 403);
 
-  await page.locator(".demo-strip").getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "Create an account", exact: true }).click();
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Password · at least 12 characters").fill(password);
+  await setupLanguage(page).selectOption("de");
+  await expect(page.getByRole("heading", { name: "UniLens einrichten", exact: true })).toBeVisible();
+  await setupLanguage(page).selectOption("en");
+  await page.getByRole("button", { name: "Create local account", exact: true }).click();
+  await enterCredentials(page);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByText("PERSONAL WORKSPACE", { exact: true })).toBeVisible();
   const courseResponse = await page.evaluate(async () => {
@@ -63,7 +73,7 @@ try {
   });
   assert.equal(courseResponse, 201);
   await page.reload();
-  await openLibrary(page);
+  await navigate(page, "Library");
   await page.getByText("Import PDF", { exact: true }).click();
   await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles(fixture);
   const beforePdf = performance.now();
@@ -71,6 +81,11 @@ try {
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   const pdfMs = Math.round(performance.now() - beforePdf);
+  await navigate(page, "Settings");
+  await page.getByRole("region", { name: "Desktop storage" }).getByRole("combobox").selectOption("1");
+  await expect(page.getByText("Workspace storage limit saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back up now", exact: true }).click();
+  await expect(page.getByText("Local backup verified.", { exact: true })).toBeVisible();
   await app.close();
   app = await launch();
   const reopened = await app.firstWindow();
@@ -79,10 +94,43 @@ try {
     const response = await fetch("/local-status", { cache: "no-store" });
     return response.json();
   })).toMatchObject({ desktop: true, backup_failed: false, last_backup: expect.any(String) });
-  await openLibrary(reopened);
+  await navigate(reopened, "Library");
   await reopened.getByRole("button", { name: /blank-page\.pdf/ }).click();
   await expect(reopened.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
+  assert.equal(await reopened.evaluate(async () => (await window.uniLensDesktop.profile()).storageGiB), 1);
+
+  const backupDirectory = path.join(profile, "backups");
+  const [backupName] = (await readdir(backupDirectory)).sort().reverse();
+  assert.ok(backupName);
+  await app.close();
+  app = await launch(importedProfile);
+  await app.evaluate(({ dialog }, backup) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backup] });
+  }, path.join(backupDirectory, backupName));
+  const importer = await app.firstWindow();
+  await setupLanguage(importer).selectOption("en");
+  await importer.getByRole("button", { name: "Choose backup folder", exact: true }).click();
+  await expect(importer.getByText("Backup verified. Restart UniLens to open your imported workspace.", { exact: true })).toBeVisible();
+  await app.close();
+  app = await launch(importedProfile);
+  const imported = await app.firstWindow();
+  await imported.locator(".demo-strip").getByRole("button", { name: "Sign in" }).click();
+  await enterCredentials(imported);
+  await imported.getByRole("dialog").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(imported.getByText("PERSONAL WORKSPACE", { exact: true })).toBeVisible();
+  await navigate(imported, "Library");
+  await imported.getByRole("button", { name: /blank-page\.pdf/ }).click();
+  await expect(imported.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   console.log(JSON.stringify({ platform: process.platform, startupMs, pdfMs, ...bundledRuntime }));
+} catch (error) {
+  const [window] = app?.windows() ?? [];
+  if (window) console.error(await window.evaluate(() => ({
+    language: document.documentElement.lang,
+    width: innerWidth,
+    navigation: Array.from(document.querySelectorAll("nav button"), (button) => button.textContent),
+    headings: Array.from(document.querySelectorAll("h1, h2"), (heading) => heading.textContent),
+  })).catch(() => undefined));
+  throw error;
 } finally {
   await app?.close();
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });

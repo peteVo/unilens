@@ -41,11 +41,9 @@ export async function startDesktopServer({ api, appDir, bindings, accessKey, get
   const root = path.resolve(appDir);
   let host;
   let closing;
-  const server = createServer(async (req, res) => {
-    if (req.headers.host !== host || req.headers[desktopAccessHeader] !== accessKey) {
-      res.writeHead(403, { "Cache-Control": "no-store" }).end();
-      return;
-    }
+  let writesPaused = false;
+  const writes = new Set();
+  async function handle(req, res) {
     const origin = `http://${host}`;
     try {
       const target = new URL(req.url ?? "/", origin);
@@ -80,6 +78,24 @@ export async function startDesktopServer({ api, appDir, bindings, accessKey, get
         "Content-Type": "application/json", "Cache-Control": "no-store",
       }).end(JSON.stringify({ error: "The desktop request could not be served." }));
     }
+  }
+  const server = createServer((req, res) => {
+    if (req.headers.host !== host || req.headers[desktopAccessHeader] !== accessKey) {
+      res.writeHead(403, { "Cache-Control": "no-store" }).end();
+      return;
+    }
+    if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+      void handle(req, res);
+      return;
+    }
+    if (writesPaused) {
+      res.writeHead(409, { "Content-Type": "application/json", "Cache-Control": "no-store" })
+        .end(JSON.stringify({ error: "Workspace import is in progress. Try again after restarting UniLens." }));
+      return;
+    }
+    const write = handle(req, res);
+    writes.add(write);
+    void write.finally(() => writes.delete(write));
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -90,6 +106,11 @@ export async function startDesktopServer({ api, appDir, bindings, accessKey, get
   });
   return {
     origin: `http://${host}`,
+    async pauseWrites() {
+      writesPaused = true;
+      await Promise.allSettled(writes);
+      return () => { writesPaused = false; };
+    },
     close() {
       closing ??= new Promise((resolve) => {
         const timeout = setTimeout(() => server.closeAllConnections(), 2000);

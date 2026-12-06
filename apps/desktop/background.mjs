@@ -30,20 +30,23 @@ export function startDesktopBackups({ db, database, directory, secrets, createBa
   let running;
   let closed = false;
 
-  function check() {
+  function check(force = false) {
     if (running) return running;
-    if (closed || now() < nextAttempt) return Promise.resolve();
+    if (closed || (!force && now() < nextAttempt)) return Promise.resolve(false);
     running = (async () => {
       const started = now();
       try {
-        if (!(await db.prepare("SELECT 1 FROM users LIMIT 1").first())) return;
+        if (!(await db.prepare("SELECT 1 FROM users LIMIT 1").first())) return false;
+        if (lastBackup === started) return true;
         await createBackup(database, directory, secrets, new Date(started));
         lastBackup = started;
         nextAttempt = started + day;
         failed = false;
+        return true;
       } catch {
         nextAttempt = started + hour;
         failed = true;
+        return false;
       }
     })().finally(() => { running = undefined; });
     return running;

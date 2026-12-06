@@ -66,7 +66,11 @@ export function openD1Database(file, { migrationsDir, maxDatabaseBytes } = {}) {
     db.close();
     reportStorageFailure(error);
   }
-  return { ...createD1Adapter(db), close: () => db.close() };
+  return {
+    ...createD1Adapter(db),
+    setStorageLimit: (bytes) => limitStorage(db, bytes),
+    close: () => db.close(),
+  };
 }
 
 export function createD1Adapter(db) {

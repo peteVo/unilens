@@ -89,6 +89,13 @@ test("the desktop gateway keeps its request key private and uses its bound origi
     assert.equal(request.status, 200);
     assert.deepEqual(await request.json(), { sample: "fixture" });
     assert.equal(calls, 1);
+    const resumeWrites = await server.pauseWrites();
+    const paused = await fetch(server.origin + "/api/fixture", {
+      method: "POST", headers: { [desktopAccessHeader]: accessKey }, body: "{}",
+    });
+    assert.equal(paused.status, 409);
+    assert.equal(calls, 1);
+    resumeWrites();
   } finally {
     await server.close();
     await rm(directory, { recursive: true, force: true });

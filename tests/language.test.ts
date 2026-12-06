@@ -47,6 +47,7 @@ it("routes visible app text through the catalogue and checks literal translation
     "Assistant.tsx",
     "Exams.tsx",
     "Graph.tsx",
+    "DesktopSetup.tsx",
     "Library.tsx",
     "LibraryReader.tsx",
     "PdfAnnotations.tsx",

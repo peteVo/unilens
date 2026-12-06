@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, Menu, nativeImage, session, Tray } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, Tray } from "electron";
 import { startDesktopBackups } from "./background.mjs";
 import { openD1Database } from "./d1-adapter.mjs";
+import { readDesktopPreferences, registerDesktopControls } from "./desktop-controls.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
 
 if (process.platform !== "win32") process.umask(process.umask() | 0o077);
@@ -67,12 +68,15 @@ function createTray(window) {
 
 async function start() {
   const profile = app.getPath("userData");
-  const { default: api, createBackup, desktopDatabaseName, desktopSecretsName, parseDesktopSecrets } = await import("./build/api.mjs");
-  const directory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
+  const { default: api, createBackup, desktopDatabaseName, desktopSecretsName, importLegacyWorkspace, parseDesktopSecrets } = await import("./build/api.mjs");
+  const importedDirectory = path.join(profile, "imported-workspace");
+  const defaultDirectory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
+  const directory = existsSync(path.join(importedDirectory, desktopDatabaseName)) ? importedDirectory : defaultDirectory;
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const database = path.join(directory, desktopDatabaseName);
   const secrets = localSecrets(path.join(directory, desktopSecretsName), database, parseDesktopSecrets);
-  const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: 2 * 1024 ** 3 });
+  const preferences = readDesktopPreferences(profile, app.getLocale());
+  const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: preferences.storageGiB * 1024 ** 3 });
   const backups = startDesktopBackups({ db, database, directory: path.join(profile, "backups"), secrets, createBackup });
   const accessKey = randomBytes(32).toString("base64url");
   let server;
@@ -114,6 +118,8 @@ async function start() {
   };
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
+  const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
+    importedDirectory, migrationsDir, preferences, importLegacyWorkspace });
   const tray = createTray(window);
   let shuttingDown = false;
   let drained = false;
@@ -123,7 +129,7 @@ async function start() {
     if (shuttingDown) return;
     shuttingDown = true;
     tray?.destroy();
-    void Promise.allSettled([backups.stop(), server.close()]).then(() => {
+    void Promise.allSettled([closeControls(), backups.stop(), server.close()]).then(() => {
       try {
         db.close();
       } catch {

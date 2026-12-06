@@ -1,0 +1,117 @@
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+
+const languages = new Set(["en", "de", "vi"]);
+const quotaGiB = new Set([1, 2, 4, 8]);
+const gibibyte = 1024 ** 3;
+
+export function readDesktopPreferences(profile, locale) {
+  const file = path.join(profile, "desktop-preferences.json");
+  const requested = locale.split("-")[0];
+  const defaults = { language: languages.has(requested) ? requested : "en", storageGiB: 2 };
+  try {
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    return {
+      language: languages.has(stored?.language) ? stored.language : defaults.language,
+      storageGiB: quotaGiB.has(stored?.storageGiB) ? stored.storageGiB : defaults.storageGiB,
+    };
+  } catch (error) {
+    if (error.code === "ENOENT" || error instanceof SyntaxError) return defaults;
+    throw error;
+  }
+}
+
+function writeDesktopPreferences(profile, prefs) {
+  const file = path.join(profile, "desktop-preferences.json");
+  const draft = path.join(profile, `.desktop-preferences-${randomUUID()}.tmp`);
+  try {
+    writeFileSync(draft, JSON.stringify(prefs), { mode: 0o600, flag: "wx" });
+    renameSync(draft, file);
+  } finally {
+    rmSync(draft, { force: true });
+  }
+}
+
+export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
+  importedDirectory, migrationsDir, preferences, importLegacyWorkspace }) {
+  let importing;
+  let imported = false;
+  let prefs = preferences;
+  const hasAccount = async () => Boolean(await db.prepare("SELECT 1 FROM users LIMIT 1").first());
+  function ownFrame(event) {
+    return !window.isDestroyed() && event.sender === window.webContents &&
+      event.senderFrame === window.webContents.mainFrame &&
+      new URL(event.senderFrame.url).origin === server.origin;
+  }
+  async function importBackup() {
+    if (imported || existsSync(importedDirectory) || await hasAccount()) return "occupied";
+    const selected = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
+    if (selected.canceled || selected.filePaths.length !== 1) return "cancelled";
+    const resumeWrites = await server.pauseWrites();
+    try {
+      if (await hasAccount()) return "occupied";
+      await importLegacyWorkspace(selected.filePaths[0], importedDirectory, {
+        migrationsDir, maxDatabaseBytes: prefs.storageGiB * gibibyte,
+      });
+      imported = true;
+      return "ready";
+    } catch {
+      return "failed";
+    } finally {
+      if (!imported) resumeWrites();
+    }
+  }
+  const actions = {
+    "desktop:profile": async () => ({ ...prefs, firstRun: !(await hasAccount()) }),
+    "desktop:language": (value) => {
+      if (!languages.has(value)) return false;
+      const next = { ...prefs, language: value };
+      writeDesktopPreferences(profile, next);
+      prefs = next;
+      return true;
+    },
+    "desktop:storage-limit": (value) => {
+      if (!quotaGiB.has(value) || importing || imported) return false;
+      try {
+        db.setStorageLimit(value * gibibyte);
+      } catch (error) {
+        if (error instanceof RangeError) return false;
+        throw error;
+      }
+      const next = { ...prefs, storageGiB: value };
+      try {
+        writeDesktopPreferences(profile, next);
+      } catch (error) {
+        db.setStorageLimit(prefs.storageGiB * gibibyte);
+        throw error;
+      }
+      prefs = next;
+      return true;
+    },
+    "desktop:backup": () => backups.check(true),
+    "desktop:import": () => {
+      if (importing) return "busy";
+      importing = importBackup().finally(() => { importing = undefined; });
+      return importing;
+    },
+    "desktop:restart-import": () => {
+      if (!imported) return false;
+      setImmediate(() => {
+        app.relaunch();
+        app.quit();
+      });
+      return true;
+    },
+  };
+  for (const [channel, action] of Object.entries(actions)) {
+    ipcMain.handle(channel, (event, value) => {
+      if (!ownFrame(event)) throw new Error("This desktop action requires the local workspace window");
+      return action(value);
+    });
+  }
+  return async () => {
+    for (const channel of Object.keys(actions)) ipcMain.removeHandler(channel);
+    await importing;
+  };
+}

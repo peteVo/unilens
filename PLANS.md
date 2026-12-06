@@ -99,7 +99,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 
 | Phase | Status | Next |
 |---|---|---|
-| A — M10–M15 | in_progress | M10 Linux and Windows cross-package evidence recorded. M11 backend verified. M12 Linux lifecycle tested. Next connect the local account and legacy import to first-run setup in M13. |
+| A — M10–M15 | in_progress | M10–M13 have local Linux implementation evidence. Windows execution gates remain open. Next add the optional M14 local model manager. |
 | B — M16–M22 | pending | After Alpha gates / agreed dependencies |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
@@ -321,3 +321,10 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Linux checks.** Five native tests and two locale tests passed. Strict build, unsigned `electron-builder --linux dir`, and the packaged smoke passed. The smoke checked the preload boundary, notification permission from the local main frame, no desktop service worker registration, reopen and a verified background backup after restart. The backup retry test used a simulated clock. Physical Windows, tray behavior across systems, actual OS notification delivery and a real 24-hour rotation remain unverified.
 - **Web regression.** Chromium passed all eight scenarios for local monitoring, reminders and the production service worker on isolated synthetic Wrangler storage.
 - **Next.** M13 connects the verified local account and legacy backup import to first-run UI and links the GUI to local diagnostics, backup and storage controls. Preserve the desktop sandbox and explicit import consent.
+
+### 2026-12-06 · M13 graphical local setup and recovery
+
+- **Base.** M12 lifecycle was integrated as `b9319e9`. M13 adds EN/DE/VI first-run language and local account setup with AI optional, desktop diagnostics, GUI storage limits and verified backups. The first-run folder picker selects a full backup in the main process. The gateway pauses and drains writes during import, leaves the previous profile and source backup in place, and opens the restored workspace on restart. The renderer has explicit methods and receives status only.
+- **Linux checks.** Five native tests, four focused locale and storage tests, strict build and the packaged Electron smoke passed. The smoke used fresh profiles, changed the UI to German and back, created an account without AI, indexed a synthetic PDF, changed the quota, backed up from Settings, then imported the backup through a stubbed native picker. After a controlled quit and launch it signed in and read the original PDF from the restored workspace. Windows, actual OS picker interaction and the Restart button on a clean installed binary remain verification work.
+- **Web regression.** All eight Chromium scenarios for multilingual workflows, recovery and responsive workspace behavior passed in the isolated web profile.
+- **Next.** M14 detects a verified local Ollama instance and offers bounded, explicitly selected local models. The desktop continues to start and work offline with AI disabled.

@@ -29,7 +29,11 @@ The smoke used Electron 45.6.1 and its bundled Node 24.23.0. It verified the san
 
 New desktop profiles keep SQLite and the matching session and feed secrets together in an app-data workspace directory. The native API regression uses the same Hono route fixtures as the web API. The legacy importer takes a completed full-backup directory with the database, manifest and matching secrets. It stages bounded copies under the same app-data parent, checks the schema against the recorded migration history, verifies the backup, applies newer migrations and commits the directory with one rename. Only an unused desktop workspace can be selected. The original backup remains available to the matching old app for rollback. The shared per-PDF and per-account PDF limits continue to apply.
 
-The desktop runtime uses a 2 GiB maximum for SQLite database pages. The adapter accepts a different byte limit and rejects an over-limit workspace before starting migrations. Full-storage errors return an actionable EN, DE or VI message, and failed transactions roll back. SQLite journals and backup directories use additional space. The graphical import and storage controls belong to M13.
+The desktop runtime uses a 2 GiB default maximum for SQLite database pages. Desktop Storage in Settings lets the user choose a different limit, starting at 1 GiB. Lowering the limit is allowed when the existing database fits. Full-storage errors return an actionable EN, DE or VI message, and failed transactions roll back. SQLite journals and backup directories use additional space.
+
+## First-run and graphical recovery
+
+First-run setup chooses the display language and opens local account creation. The academic core runs offline with the packaged backend. The user can set up AI later. The alternative **Choose backup folder** flow uses a native directory picker, pauses writes, verifies the full snapshot and opens the imported workspace after the app restarts. The source backup stays available for rollback. Settings can create a verified on-device backup with one action. The renderer calls a short list of native actions from the local main frame and receives status values. File paths and backup credentials stay in the main process.
 
 ## Desktop lifecycle
 

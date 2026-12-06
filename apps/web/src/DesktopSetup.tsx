@@ -1,0 +1,127 @@
+import { useState } from "react";
+import type { Preferences } from "../../../packages/core/index";
+import { useText } from "./text";
+
+type Language = Preferences["language"];
+export type DesktopProfile = { firstRun: boolean; language: Language; storageGiB: number };
+type ImportResult = "busy" | "cancelled" | "failed" | "occupied" | "ready";
+
+declare global {
+  interface Window {
+    uniLensDesktop?: {
+      version: number;
+      profile(): Promise<DesktopProfile>;
+      setLanguage(language: Language): Promise<boolean>;
+      setStorageLimit(size: number): Promise<boolean>;
+      backUp(): Promise<boolean>;
+      importBackup(): Promise<ImportResult>;
+      restartAfterImport(): Promise<boolean>;
+    };
+  }
+}
+
+export function DesktopSetup({ profile, onCreate, onProfile }: {
+  profile: DesktopProfile;
+  onCreate: () => void;
+  onProfile: (profile: DesktopProfile) => void;
+}) {
+  const tx = useText();
+  const [pending, setPending] = useState<"language" | "import">();
+  const busy = Boolean(pending);
+  const [imported, setImported] = useState(false);
+  const [notice, setNotice] = useState("");
+  const bridge = window.uniLensDesktop;
+  if (!bridge) return null;
+
+  const importBackup = async () => {
+    setPending("import");
+    setNotice("");
+    try {
+      const result = await bridge.importBackup();
+      if (result === "ready") setImported(true);
+      if (result === "occupied") setNotice("Backup import requires an unused desktop workspace.");
+      if (result === "failed") setNotice("This backup could not be verified and opened.");
+    } catch {
+      setNotice("This backup could not be verified and opened.");
+    } finally {
+      setPending(undefined);
+    }
+  };
+  return (
+    <section className="study-panel" aria-labelledby="desktop-setup-title">
+      <h2 id="desktop-setup-title">{tx("Set up UniLens")}</h2>
+      {imported ? (
+        <>
+          <p role="status">{tx("Backup verified. Restart UniLens to open your imported workspace.")}</p>
+          <button type="button" className="primary" onClick={() => {
+            void bridge.restartAfterImport().catch(() => setNotice("UniLens could not restart. Close and reopen the app."));
+          }}>{tx("Restart UniLens")}</button>
+        </>
+      ) : (
+        <>
+          <label>
+            {tx("Language")}
+            <select value={profile.language} disabled={busy} onChange={(event) => {
+              const language = event.currentTarget.value as Language;
+              setPending("language");
+              void bridge.setLanguage(language).then((saved) => {
+                if (saved) onProfile({ ...profile, language });
+              }).catch(() => setNotice("The desktop language setting could not be saved."))
+                .finally(() => setPending(undefined));
+            }}>
+              <option value="en">English</option>
+              <option value="de">Deutsch</option>
+              <option value="vi">Tiếng Việt</option>
+            </select>
+          </label>
+          <p>{tx("Create a local account to work offline. You can set up AI later.")}</p>
+          <div className="form-actions">
+            <button type="button" className="primary" disabled={busy} onClick={onCreate}>{tx("Create local account")}</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => void importBackup()}>{tx("Choose backup folder")}</button>
+          </div>
+          <p className="small muted">{tx("Import copies a verified full backup into this app and keeps the original backup.")}</p>
+          {pending === "import" && <p role="status">{tx("Verifying the selected backup…")}</p>}
+        </>
+      )}
+      {notice && <p role="alert" className="warning-text">{tx(notice)}</p>}
+    </section>
+  );
+}
+
+export function DesktopStorage({ profile, onProfile }: {
+  profile: DesktopProfile;
+  onProfile: (profile: DesktopProfile) => void;
+}) {
+  const tx = useText();
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const bridge = window.uniLensDesktop;
+  if (!bridge) return null;
+  return (
+    <section aria-labelledby="desktop-storage-title">
+      <h2 id="desktop-storage-title">{tx("Desktop storage")}</h2>
+      <label>
+        {tx("Workspace storage limit")}
+        <select value={profile.storageGiB} disabled={busy} onChange={(event) => {
+          const storageGiB = Number(event.currentTarget.value);
+          setBusy(true);
+          void bridge.setStorageLimit(storageGiB).then((saved) => {
+            if (saved) onProfile({ ...profile, storageGiB });
+            setStatus(saved ? "Workspace storage limit saved." : "The workspace exceeds this storage limit.");
+          }).catch(() => setStatus("The workspace storage limit could not be saved."))
+            .finally(() => setBusy(false));
+        }}>
+          {[1, 2, 4, 8].map((size) => <option key={size} value={size}>{tx("{0} GiB", size)}</option>)}
+        </select>
+      </label>
+      <p className="muted small">{tx("Backups include all local accounts and their records.")}</p>
+      <button type="button" className="secondary" disabled={busy} onClick={() => {
+        setBusy(true);
+        setStatus("Verifying the local backup…");
+        void bridge.backUp().then((ok) => setStatus(ok ? "Local backup verified." : "The local backup could not be verified."))
+          .catch(() => setStatus("The local backup could not be verified.")).finally(() => setBusy(false));
+      }}>{tx("Back up now")}</button>
+      {status && <p role="status">{tx(status)}</p>}
+    </section>
+  );
+}
