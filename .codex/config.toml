@@ -1,0 +1,6 @@
+# Project-scoped subagent defaults; the lead model is intentionally untouched.
+# Explicit Luna model selection on every spawn is still mandatory (AGENTS.md).
+# If this CLI rejects these settings or cannot select Luna, delegate nothing.
+[agents]
+default_subagent_model = "gpt-6-luna"
+default_subagent_reasoning_effort = "max"
