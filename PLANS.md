@@ -17,8 +17,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M15 | Candidate packages built; Windows NSIS, signing, production updater and installed acceptance pending |
 | M16 | Implementation complete, verification pending — packaged/Windows checks open |
 | M17 | Implementation complete, real-model evaluation pending — synthetic benchmark passed |
-| M18 | In progress — reviewable study generation, Anki TSV sync and adaptive scheduling done; Studio UI next |
-| M19–M28 | Pending; follow dependencies below |
+| M18 | Implementation complete, verification pending — Studio backend, Anki TSV, adaptive review & EN/DE/VI UI done; E2E & real-model eval open |
+| M19–M28 | M19 next on stable M16–M18 contracts; follow dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -120,7 +120,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 | Phase | Status | Next |
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
-| B — M16–M22 | in_progress | M16 and M17 core complete; M18 Study Studio backend/Anki/scheduling verified, Studio UI next. Alpha/real-AI verification continues to gate Beta acceptance. |
+| B — M16–M22 | in_progress | M16, M17 and M18 core implemented and synthetically verified; start M19 whole-document translation next. Alpha/real-AI verification continues to gate Beta acceptance. |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
@@ -258,3 +258,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Safety & fidelity.** `POST /api/study/generate` never writes to `study_cards` (no silent saving), treats source excerpts as untrusted data, verifies every draft's `excerpt_id` and verbatim `quote` substring against owned module pages, drops ungrounded/hallucinated items, and deduplicates against existing cards and within the batch. Anki export emits `#separator:tab` / `#html:false` / `#tags column:4` with `no-store` and `nosniff`, excludes archived cards, strips UTF-8 BOM and rejects malformed quotes on import, previews changes via `dry_run: true` respecting `studyCardLimit`, and deduplicates across both flashcards and quizzes so re-import is idempotent. Adaptive `again`/`hard`/`good`/`easy` scheduling stays strictly within `0017_study.sql` bounds (`box` 0–5, `interval_days` in `{1,3,7,14,30}`), checks grade/outcome consistency for idempotent retries, and scopes lapse counts to recent reviews since `content_version`.
 - **Checks.** On ThinkPad Linux: full `vitest run` passed 198 tests with 1 Windows-only skip (30/30 files, including 3 new `tests/study-studio.test.ts` suites); `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) caught `grade`/`outcome` retry mismatch, unguarded provider errors, all-time lapse counting, quiz Anki dedupe, `dry_run` limit accounting and BOM/quote edge cases — all fixed and re-verified. Study Studio UI controls and real-model usefulness evaluation remain next.
 - **Next.** Wire localized EN/DE/VI Study Studio UI controls in `apps/web/src/Study.tsx`, then continue M19–M22 on stable contracts.
+
+### 2026-12-06 · M18 localized Study Studio UI
+
+- **Base.** Parent commit `8358fa1` on `master`. Added `apps/web/src/StudyStudio.tsx` mounted in `apps/web/src/Study.tsx`, updated `apps/web/src/StudyReview.tsx` with 4-grade flashcard review controls (`Review again`, `Hard`, `Remembered`, `Easy`) and leech notices in review history, and added complete EN/DE/VI strings in `apps/web/src/locales.json` validated by `tests/language.test.ts`.
+- **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts tests/study-studio.test.ts` passed 5/5 (literal translation key check passed for `StudyStudio.tsx`), `tsc --noEmit` and `vite build` passed. Interactive Chromium E2E rendering and real-model usefulness evaluation remain pending.
+- **Next.** Begin M19 whole-document resumable translation (batch jobs, glossary/translation memory, page mapping and export fidelity) on the stable M16–M18 contracts.

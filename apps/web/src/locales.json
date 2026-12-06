@@ -3781,5 +3781,109 @@
   "Trace prerequisite and related topics back to their cited evidence.": {
     "de": "Verfolge Voraussetzungs- und verwandte Themen bis zu ihren zitierten Belegen.",
     "vi": "Theo dõi các chủ đề điều kiện tiên quyết và liên quan ngược về bằng chứng được trích dẫn."
+  },
+  "Hard": {
+    "de": "Schwer",
+    "vi": "Khó"
+  },
+  "Easy": {
+    "de": "Leicht",
+    "vi": "Dễ"
+  },
+  "Repeatedly missed — consider editing or splitting this card.": {
+    "de": "Wiederholt verfehlt — bearbeite oder teile diese Karte.",
+    "vi": "Đã trả lời sai nhiều lần — hãy chỉnh sửa hoặc tách thẻ này."
+  },
+  "Study Studio": {
+    "de": "Lernstudio",
+    "vi": "Xưởng ôn tập"
+  },
+  "Generate cited study drafts from indexed module sources. Drafts are never saved until you approve them.": {
+    "de": "Erstelle zitierte Lernentwürfe aus indizierten Modulquellen. Entwürfe werden erst nach deiner Bestätigung gespeichert.",
+    "vi": "Tạo bản nháp ôn tập có trích dẫn từ nguồn đã lập chỉ mục của học phần. Bản nháp chỉ được lưu khi bạn phê duyệt."
+  },
+  "Selected module sources": {
+    "de": "Ausgewählte Modulquellen",
+    "vi": "Nguồn học phần đã chọn"
+  },
+  "Draft formats": {
+    "de": "Entwurfsformate",
+    "vi": "Định dạng bản nháp"
+  },
+  "Summary": {
+    "de": "Zusammenfassung",
+    "vi": "Tóm tắt"
+  },
+  "Glossary": {
+    "de": "Glossar",
+    "vi": "Bảng thuật ngữ"
+  },
+  "Generate study drafts": {
+    "de": "Lernentwürfe erstellen",
+    "vi": "Tạo bản nháp ôn tập"
+  },
+  "Generating study drafts…": {
+    "de": "Lernentwürfe werden erstellt…",
+    "vi": "Đang tạo bản nháp ôn tập…"
+  },
+  "Index a PDF or save course material in Library to generate study drafts.": {
+    "de": "Indiziere ein PDF oder speichere Kursmaterial in der Bibliothek, um Lernentwürfe zu erstellen.",
+    "vi": "Lập chỉ mục tệp PDF hoặc lưu tài liệu học phần trong Thư viện để tạo bản nháp ôn tập."
+  },
+  "Configure a local AI model in Settings before generating study drafts.": {
+    "de": "Konfiguriere ein lokales KI-Modell in den Einstellungen, bevor du Lernentwürfe erstellst.",
+    "vi": "Hãy cấu hình mô hình AI cục bộ trong Cài đặt trước khi tạo bản nháp ôn tập."
+  },
+  "Study drafts could not be generated right now. Check local AI and indexed sources.": {
+    "de": "Lernentwürfe konnten gerade nicht erstellt werden. Prüfe die lokale KI und indizierte Quellen.",
+    "vi": "Không thể tạo bản nháp ôn tập lúc này. Hãy kiểm tra AI cục bộ và các nguồn đã lập chỉ mục."
+  },
+  "Drafts ready ({0}). Duplicates skipped ({1}). Ungrounded dropped ({2}).": {
+    "de": "Entwürfe bereit ({0}). Duplikate übersprungen ({1}). Unbelegte verworfen ({2}).",
+    "vi": "Bản nháp sẵn sàng ({0}). Bỏ qua trùng lặp ({1}). Loại bỏ chưa có dẫn chứng ({2})."
+  },
+  "Dismiss": {
+    "de": "Verwerfen",
+    "vi": "Bỏ qua"
+  },
+  "Export Anki TSV": {
+    "de": "Anki-TSV exportieren",
+    "vi": "Xuất Anki TSV"
+  },
+  "Import Anki TSV": {
+    "de": "Anki-TSV importieren",
+    "vi": "Nhập Anki TSV"
+  },
+  "Anki export could not be prepared right now.": {
+    "de": "Der Anki-Export konnte gerade nicht erstellt werden.",
+    "vi": "Không thể chuẩn bị tệp xuất Anki lúc này."
+  },
+  "Save at least one cited study card in this module before importing Anki notes.": {
+    "de": "Speichere mindestens eine zitierte Lernkarte in diesem Modul, bevor du Anki-Notizen importierst.",
+    "vi": "Hãy lưu ít nhất một thẻ ôn tập có trích dẫn trong học phần này trước khi nhập ghi chú Anki."
+  },
+  "Choose an Anki text file up to 512 KB.": {
+    "de": "Wähle eine Anki-Textdatei mit höchstens 512 KB.",
+    "vi": "Chọn tệp văn bản Anki tối đa 512 KB."
+  },
+  "The Anki file could not be read. Export plain-text TSV notes from Anki and retry.": {
+    "de": "Die Anki-Datei konnte nicht gelesen werden. Exportiere Klartext-TSV-Notizen aus Anki und versuche es erneut.",
+    "vi": "Không thể đọc tệp Anki. Hãy xuất ghi chú TSV văn bản thuần từ Anki rồi thử lại."
+  },
+  "Anki preview: {0} new cards, {1} duplicates skipped, {2} over limit.": {
+    "de": "Anki-Vorschau: {0} neue Karten, {1} Duplikate übersprungen, {2} über dem Limit.",
+    "vi": "Xem trước Anki: {0} thẻ mới, bỏ qua {1} thẻ trùng, {2} thẻ vượt giới hạn."
+  },
+  "Confirm Anki import": {
+    "de": "Anki-Import bestätigen",
+    "vi": "Xác nhận nhập Anki"
+  },
+  "Anki cards could not be imported right now.": {
+    "de": "Anki-Karten konnten gerade nicht importiert werden.",
+    "vi": "Không thể nhập thẻ Anki lúc này."
+  },
+  "Imported {0} Anki cards. Duplicates skipped ({1}).": {
+    "de": "{0} Anki-Karten importiert. Duplikate übersprungen ({1}).",
+    "vi": "Đã nhập {0} thẻ Anki. Bỏ qua trùng lặp ({1})."
   }
 }

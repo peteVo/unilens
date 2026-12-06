@@ -3,6 +3,7 @@ import {
   studyHistory, studyReviewResult, type StudyCard, type StudyHistory, type StudyReviewInput,
   type StudyReviewResult,
 } from "../../../packages/core/study";
+import { isLeechCard } from "../../../packages/core/study-schedule";
 import { fetchStudy, formatStudyDay, StudyRequestError } from "./StudyClient";
 import { useLocale, useText } from "./text";
 
@@ -82,8 +83,10 @@ export function StudyReview({ card, onReviewed, onClose, onRefresh }: {
           {content.kind === "quiz" ? (
             <button type="button" className="primary" disabled={choice < 0} onClick={() => review({ kind: "quiz", choice })}>{tx("Check answer")}</button>
           ) : revealed && <>
-            <button type="button" className="secondary" onClick={() => review({ kind: "flashcard", outcome: "again" })}>{tx("Review again")}</button>
-            <button type="button" className="primary" onClick={() => review({ kind: "flashcard", outcome: "remembered" })}>{tx("Remembered")}</button>
+            <button type="button" className="secondary" onClick={() => review({ kind: "flashcard", outcome: "again", grade: "again" })}>{tx("Review again")}</button>
+            <button type="button" className="secondary" onClick={() => review({ kind: "flashcard", outcome: "remembered", grade: "hard" })}>{tx("Hard")}</button>
+            <button type="button" className="primary" onClick={() => review({ kind: "flashcard", outcome: "remembered", grade: "good" })}>{tx("Remembered")}</button>
+            <button type="button" className="secondary" onClick={() => review({ kind: "flashcard", outcome: "remembered", grade: "easy" })}>{tx("Easy")}</button>
           </>}
         </div>
       )}
@@ -144,15 +147,20 @@ export function StudyReviewHistory({ card, onClose }: { card: StudyCard; onClose
       ) : history.reviews.length === 0 ? (
         <p>{tx("No reviews yet.")}</p>
       ) : (
-        <ul className="study-history">
-          {history.reviews.map((review) => (
-            <li key={review.id}>
-              <time dateTime={review.review_day}>{formatStudyDay(review.review_day, locale)}</time>
-              <span>{tx(review.outcome === "remembered" ? "Remembered" : "Review again")}</span>
-              <span>{tx("Next review · {0}", formatStudyDay(review.due_day, locale))}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          {isLeechCard(history.reviews) && (
+            <p role="status" className="warning-text">{tx("Repeatedly missed — consider editing or splitting this card.")}</p>
+          )}
+          <ul className="study-history">
+            {history.reviews.map((review) => (
+              <li key={review.id}>
+                <time dateTime={review.review_day}>{formatStudyDay(review.review_day, locale)}</time>
+                <span>{tx(review.outcome === "remembered" ? "Remembered" : "Review again")}</span>
+                <span>{tx("Next review · {0}", formatStudyDay(review.due_day, locale))}</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <button type="button" className="text-button" onClick={onClose}>{tx("Close history")}</button>
     </section>

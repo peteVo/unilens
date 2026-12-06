@@ -8,6 +8,7 @@ import { fetchStudy, formatStudyDay, StudyRequestError } from "./StudyClient";
 import { StudyEditor, type StudyDraft } from "./StudyEditor";
 import { StudyMastery } from "./StudyMastery";
 import { StudyReview, StudyReviewHistory } from "./StudyReview";
+import { StudyStudio } from "./StudyStudio";
 import { useLocale, useText } from "./text";
 
 const filters = [["due", "Due for review"], ["active", "Active cards"], ["archived", "Archived cards"]] as const;
@@ -204,6 +205,8 @@ function CourseStudy({ courseId, draft, onDraftClosed, openPractice, openCitatio
           </ul>
         ) : !!workspace.cards.length && <p>{tx("No cards in this view.")}</p>}
       </section>
+      <StudyStudio courseId={courseId} activeCards={workspace.cards.filter((card) => !card.archived)}
+        onCardSaved={updateCard} openCitation={openCitation} />
       <StudyMastery courseId={courseId} revision={changes} />
     </>
   );
