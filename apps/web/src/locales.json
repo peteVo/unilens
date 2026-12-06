@@ -4305,5 +4305,57 @@
   "Range {0}%–{1}%": {
     "de": "Spanne {0}%–{1}%",
     "vi": "Khoảng {0}%–{1}%"
+  },
+  "Proposed {0} source-linked suggestions ({1} already saved).": {
+    "de": "{0} quellenbelegte Vorschläge erstellt ({1} bereits gespeichert).",
+    "vi": "Đã đề xuất {0} liên kết có dẫn chứng ({1} đã lưu sẵn)."
+  },
+  "No new source-linked suggestions found for the current scope.": {
+    "de": "Keine neuen quellenbelegten Vorschläge für den aktuellen Bereich gefunden.",
+    "vi": "Không tìm thấy đề xuất liên kết có dẫn chứng mới cho phạm vi hiện tại."
+  },
+  "Could not generate concept suggestions.": {
+    "de": "Konzeptvorschläge konnten nicht erstellt werden.",
+    "vi": "Không thể tạo đề xuất khái niệm."
+  },
+  "Could not save concept suggestion. Reload the graph and retry.": {
+    "de": "Konzeptvorschlag konnte nicht gespeichert werden. Lade den Graphen neu und versuche es erneut.",
+    "vi": "Không thể lưu đề xuất khái niệm. Tải lại đồ thị rồi thử lại."
+  },
+  "Automatic concept suggestions": {
+    "de": "Automatische Konzeptvorschläge",
+    "vi": "Đề xuất khái niệm tự động"
+  },
+  "Proposals may include cross-module links because Include all modules is enabled. Nothing is saved until you accept or merge.": {
+    "de": "Vorschläge können modulübergreifende Verbindungen enthalten, da Alle Module einbeziehen aktiviert ist. Nichts wird gespeichert, bis du zustimmst oder zusammenführst.",
+    "vi": "Đề xuất có thể gồm liên kết liên môn vì tùy chọn Bao gồm tất cả môn học đang bật. Không có gì được lưu cho đến khi bạn chấp nhận hoặc gộp."
+  },
+  "Proposals stay within the selected module. Enable Include all modules above to opt into cross-module links. Nothing is saved until you accept or merge.": {
+    "de": "Vorschläge bleiben im gewählten Modul. Aktiviere oben Alle Module einbeziehen für modulübergreifende Verbindungen. Nichts wird gespeichert, bis du zustimmst oder zusammenführst.",
+    "vi": "Đề xuất chỉ nằm trong môn học đã chọn. Bật Bao gồm tất cả môn học ở trên để cho phép liên kết liên môn. Không có gì được lưu cho đến khi bạn chấp nhận hoặc gộp."
+  },
+  "Analyzing cards…": {
+    "de": "Karten werden analysiert…",
+    "vi": "Đang phân tích thẻ học…"
+  },
+  "Suggest links locally": {
+    "de": "Verbindungen lokal vorschlagen",
+    "vi": "Đề xuất liên kết cục bộ"
+  },
+  "Propose with local AI": {
+    "de": "Mit lokaler KI vorschlagen",
+    "vi": "Đề xuất bằng AI cục bộ"
+  },
+  "Merge into existing relation": {
+    "de": "Mit bestehender Verbindung zusammenführen",
+    "vi": "Gộp vào liên kết hiện có"
+  },
+  "Accept relation": {
+    "de": "Verbindung annehmen",
+    "vi": "Chấp nhận liên kết"
+  },
+  "Reject": {
+    "de": "Verwerfen",
+    "vi": "Từ chối"
   }
 }

@@ -48,6 +48,7 @@ it("routes visible app text through the catalogue and checks literal translation
     "Exams.tsx",
     "ExamPrep.tsx",
     "Graph.tsx",
+    "GraphSuggestions.tsx",
     "DesktopSetup.tsx",
     "DesktopModels.tsx",
     "DesktopCloud.tsx",

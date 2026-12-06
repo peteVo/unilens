@@ -14,6 +14,7 @@ import {
 import { readBoundedText } from "../../../packages/core/ndjson";
 import { normalizeSearch } from "../../../packages/core/search";
 import type { StudyCard } from "../../../packages/core/study";
+import { GraphSuggestions } from "./GraphSuggestions";
 import type { LibraryCitation } from "./Library";
 import { fetchStudy } from "./StudyClient";
 import { studyWorkspace } from "../../../packages/core/study";
@@ -417,6 +418,14 @@ function GraphRelations({ courseId, allModules, kindFilter, confidenceFilter, mo
               <p>{tx("Create a Study card with a cited source before linking concepts.")}</p>
             )}
       </section>
+
+      <GraphSuggestions
+        courseId={courseId}
+        allModules={allModules}
+        moduleName={moduleName}
+        openCitation={openCitation}
+        onChanged={() => setReload((value) => value + 1)}
+      />
     </>
   );
 }

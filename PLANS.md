@@ -21,7 +21,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M19 | Implementation complete, verification pending — resumable batch translation, glossary/TM & EN/DE/VI UI done; real-model & visual export review open |
 | M20 | Implementation complete, verification pending — persistent tutor backend, cloud consent & EN/DE/VI UI done; real-model benchmark open |
 | M21 | Implementation complete, verification pending — past-exam extraction, mock drafts, written rubric feedback, readiness & EN/DE/VI UI done; real-exam validation open |
-| M22–M28 | Pending; M22 automatic concept graph next, following dependencies below |
+| M22 | Implementation complete, verification pending — source-linked suggestions, review/accept/merge/reject EN/DE/VI UI, cross-module opt-in & scale check done; real-model accuracy eval open |
+| M23–M28 | Pending; M23 university integration framework next, following dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -123,8 +124,8 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 | Phase | Status | Next |
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
-| B — M16–M22 | in_progress | M16–M21 core implementation complete (synthetic-verified); M22 automatic concept graph next to complete Phase B core implementation. Alpha/real-AI verification continues to gate Beta acceptance. |
-| C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
+| B — M16–M22 | verification_pending | M16–M22 core implementation complete and synthetic-verified on Linux. Real-AI quality benchmarks, visual export fidelity and Alpha platform checks continue to gate Beta acceptance. |
+| C — M23–M28 | in_progress | Starting M23–M27 independent safe implementation, performance/security hardening and release docs; external hardware/signing/publication gates remain pending. |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
 
@@ -309,3 +310,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Behavior.** Exposes offline and local-AI past-exam candidate extraction with clickable source links, reviewable cited MCQ and written-rubric mock drafts (zero auto-save, one-click save to Study, inline written-answer rubric feedback), and uncertainty-aware mastery & revision planning with explicit non-prediction framing.
 - **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts tests/exam-prep.test.ts` passed 6/6 (literal translation key check passed for `ExamPrep.tsx`), `tsc --noEmit` and `vite build` passed. Real-exam quality validation remains open.
 - **Next.** Implement M22 (automatic concept graph: source-linked concept/prerequisite suggestions with review/merge/reject workflow, cross-module opt-in and performance evaluation).
+
+### 2026-12-07 · M22 automatic concept graph suggestions and review UI
+
+- **Base.** Parent commit `92d71c8` on `master`. Extended `packages/core/knowledge-graph.ts` and `apps/api/knowledge-graph.ts` with `POST /api/graph/suggestions`, added `apps/web/src/GraphSuggestions.tsx` mounted in `apps/web/src/Graph.tsx`, styling in `apps/web/src/styles.css`, EN/DE/VI strings in `apps/web/src/locales.json` validated by `tests/language.test.ts`, and synthetic + scale tests in `tests/knowledge-graph-suggestions.test.ts`. No schema migration required.
+- **Behavior & safety.** Proposes source-linked concept and prerequisite relations deterministically offline or optionally via local AI strictly grounded in owned active `study_cards` (never silently writing `study_relations`), enforces explicit `include_cross_module` opt-in, matches `(pair, kind)` against existing relations to offer safe `PATCH` merges without `UNIQUE` conflicts, drops malformed/unverified/self-loop AI suggestions individually, and allows editing kind/confidence before explicit Accept, Merge or Reject.
+- **Checks.** On ThinkPad Linux: full `vitest run` passed 210 tests with 1 Windows-only skip (34/34 files, including 150-card / 200-relation deterministic benchmark in ~114 ms); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/knowledge-graph-suggestions.test.ts` passed 69/69; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) caught `(pair, kind)` merge indexing against `study_relations` `UNIQUE`, per-item AI `.safeParse`, cross-module primary-card partitioning, multiline `normTopic` matching and `minPageByDoc` tracking — all fixed and re-verified. Real-model relationship accuracy evaluation remains open.
+- **Next.** Implement M23 (university integration framework: generic calendar/folder adapters, institution config, consent-gated synthetic Moodle API adapter and revocation).

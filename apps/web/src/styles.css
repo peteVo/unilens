@@ -2147,11 +2147,16 @@ textarea {
 }
 .exam-candidate-list,
 .exam-draft-list,
-.readiness-topic-list {
+.readiness-topic-list,
+.graph-suggestion-list {
   display: grid;
   gap: 10px;
   padding-inline-start: 18px;
   margin: 0;
+}
+.graph-suggestion-list {
+  list-style: none;
+  padding-inline-start: 0;
 }
 .library-scan-preview {
   display: grid;
