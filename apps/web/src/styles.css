@@ -2127,6 +2127,32 @@ textarea {
   padding-inline-start: 10px;
   border-inline-start: 2px solid var(--line);
 }
+.exam-prep-panel,
+.exam-prep-block,
+.exam-prep-results,
+.exam-draft-card {
+  display: grid;
+  gap: 10px;
+}
+.exam-prep-block {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.exam-draft-card,
+.written-feedback-box {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.exam-candidate-list,
+.exam-draft-list,
+.readiness-topic-list {
+  display: grid;
+  gap: 10px;
+  padding-inline-start: 18px;
+  margin: 0;
+}
 .library-scan-preview {
   display: grid;
   justify-items: start;

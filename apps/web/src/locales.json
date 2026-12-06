@@ -4141,5 +4141,169 @@
   "Send to tutor": {
     "de": "An Tutor senden",
     "vi": "Gửi cho gia sư"
+  },
+  "High uncertainty": {
+    "de": "Hohe Unsicherheit",
+    "vi": "Độ không chắc chắn cao"
+  },
+  "Medium uncertainty": {
+    "de": "Mittlere Unsicherheit",
+    "vi": "Độ không chắc chắn trung bình"
+  },
+  "Low uncertainty": {
+    "de": "Geringe Unsicherheit",
+    "vi": "Độ không chắc chắn thấp"
+  },
+  "Met": {
+    "de": "Erfüllt",
+    "vi": "Đạt"
+  },
+  "Partial": {
+    "de": "Teilweise",
+    "vi": "Một phần"
+  },
+  "Missing": {
+    "de": "Fehlt",
+    "vi": "Thiếu"
+  },
+  "Uncertain": {
+    "de": "Unsicher",
+    "vi": "Chưa rõ"
+  },
+  "Could not extract exam candidates.": {
+    "de": "Prüfungskandidaten konnten nicht extrahiert werden.",
+    "vi": "Không thể trích xuất câu hỏi ứng viên từ đề thi."
+  },
+  "Could not generate mock exam drafts.": {
+    "de": "Entwürfe für Probeklausuren konnten nicht erstellt werden.",
+    "vi": "Không thể tạo bản nháp đề thi thử."
+  },
+  "Could not save quiz card.": {
+    "de": "Quizkarte konnte nicht gespeichert werden.",
+    "vi": "Không thể lưu thẻ câu hỏi trắc nghiệm."
+  },
+  "Could not evaluate written answer.": {
+    "de": "Schriftliche Antwort konnte nicht ausgewertet werden.",
+    "vi": "Không thể đánh giá câu trả lời tự luận."
+  },
+  "Could not compute readiness plan.": {
+    "de": "Vorbereitungsplan konnte nicht berechnet werden.",
+    "vi": "Không thể tính kế hoạch ôn tập."
+  },
+  "Intelligent exam preparation": {
+    "de": "Intelligente Prüfungsvorbereitung",
+    "vi": "Ôn thi thông minh"
+  },
+  "Practice tools grounded in your saved past exams and module materials. UniLens never predicts exam questions or guarantees grades.": {
+    "de": "Übungswerkzeuge auf Basis deiner gespeicherten Altklausuren und Modulunterlagen. UniLens sagt keine Prüfungsfragen vorher und garantiert keine Noten.",
+    "vi": "Công cụ luyện tập dựa trên đề thi cũ và tài liệu môn học bạn đã lưu. UniLens không dự đoán đề thi hay đảm bảo điểm số."
+  },
+  "Extract candidate topics & questions": {
+    "de": "Themen & Aufgabenkandidaten extrahieren",
+    "vi": "Trích xuất chủ đề & câu hỏi ứng viên"
+  },
+  "Add an available past exam PDF above to extract candidate topics and questions.": {
+    "de": "Füge oben eine verfügbare Altklausur-PDF hinzu, um Themen und Aufgabenkandidaten zu extrahieren.",
+    "vi": "Thêm một tệp PDF đề thi cũ khả dụng ở trên để trích xuất chủ đề và câu hỏi."
+  },
+  "Indexed past exam": {
+    "de": "Indizierte Altklausur",
+    "vi": "Đề thi cũ đã lập chỉ mục"
+  },
+  "Extract candidates locally": {
+    "de": "Kandidaten lokal extrahieren",
+    "vi": "Trích xuất cục bộ"
+  },
+  "Refine with local AI": {
+    "de": "Mit lokaler KI verfeinern",
+    "vi": "Tinh chỉnh bằng AI cục bộ"
+  },
+  "Found {0} candidate questions across {1} topics.": {
+    "de": "{0} Aufgabenkandidaten in {1} Themen gefunden.",
+    "vi": "Tìm thấy {0} câu hỏi ứng viên thuộc {1} chủ đề."
+  },
+  "{0} points": {
+    "de": "{0} Punkte",
+    "vi": "{0} điểm"
+  },
+  "Reviewable cited mock drafts & written rubric practice": {
+    "de": "Prüfbare belegte Probeklausur-Entwürfe & schriftliche Rubrikübung",
+    "vi": "Bản nháp đề thi thử có trích dẫn & luyện tự luận theo tiêu chí"
+  },
+  "Drafts are never saved automatically. Review citations before saving quiz cards or practicing written answers.": {
+    "de": "Entwürfe werden nie automatisch gespeichert. Prüfe die Belege, bevor du Quizkarten speicherst oder schriftliche Antworten übst.",
+    "vi": "Bản nháp không bao giờ tự động lưu. Hãy kiểm tra dẫn chứng trước khi lưu thẻ câu hỏi hoặc luyện viết."
+  },
+  "Generating cited drafts…": {
+    "de": "Belegte Entwürfe werden erstellt…",
+    "vi": "Đang tạo bản nháp có dẫn chứng…"
+  },
+  "Generate cited mock drafts": {
+    "de": "Belegte Probeklausur-Entwürfe erstellen",
+    "vi": "Tạo bản nháp đề thi thử có dẫn chứng"
+  },
+  "Verified {0} cited drafts ({1} unverified dropped).": {
+    "de": "{0} belegte Entwürfe bestätigt ({1} unbelegte verworfen).",
+    "vi": "Đã xác minh {0} bản nháp có dẫn chứng (loại {1} mục chưa xác minh)."
+  },
+  "Quiz draft": {
+    "de": "Quiz-Entwurf",
+    "vi": "Bản nháp trắc nghiệm"
+  },
+  "Written rubric draft": {
+    "de": "Schriftlicher Rubrik-Entwurf",
+    "vi": "Bản nháp tự luận theo tiêu chí"
+  },
+  "Saved to Study": {
+    "de": "In Lernen gespeichert",
+    "vi": "Đã lưu vào Học tập"
+  },
+  "Save as quiz card": {
+    "de": "Als Quizkarte speichern",
+    "vi": "Lưu thành thẻ trắc nghiệm"
+  },
+  "Rubric criteria": {
+    "de": "Bewertungskriterien",
+    "vi": "Tiêu chí đánh giá"
+  },
+  "Your written answer": {
+    "de": "Deine schriftliche Antwort",
+    "vi": "Câu trả lời tự luận của bạn"
+  },
+  "Checking rubric…": {
+    "de": "Rubrik wird geprüft…",
+    "vi": "Đang đối chiếu tiêu chí…"
+  },
+  "Check against rubric": {
+    "de": "Anhand der Rubrik prüfen",
+    "vi": "Kiểm tra theo tiêu chí"
+  },
+  "Saved module materials did not provide enough evidence to evaluate this answer.": {
+    "de": "Die gespeicherten Modulunterlagen enthalten nicht genügend Belege zur Auswertung dieser Antwort.",
+    "vi": "Tài liệu môn học đã lưu không đủ dẫn chứng để đánh giá câu trả lời này."
+  },
+  "Uncertainty-aware mastery & revision plan": {
+    "de": "Unsicherheitsbewusste Beherrschung & Wiederholungsplan",
+    "vi": "Mức thành thạo kèm độ chắc chắn & kế hoạch ôn tập"
+  },
+  "Target exam date": {
+    "de": "Geplantes Prüfungsdatum",
+    "vi": "Ngày thi dự kiến"
+  },
+  "Calculating…": {
+    "de": "Wird berechnet…",
+    "vi": "Đang tính toán…"
+  },
+  "Assess readiness": {
+    "de": "Vorbereitungsstand prüfen",
+    "vi": "Đánh giá mức sẵn sàng"
+  },
+  "No study reviews, mock scores or extracted exam topics recorded yet.": {
+    "de": "Noch keine Lernwiederholungen, Probeklausur-Ergebnisse oder extrahierten Prüfungsthemen vorhanden.",
+    "vi": "Chưa có lượt ôn thẻ, điểm thi thử hoặc chủ đề đề thi nào được ghi nhận."
+  },
+  "Range {0}%–{1}%": {
+    "de": "Spanne {0}%–{1}%",
+    "vi": "Khoảng {0}%–{1}%"
   }
 }

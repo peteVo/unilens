@@ -20,8 +20,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M18 | Implementation complete, verification pending — Studio backend, Anki TSV, adaptive review & EN/DE/VI UI done; E2E & real-model eval open |
 | M19 | Implementation complete, verification pending — resumable batch translation, glossary/TM & EN/DE/VI UI done; real-model & visual export review open |
 | M20 | Implementation complete, verification pending — persistent tutor backend, cloud consent & EN/DE/VI UI done; real-model benchmark open |
-| M21 | In progress — past-exam extraction, cited mock-exam drafts, written rubric feedback & uncertainty-aware readiness backend done; EN/DE/VI UI & real-exam validation next |
-| M22–M28 | Pending; follow dependencies below |
+| M21 | Implementation complete, verification pending — past-exam extraction, mock drafts, written rubric feedback, readiness & EN/DE/VI UI done; real-exam validation open |
+| M22–M28 | Pending; M22 automatic concept graph next, following dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -123,7 +123,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 | Phase | Status | Next |
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
-| B — M16–M22 | in_progress | M16–M20 core complete and M21 exam prep backend verified; M21 UI controls then M22 concept graph next. Alpha/real-AI verification continues to gate Beta acceptance. |
+| B — M16–M22 | in_progress | M16–M21 core implementation complete (synthetic-verified); M22 automatic concept graph next to complete Phase B core implementation. Alpha/real-AI verification continues to gate Beta acceptance. |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
@@ -302,3 +302,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Behavior & safety.** Adds offline deterministic + optional verbatim-verified AI extraction (`POST /api/study/exams/:id/extract`), reviewable cited MCQ & written-rubric mock-exam draft generation with zero silent DB writes (`POST /api/study/exams/generate-mock`), M17-grounded written-answer rubric feedback with per-criterion `met`/`partial`/`missing`/`uncertain` status and abstention (`POST /api/study/mock/written-feedback`), and Wilson-interval uncertainty-aware readiness & revision planning (`POST /api/study/exams/readiness`). Every response includes explicit non-prediction and non-official-grading disclaimers.
 - **Checks.** On ThinkPad Linux: full `vitest run` passed 206 tests with 1 Windows-only skip (33/33 files, including 4 new `tests/exam-prep.test.ts` suites); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/exam-prep.test.ts` passed 69/69; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) surfaced quote-length 720 alignment, unpaginated saved-material `saved_index`, archived past-exam rejection, long-page passage window preservation, safe rubric alignment, Wilson clamping/`earned<=possible`, AI extract `start_page` & 100%-rejection checks and `inPastExam` tie-breaking — all fixed and re-verified. UI controls and real-exam evaluation remain open.
 - **Next.** Wire localized EN/DE/VI Exam Prep UI in `apps/web/src/Exams.tsx`, then implement M22 (automatic concept graph).
+
+### 2026-12-07 · M21 localized Exam Prep UI
+
+- **Base.** Parent commit `a70c330` on `master`. Added `apps/web/src/ExamPrep.tsx` mounted in `apps/web/src/Exams.tsx`, styling in `apps/web/src/styles.css`, and EN/DE/VI strings in `apps/web/src/locales.json` validated by `tests/language.test.ts`.
+- **Behavior.** Exposes offline and local-AI past-exam candidate extraction with clickable source links, reviewable cited MCQ and written-rubric mock drafts (zero auto-save, one-click save to Study, inline written-answer rubric feedback), and uncertainty-aware mastery & revision planning with explicit non-prediction framing.
+- **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts tests/exam-prep.test.ts` passed 6/6 (literal translation key check passed for `ExamPrep.tsx`), `tsc --noEmit` and `vite build` passed. Real-exam quality validation remains open.
+- **Next.** Implement M22 (automatic concept graph: source-linked concept/prerequisite suggestions with review/merge/reject workflow, cross-module opt-in and performance evaluation).

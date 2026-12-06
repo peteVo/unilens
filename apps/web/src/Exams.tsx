@@ -15,6 +15,7 @@ import {
 } from "../../../packages/core/past-exams";
 import { shiftStudyDay } from "../../../packages/core/study-schedule";
 import { studyWorkspace, type StudyCard } from "../../../packages/core/study";
+import { ExamPrep } from "./ExamPrep";
 import type { LibraryCitation } from "./Library";
 import { libraryJson } from "./libraryClient";
 import { fetchStudy, formatStudyDay, StudyRequestError } from "./StudyClient";
@@ -554,6 +555,15 @@ function CourseExams({ courseId, openCitation }: {
           </div>
         )}
       </section>
+
+      <ExamPrep
+        courseId={courseId}
+        exams={exams ?? []}
+        today={study?.today ?? new Date().toISOString().slice(0, 10)}
+        mockTopics={result?.topics ?? []}
+        openCitation={openCitation}
+        onCardSaved={() => setReload((value) => value + 1)}
+      />
     </div>
   );
 }
