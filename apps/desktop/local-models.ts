@@ -1,7 +1,10 @@
 import { totalmem } from "node:os";
+import { createHash } from "node:crypto";
+import { statfs } from "node:fs/promises";
 import { z } from "zod";
 import { readBoundedJson } from "../api/grounded-provider";
 import { localOllamaOrigin, requireLocalOllama } from "../../packages/core/local-ollama";
+import { readBoundedNdjson, readBoundedText } from "../../packages/core/ndjson";
 
 // Digests cover the registry manifests, including the identified model and license layers.
 const catalog = [
@@ -30,6 +33,13 @@ export type DesktopModelStatus = {
   localRuntimeReady: boolean;
   memoryGiB: number;
   models: DesktopModel[];
+};
+
+export type DesktopModelTransfer = {
+  name: string;
+  status: "working" | "complete" | "cancelled" | "failed";
+  completed: number;
+  bytes: number;
 };
 
 export async function inspectDesktopModels(memory = totalmem()): Promise<DesktopModelStatus> {
@@ -67,4 +77,125 @@ export async function verifyDesktopModel(name: unknown) {
   const status = await inspectDesktopModels();
   return status.localRuntimeReady && status.models.some((model) =>
     model.name === name && model.state === "verified" && model.enoughMemory);
+}
+
+const layerSchema = z.object({ digest: z.string().regex(/^sha256:[0-9a-f]{64}$/), size: z.number().safe().nonnegative() });
+const manifestSchema = z.object({ config: layerSchema, layers: z.array(layerSchema).max(64) });
+const progressSchema = z.object({
+  status: z.string().max(120).optional(),
+  digest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional(),
+  total: z.number().safe().nonnegative().optional(),
+  completed: z.number().safe().nonnegative().optional(),
+  error: z.string().max(2048).optional(),
+});
+
+async function reviewedLayers(model: (typeof catalog)[number], signal: AbortSignal) {
+  const [name, tag] = model.name.split(":");
+  const bounded = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+  const registry = "https://registry.ollama.ai/v2/library/";
+  const response = await fetch(`${registry}${name}/manifests/${tag}`, { redirect: "manual", signal: bounded });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("The reviewed registry manifest is unavailable");
+  }
+  let text = "";
+  await readBoundedText(response, 32 * 1024, bounded, (chunk) => { text += chunk; });
+  if (createHash("sha256").update(text).digest("hex") !== model.digest)
+    throw new Error("The registry manifest differs from the reviewed model");
+  const { config, layers } = manifestSchema.parse(JSON.parse(text));
+  if ([config, ...layers].reduce((sum, { size }) => sum + size, 0) !== model.bytes)
+    throw new Error("The reviewed model size does not match");
+  return new Map([config, ...layers].map(({ digest, size }) => [digest, size]));
+}
+
+async function availableBytes(directory: string) {
+  const { bavail, bsize } = await statfs(directory);
+  return bavail * bsize;
+}
+
+export function createDesktopModelTransfers(storageDirectory: string, {
+  freeBytes = availableBytes, memory = totalmem,
+} = {}) {
+  let state: DesktopModelTransfer | null = null;
+  let active: Promise<void> | undefined;
+  let controller: AbortController | undefined;
+  let removing = false;
+
+  return {
+    status: () => state,
+    start(name: unknown) {
+      const model = catalog.find((preset) => preset.name === name);
+      if (!model || active || removing || memory() < model.minimumRamGiB * 1024 ** 3) return false;
+      const manual = new AbortController();
+      controller = manual;
+      const signal = AbortSignal.any([manual.signal, AbortSignal.timeout(90 * 60_000)]);
+      const job: DesktopModelTransfer = { name: model.name, status: "working", completed: 0, bytes: model.bytes };
+      state = job;
+      active = (async () => {
+        try {
+          await requireLocalOllama(signal);
+          if (await freeBytes(storageDirectory) < model.bytes + 1024 ** 3)
+            throw new Error("Insufficient space on the workspace volume");
+          const layers = await reviewedLayers(model, signal);
+          const response = await fetch(localOllamaOrigin + "/api/pull", {
+            method: "POST", redirect: "manual", signal,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: model.name, stream: true }),
+          });
+          if (!response.ok) {
+            await response.body?.cancel();
+            throw new Error("The local download request failed");
+          }
+          let complete = false;
+          const transferred = new Map<string, number>();
+          await readBoundedNdjson(response, 16 * 1024 ** 2, signal, (value) => {
+            const progress = progressSchema.parse(value);
+            if (progress.error) throw new Error("Ollama reported a model download failure");
+            if (progress.status === "success") complete = true;
+            if (!progress.digest) return;
+            const size = layers.get(progress.digest);
+            if (size === undefined || (progress.total ?? size) > size || (progress.completed ?? 0) > size)
+              throw new Error("Ollama returned an unexpected model layer");
+            transferred.set(progress.digest, Math.max(transferred.get(progress.digest) ?? 0, progress.completed ?? 0));
+            job.completed = [...transferred.values()].reduce((sum, bytes) => sum + bytes, 0);
+          });
+          if (!complete || !(await verifyDesktopModel(model.name))) throw new Error("The downloaded model could not be verified");
+          signal.throwIfAborted();
+          job.completed = job.bytes;
+          job.status = "complete";
+        } catch {
+          job.status = manual.signal.aborted ? "cancelled" : "failed";
+        } finally {
+          active = undefined;
+          controller = undefined;
+        }
+      })();
+      return true;
+    },
+    cancel() {
+      controller?.abort();
+    },
+    async remove(name: unknown) {
+      if (active || removing || !catalog.some((model) => model.name === name)) return false;
+      removing = true;
+      try {
+        const status = await inspectDesktopModels();
+        if (!status.models.some((model) => model.name === name && model.state === "verified")) return false;
+        const response = await fetch(localOllamaOrigin + "/api/delete", {
+          method: "DELETE", redirect: "manual", signal: AbortSignal.timeout(6000),
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: name }),
+        });
+        await response.body?.cancel();
+        return response.ok;
+      } catch {
+        return false;
+      } finally {
+        removing = false;
+      }
+    },
+    async stop() {
+      controller?.abort();
+      await active;
+    },
+  };
 }

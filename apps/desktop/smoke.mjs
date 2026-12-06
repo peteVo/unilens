@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,19 +86,33 @@ try {
   await expect(page.getByText("Workspace storage limit saved.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
   await expect(page.getByText("Local backup verified.", { exact: true })).toBeVisible();
-  await app.evaluate(() => {
+  const modelManifest = await readFile(new URL("../../tests/fixtures/ollama-qwen2.5-1.5b-manifest.json", import.meta.url), "utf8");
+  const disk = await statfs(profile);
+  const exerciseDownload = disk.bavail * disk.bsize > 2.1e9 && os.totalmem() >= 4 * 1024 ** 3;
+  await app.evaluate((_electron, { manifest, exerciseDownload }) => {
     const request = globalThis.fetch;
+    let installed = !exerciseDownload;
     globalThis.fetch = (input, options) => {
       if (input === "http://127.0.0.1:11434/api/status") return Promise.resolve(Response.json({ cloud: { disabled: true } }));
-      if (input === "http://127.0.0.1:11434/api/tags") return Promise.resolve(Response.json({ models: [{
+      if (input === "https://registry.ollama.ai/v2/library/qwen2.5/manifests/1.5b")
+        return Promise.resolve(new Response(manifest));
+      if (input === "http://127.0.0.1:11434/api/pull") {
+        installed = true;
+        return Promise.resolve(new Response('{"status":"success"}\n'));
+      }
+      if (input === "http://127.0.0.1:11434/api/tags") return Promise.resolve(Response.json({ models: installed ? [{
         name: "qwen2.5:1.5b", size: 986061892,
         digest: "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
-      }] }));
+      }] : [] }));
       return request(input, options);
     };
-  });
+  }, { manifest: modelManifest, exerciseDownload });
   await page.getByRole("button", { name: "Check installed models", exact: true }).click();
   if (os.totalmem() >= 4 * 1024 ** 3) {
+    if (exerciseDownload) {
+      await page.getByRole("button", { name: "Download qwen2.5:1.5b", exact: true }).click();
+      await expect(page.getByText("Model download verified.", { exact: true })).toBeVisible();
+    }
     await page.getByRole("button", { name: "Use qwen2.5:1.5b", exact: true }).click();
     await expect(page.getByText("Local AI enabled.", { exact: true })).toBeVisible();
     const readiness = () => page.evaluate(async () => (await fetch("/api/assistant/status")).json());
@@ -144,7 +158,7 @@ try {
   await navigate(imported, "Library");
   await imported.getByRole("button", { name: /blank-page\.pdf/ }).click();
   await expect(imported.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
-  console.log(JSON.stringify({ platform: process.platform, startupMs, pdfMs, ...bundledRuntime }));
+  console.log(JSON.stringify({ platform: process.platform, startupMs, pdfMs, mockDownload: exerciseDownload, ...bundledRuntime }));
 } catch (error) {
   const [window] = app?.windows() ?? [];
   if (window) console.error(await window.evaluate(() => ({

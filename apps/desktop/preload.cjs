@@ -11,4 +11,8 @@ contextBridge.exposeInMainWorld("uniLensDesktop", Object.freeze({
   restartAfterImport: () => ipcRenderer.invoke("desktop:restart-import"),
   modelStatus: () => ipcRenderer.invoke("desktop:model-status"),
   selectModel: (name) => ipcRenderer.invoke("desktop:model-select", name),
+  modelTransfer: () => ipcRenderer.invoke("desktop:model-transfer"),
+  downloadModel: (name) => ipcRenderer.invoke("desktop:model-download", name),
+  cancelModelDownload: () => ipcRenderer.invoke("desktop:model-cancel"),
+  removeModel: (name) => ipcRenderer.invoke("desktop:model-remove", name),
 }));

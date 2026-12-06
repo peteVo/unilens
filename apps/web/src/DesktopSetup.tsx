@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Preferences } from "../../../packages/core/index";
-import type { DesktopModelStatus } from "../../desktop/local-models";
+import type { DesktopModelStatus, DesktopModelTransfer } from "../../desktop/local-models";
 import { useText } from "./text";
 
 type Language = Preferences["language"];
@@ -19,6 +19,10 @@ declare global {
       restartAfterImport(): Promise<boolean>;
       modelStatus(): Promise<DesktopModelStatus>;
       selectModel(name: string | null): Promise<boolean>;
+      modelTransfer(): Promise<DesktopModelTransfer | null>;
+      downloadModel(name: string): Promise<boolean>;
+      cancelModelDownload(): Promise<void>;
+      removeModel(name: string): Promise<boolean>;
     };
   }
 }
