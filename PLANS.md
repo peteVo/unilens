@@ -18,7 +18,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M16 | Implementation complete, verification pending — packaged/Windows checks open |
 | M17 | Implementation complete, real-model evaluation pending — synthetic benchmark passed |
 | M18 | Implementation complete, verification pending — Studio backend, Anki TSV, adaptive review & EN/DE/VI UI done; E2E & real-model eval open |
-| M19–M28 | M19 next on stable M16–M18 contracts; follow dependencies below |
+| M19 | In progress — resumable batch translation, glossary & translation memory done; UI controls & export visual review next |
+| M20–M28 | Pending; follow dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -120,7 +121,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 | Phase | Status | Next |
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
-| B — M16–M22 | in_progress | M16, M17 and M18 core implemented and synthetically verified; start M19 whole-document translation next. Alpha/real-AI verification continues to gate Beta acceptance. |
+| B — M16–M22 | in_progress | M16–M18 core complete and M19 batch translation/glossary/TM backend verified; M19 UI controls then M20–M22 next. Alpha/real-AI verification continues to gate Beta acceptance. |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
@@ -264,3 +265,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Base.** Parent commit `8358fa1` on `master`. Added `apps/web/src/StudyStudio.tsx` mounted in `apps/web/src/Study.tsx`, updated `apps/web/src/StudyReview.tsx` with 4-grade flashcard review controls (`Review again`, `Hard`, `Remembered`, `Easy`) and leech notices in review history, and added complete EN/DE/VI strings in `apps/web/src/locales.json` validated by `tests/language.test.ts`.
 - **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts tests/study-studio.test.ts` passed 5/5 (literal translation key check passed for `StudyStudio.tsx`), `tsc --noEmit` and `vite build` passed. Interactive Chromium E2E rendering and real-model usefulness evaluation remain pending.
 - **Next.** Begin M19 whole-document resumable translation (batch jobs, glossary/translation memory, page mapping and export fidelity) on the stable M16–M18 contracts.
+
+### 2026-12-06 · M19 whole-document resumable translation, glossary and translation memory
+
+- **Base.** Parent commit `e0ec7eb` on `master`. Added additive migration `migrations/0023_translation_glossary_memory.sql` (`translation_glossary` and `translation_memory` scoped to `(user_id, course_id, source_language, target_language)` with `ON DELETE CASCADE` from `courses` and `updated_at DESC` lookup index), extended `apps/api/page-translator.ts` (table-rule/formula preservation, course glossary injection with untrusted-data framing, exact-unit TM reuse and number-integrity filtering), added `GET /translations/status`, resumable `POST /translations/batch`, and `GET/PUT/DELETE /translations/glossary` in `apps/api/library-translations.ts`, and registered both tables in `scripts/backup.ts` `additiveTables`.
+- **Safety & reliability.** Batch translation uses token-fenced per-page leases, skips already-`ready` pages for resumability, skips unavailable scanned pages until OCR is available (then labels `ocr: true, uncertain: true`), returns `409` if all claimable pages are blocked by an active lease or the 500-job limit, returns `503` while releasing the lease on `OllamaCloudStatusError`, leaves zero stuck leases on `AbortSignal` cancellation, bounds TM per course/pair to 2,000 most-recent entries, and invalidates matching TM entries immediately when a glossary term is added, updated or deleted.
+- **Checks.** On ThinkPad Linux: full `vitest run` passed 199 tests with 1 Windows-only skip (31/31 files); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/document-translation.test.ts` passed 66/66; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) surfaced blocked-claim `409`, TM pruning/indexing, glossary anti-injection framing, glossary-to-TM invalidation and `RETURNING id` upsert — all fixed and re-verified. UI controls, real-model translation quality and visual export fidelity review remain open.
+- **Next.** Wire localized EN/DE/VI batch translation and glossary controls in `apps/web/src/LibraryReader.tsx`, then implement M20 (persistent personal AI tutor) on the stable M17–M19 contracts.

@@ -175,7 +175,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preEmbeddings = path.join(root, "pre-embeddings-backups");
     const withoutEmbeddings = await createBackup(file, preEmbeddings, secrets, new Date("2026-09-30"));
     expect(withoutEmbeddings.counts).not.toHaveProperty("retrieval_embeddings");
-    for (const migration of migrations.filter((name) => name >= "0022_"))
+    for (const migration of migrations.filter((name) => name >= "0022_" && name < "0023_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preEmbeddings, fs.readdirSync(preEmbeddings)[0]))).toEqual(withoutEmbeddings);
     const embeddingBlob = new Uint8Array(new Float32Array([0.5, -0.5, 0.5, 0.5]).buffer);
@@ -184,6 +184,21 @@ test("online backups restore data and feed credentials, reject corruption and re
         (user_id,course_id,source_kind,source_id,model,chunk_index,page,chunk_hash,chunk_text,ocr,dimensions,vector,updated_at)
        VALUES ('u','c','material','m','fixture-embed',0,3,?,'TCP uses acknowledgements.',0,4,?,'2026-10-17')`,
     ).run("a".repeat(64), embeddingBlob);
+    const preTranslationMemory = path.join(root, "pre-translation-memory-backups");
+    const withoutTm = await createBackup(file, preTranslationMemory, secrets, new Date("2026-09-30"));
+    expect(withoutTm.counts).not.toHaveProperty("translation_glossary");
+    expect(withoutTm.counts).not.toHaveProperty("translation_memory");
+    for (const migration of migrations.filter((name) => name >= "0023_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preTranslationMemory, fs.readdirSync(preTranslationMemory)[0]))).toEqual(withoutTm);
+    db.prepare(
+      `INSERT INTO translation_glossary(id,user_id,course_id,source_language,target_language,source_term,target_term,normalized_source,updated_at)
+       VALUES ('g1','u','c','de','en','Eigenwert','eigenvalue','eigenwert','2026-10-17')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO translation_memory(user_id,course_id,source_language,target_language,unit_hash,source_text,target_text,uncertain,updated_at)
+       VALUES ('u','c','de','en',?,'Methodenüberblick','Methods overview',0,'2026-10-17')`,
+    ).run("b".repeat(64));
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
@@ -220,6 +235,8 @@ test("online backups restore data and feed credentials, reject corruption and re
       study_relations: 1,
       workspace_limits: 1,
       retrieval_embeddings: 1,
+      translation_glossary: 1,
+      translation_memory: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,

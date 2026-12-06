@@ -1,13 +1,13 @@
 # UniLens — current handoff
 
-Updated: 2026-12-06. Parent commit before this slice is `8358fa1` on `master`. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
+Updated: 2026-12-06. Parent commit before this slice is `e0ec7eb` on `master`. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
 
 ## Where to resume
 
-- Active milestone: **M19 — whole-document translation** (M16, M17 and M18 core implementations complete on synthetic Linux fixtures; browser/packaged visual verification and real-model quality evaluation remain separately gated).
-- Last integrated slice: M18 localized Study Studio UI (`apps/web/src/StudyStudio.tsx`, `apps/web/src/StudyReview.tsx`, `apps/web/src/Study.tsx`, `apps/web/src/locales.json`, `tests/language.test.ts`). Adds EN/DE/VI source selection, cancellable cited draft generation with explicit save/dismiss (no silent writes), Anki TSV export and dry-run import confirmation, 4-grade adaptive flashcard review (`Review again`/`Hard`/`Remembered`/`Easy`), and leech warnings in review history.
-- Next bounded task: **M19 Slice 1** — resumable whole-document batch translation jobs with per-module glossary/translation memory, original-page mapping, overflow/uncertainty labels and paired fallback; inspect existing `apps/api/library-translations.ts`, `packages/core/page-translator.ts` and `tests/page-translator.test.ts` first to extend rather than duplicate.
-- Next after that: continue M20 (persistent personal tutor), M21 (exam preparation), and M22 (automatic concept graph) on stable contracts while unavailable hardware, signing, and real-provider evaluation gates remain recorded as pending.
+- Active milestone: **M19 — whole-document translation** (batch resumable backend, glossary, translation memory and layout/formula/table preservation verified on synthetic fixtures; whole-document translation UI controls, visual export fidelity review and M20 personal tutor are next).
+- Last integrated slice: M19 whole-document resumable translation, glossary & translation memory (`migrations/0023_translation_glossary_memory.sql`, `apps/api/page-translator.ts`, `apps/api/library-translations.ts`, `scripts/backup.ts`, `apps/desktop/native.test.mjs`, `tests/backup.test.ts`, `tests/document-translation.test.ts`). Adds `GET /translations/status`, resumable `POST /translations/batch` (bounded pages, lease-fenced claims, 409 on blocked lease/limit, 503 on cloud status, abort-safe cleanup), module-scoped `translation_glossary` CRUD (200-entry cap, anti-injection framing, automatic stale-TM invalidation on update/delete) and bounded `translation_memory` (2,000-entry LRU pruning per course/pair, exact-unit reuse without re-querying the model, number-corruption excluded).
+- Next bounded task: **M19 Slice 2** — wire localized EN/DE/VI whole-document batch progress/resume/cancel and glossary controls into `apps/web/src/LibraryReader.tsx`, then start **M20** (persistent personal AI tutor conversations with delete/export, progressive hints, and exact citations).
+- Next after that: continue M21 (exam preparation), M22 (automatic concept graph), and M23–M26 independent safe implementation slices on stable contracts while unavailable hardware, signing, and real-provider evaluation gates remain recorded as pending.
 
 ## Progress and evidence
 
@@ -18,10 +18,11 @@ Updated: 2026-12-06. Parent commit before this slice is `8358fa1` on `master`. V
 | M16 | Implementation complete, verification pending: bounded mapped reads, cooperative stop, graphical folder import, module indexing, bounded mapped-PDF fingerprint cache, managed file storage + verified backup/import/rollback, configurable desktop limits and multi-semester synthetic benchmarks passed on Linux; packaged/Windows acceptance pending. |
 | M17 | Implementation complete, real-model evaluation pending: persistent model-versioned float32 SQLite embeddings (`0022`), multilingual/notation chunking, BM25 + vector RRF reranking, incremental rebuild and comparative synthetic benchmark passed on Linux. |
 | M18 | Implementation complete, verification pending: reviewable cited study generation (`flashcard`/`quiz`/`summary`/`glossary`), Anki TSV export/import round-trip, adaptive 4-grade spaced repetition + leech detection, and localized EN/DE/VI Study Studio UI verified on synthetic fixtures; Chromium visual E2E and real-model usefulness evaluation pending. |
-| M19–M28 | Starting M19 on stable M16–M18 contracts; see PLANS.md dependencies and acceptance gates. |
+| M19 | In progress: resumable whole-document batch translation API, module-scoped glossary CRUD, bounded translation memory with stale invalidation, and formula/table/OCR preservation verified on synthetic fixtures; batch UI controls and visual export fidelity review next. |
+| M20–M28 | Remaining roadmap on stable M16–M19 contracts; see PLANS.md dependencies and acceptance gates. |
 
 - Latest hosted implementation CI: [Checks #72](https://github.com/peteVo/unilens/actions/runs/47703981771), successful conclusion for `de9b653`.
-- Latest local checks (ThinkPad Linux): `vitest run tests/language.test.ts tests/study-studio.test.ts` (5 passed, including literal EN/DE/VI locale validation for `StudyStudio.tsx`), `tsc --noEmit` and `vite build` passed. Full `vitest run` on parent commit `8358fa1` passed 198 tests with 1 Windows-only skip (30/30 files) and `node --test apps/desktop/native.test.mjs` passed 8/8.
+- Latest local integration checks (ThinkPad Linux): full `vitest run` passed 199 tests with 1 Windows-only skip (31/31 files); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/document-translation.test.ts` passed 66/66; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) surfaced blocked-claim 409, bounded TM pruning/index, glossary anti-injection framing and glossary-to-TM invalidation — all fixed and re-verified.
 - Local candidate artifacts were recorded at `apps/desktop/release/phase2-alpha-699fa3c/` on the ThinkPad; ignored by Git, existence on another machine not assumed. M15 evidence includes extracted AppImage/DEB payload smoke and a Windows portable cross-build, not clean installed Windows/Linux acceptance.
 
 ## Outstanding gates
