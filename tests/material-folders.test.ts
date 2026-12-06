@@ -192,6 +192,13 @@ test("local folder sync preserves module ownership, deduplicates renames, replac
     const nestedRelative = path.relative(directory, nestedPdf);
     await fs.mkdir(nested);
     await fs.writeFile(nestedPdf, "Original synthetic PDF");
+    const cancelled = new AbortController();
+    const nestedState = sqlite.prepare("SELECT state, issue FROM material_files WHERE relative_path=?");
+    await expect(syncMaterialFolder(db, "u", folder, async () => {
+      cancelled.abort();
+      return [{ page: 1, text: "Stopped before committing" }];
+    }, future, cancelled.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(nestedState.get(nestedRelative)).toBeUndefined();
     const before = await fs.stat(nestedPdf);
     let parsedContent = "";
     await syncMaterialFolder(db, "u", folder, async (bytes) => {
@@ -203,7 +210,6 @@ test("local folder sync preserves module ownership, deduplicates renames, replac
       return [{ page: 1, text: parsedContent }];
     }, future);
     expect(parsedContent).toBe("Original synthetic PDF");
-    const nestedState = sqlite.prepare("SELECT state, issue FROM material_files WHERE relative_path=?");
     expect(nestedState.get(nestedRelative)).toMatchObject({ state: "unreadable", issue: "unreadable" });
     await syncMaterialFolder(db, "u", folder, read, future + 700000);
     expect(nestedState.get(nestedRelative)).toMatchObject({ state: "available" });

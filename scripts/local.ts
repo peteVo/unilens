@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { getPlatformProxy } from "wrangler";
 import { localDatabase, localRequest } from "./local-database";
 import { createBackup, findDatabase, verifyBackup } from "./backup";
-import { connectMaterialFolder, syncMaterialFolder } from "./material-folders";
+import { connectMaterialFolder, readLocalPdf, syncMaterialFolder } from "./material-folders";
 import {
   configureLocalAccount,
   loadLocalConfig,
@@ -190,14 +190,18 @@ async function ensureServer(
 }
 let timer: ReturnType<typeof setTimeout> | undefined;
 let materialTimer: ReturnType<typeof setTimeout> | undefined;
+let materialPass: Promise<void> | undefined;
+const materialStop = new AbortController();
 let stopping = false;
 async function stop(code = 0) {
   if (stopping) return;
   stopping = true;
-  status.heartbeat = "1970-01-01T00:00:00.000Z";
-  fs.writeFileSync(statusPath, JSON.stringify(status));
   clearTimeout(timer);
   clearTimeout(materialTimer);
+  materialStop.abort();
+  await materialPass?.catch(() => undefined);
+  status.heartbeat = "1970-01-01T00:00:00.000Z";
+  fs.writeFileSync(statusPath, JSON.stringify(status));
   for (const child of children) child.kill();
   if (
     fs.existsSync(lock) &&
@@ -223,10 +227,10 @@ try {
   ]);
   const secrets = await localSecrets();
   const database = localDatabase(secrets.SESSION_SECRET);
+  const materialDatabase = localDatabase(secrets.SESSION_SECRET, materialStop.signal);
   if (!(await database.prepare(localQueries.user).bind(user_id).first()))
     throw new Error("Local workspace not found");
   let backupAttempt = 0;
-  let materialPass: Promise<void>;
   async function tick() {
     if (stopping) return;
     writeStatus();
@@ -247,6 +251,7 @@ try {
       } catch {
         status.backup_failed = true;
       }
+      if (stopping) return;
       writeStatus();
     }
     try {
@@ -260,6 +265,7 @@ try {
     } catch {
       status.check_failed = true;
     }
+    if (stopping) return;
     writeStatus();
     if (once) {
       await materialPass;
@@ -275,7 +281,8 @@ try {
       if (config.user_id !== user_id)
         throw new Error("Workspace changed; restart UniLens");
       for (const folder of config.material_folders) {
-        const result = await syncMaterialFolder(database, user_id, folder);
+        const result = await syncMaterialFolder(materialDatabase, user_id, folder, readLocalPdf, Date.now(), materialStop.signal);
+        if (stopping) return;
         if (result?.failed) materialFailed = true;
         if (result?.pending) materialPending = true;
         writeStatus();
@@ -283,6 +290,7 @@ try {
       status.last_material_check = new Date().toISOString();
       status.material_check_failed = materialFailed;
     } catch {
+      if (stopping) return;
       status.material_check_failed = true;
       console.error(
         "Local course folders could not be checked. Inspect the local configuration and Sources.",

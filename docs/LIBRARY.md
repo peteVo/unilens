@@ -24,6 +24,8 @@ The Library also lists saved text from Assistant and connected course folders. I
 
 The local runner scans up to 3,000 entries and 20 levels below each explicitly selected folder. It skips symbolic links, checks that a PDF stays in the mapped folder while reading it, and defers files modified within the last five seconds. A file replaced during extraction is retried after the unreadable-file cooldown. The Library keeps the previously saved text and its provenance when the original becomes unavailable.
 
+When the local runner stops, it cancels PDF reads and active extraction or OCR. The next run checks the folder again and resumes extraction from the last completed page batch when its cached fingerprint still matches.
+
 In an Assistant answer, choose **Read cited page** or **Read cited excerpt** to open the saved evidence for that module. A page citation opens its original page number even when the saved material contains only part of the document. If the source was removed or cannot be read, the Library shows that the cited material is unavailable.
 
 ## Annotate an uploaded revision

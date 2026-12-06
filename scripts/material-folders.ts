@@ -61,7 +61,9 @@ export async function syncMaterialFolder(
   folder: MaterialFolder,
   read = readLocalPdf,
   now = Date.now(),
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   if (
     !(await db
       .prepare(localQueries.source)
@@ -88,15 +90,18 @@ export async function syncMaterialFolder(
   const found = new Set<string>();
   try {
     async function walk(folders: string[]) {
+      signal?.throwIfAborted();
       const directory = await checkMappedDirectory(folder.path, folders);
       const contents: Dirent[] = [];
       for await (const entry of await fs.opendir(directory)) {
+        signal?.throwIfAborted();
         if (++entries > 3000) throw new Error("Folder entry limit");
         contents.push(entry);
       }
       await checkMappedDirectory(folder.path, folders);
       contents.sort((left, right) => left.name < right.name ? -1 : Number(left.name > right.name));
       for (const entry of contents) {
+        signal?.throwIfAborted();
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) {
           await walk([...folders, entry.name]);
@@ -108,7 +113,7 @@ export async function syncMaterialFolder(
         found.add(relative);
         let fileHash = "";
         try {
-          const pdf = await readMappedPdf(folder.path, relative, { settledBefore: now - 5000 });
+          const pdf = await readMappedPdf(folder.path, relative, { settledBefore: now - 5000, signal });
           if (!pdf) {
             complete = false;
             await db
@@ -153,7 +158,7 @@ export async function syncMaterialFolder(
             continue;
           }
           parsed++;
-          const pages = await read(pdf.bytes);
+          const pages = await read(pdf.bytes, signal);
           await pdf.assertUnchanged();
           const parts = splitMaterialPages(pages),
             ids: string[] = [];
@@ -238,6 +243,7 @@ export async function syncMaterialFolder(
             )
             .run();
         } catch (error) {
+          signal?.throwIfAborted();
           if (error instanceof PdfPendingError) {
             complete = false;
             parsed = 1;
@@ -274,6 +280,7 @@ export async function syncMaterialFolder(
       }
     }
     await walk([]);
+    signal?.throwIfAborted();
     if (complete) {
       const rows = await db
         .prepare(localQueries.files)
@@ -287,12 +294,14 @@ export async function syncMaterialFolder(
             .run();
     }
   } catch {
+    signal?.throwIfAborted();
     failed = true;
     await db
       .prepare(localQueries.unavailableFolder)
       .bind(user, folder.source_id)
       .run();
   }
+  signal?.throwIfAborted();
   // Retain missing files for recovery; discard only superseded, unreferenced automatic text.
   await db.prepare(localQueries.discardSuperseded).bind(user).run();
   const count = await db

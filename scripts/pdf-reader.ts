@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Buffer } from "node:buffer";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { materialInput } from "../packages/core/materials";
 import type { DocumentPage } from "../packages/core/deadlines";
@@ -61,8 +61,9 @@ function run(
   command: string,
   args: string[],
   input: Buffer | string | undefined,
-  maxBuffer = 3_000_000,
+  { maxBuffer = 3_000_000, signal }: { maxBuffer?: number; signal?: AbortSignal } = {},
 ) {
+  signal?.throwIfAborted();
   return new Promise<Uint8Array>((resolve, reject) => {
     const child = execFile(
       command,
@@ -74,8 +75,13 @@ function run(
         encoding: "buffer",
         windowsHide: true,
         killSignal: "SIGKILL",
+        signal,
       },
       (error, stdout) => {
+        if (signal?.aborted) {
+          reject(signal.reason);
+          return;
+        }
         if (!error) {
           resolve(stdout);
           return;
@@ -98,7 +104,8 @@ function run(
   });
 }
 
-async function renderPages(data: Buffer, pages: number[]) {
+async function renderPages(data: Buffer, pages: number[], signal?: AbortSignal) {
+  signal?.throwIfAborted();
   if (process.platform !== "win32" && process.platform !== "linux")
     throw new PdfReadError("renderer_unavailable");
   if (
@@ -112,7 +119,7 @@ async function renderPages(data: Buffer, pages: number[]) {
   const directory = await fs.mkdtemp(path.join(cacheRoot, "ocr-"));
   try {
     const file = path.join(directory, "input.pdf");
-    await fs.writeFile(file, data, { mode: 0o600 });
+    await fs.writeFile(file, data, { mode: 0o600, signal });
     if (process.platform === "linux") {
       const images: { page: number; image: string }[] = [];
       for (const page of pages) {
@@ -133,7 +140,7 @@ async function renderPages(data: Buffer, pages: number[]) {
             file,
           ],
           undefined,
-          maxOcrImageBytes,
+          { maxBuffer: maxOcrImageBytes, signal },
         );
         const png = Buffer.from(output.buffer, output.byteOffset, output.byteLength);
         if (png.length < 24 || !png.subarray(0, 8).equals(pngSignature))
@@ -148,13 +155,13 @@ async function renderPages(data: Buffer, pages: number[]) {
     }
     const script = await fs.readFile(
       path.join(root, "scripts/windows-pdf-render.ps1"),
-      "utf8",
+      { encoding: "utf8", signal },
     );
     const stdout = await run(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", script],
       JSON.stringify({ path: file, pages }),
-      24_000_000,
+      { maxBuffer: 24_000_000, signal },
     );
     const images = z
       .array(
@@ -175,23 +182,24 @@ async function renderPages(data: Buffer, pages: number[]) {
     // Only this call's generated directory is removed; original PDFs are never altered.
     if (!directory.startsWith(cacheRoot + path.sep))
       throw new Error("Unexpected OCR directory");
-    await fs.rm(directory, { recursive: true, force: true });
+    await fs.rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
-export async function readLocalOcr(data: Buffer, pages: number[]) {
-  const images = await renderPages(data, pages);
+export async function readLocalOcr(data: Buffer, pages: number[], signal?: AbortSignal) {
+  const images = await renderPages(data, pages, signal);
   const result: DocumentPage[] = [];
   for (const image of images) {
     // Handwritten pages can loop at the default setting; retry once without accepting partial text.
     for (const penalty of [1.1, 1.2]) {
       let response: Response;
       try {
-        await requireLocalOllama();
+        await requireLocalOllama(signal);
+        const timeout = AbortSignal.timeout(120000);
         response = await fetch(localOllamaOrigin + "/api/generate", {
           method: "POST",
           redirect: "error",
-          signal: AbortSignal.timeout(120000),
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             model: "glm-ocr:latest",
@@ -208,6 +216,7 @@ export async function readLocalOcr(data: Buffer, pages: number[]) {
           }),
         });
       } catch {
+        signal?.throwIfAborted();
         throw new PdfReadError("ocr_unavailable");
       }
       if (!response.ok) throw new PdfReadError("ocr_unavailable");
@@ -226,10 +235,12 @@ export async function readLocalOcr(data: Buffer, pages: number[]) {
       break;
     }
   }
+  signal?.throwIfAborted();
   return result;
 }
 
-export async function readLocalPdf(data: Buffer): Promise<DocumentPage[]> {
+export async function readLocalPdf(data: Buffer, signal?: AbortSignal): Promise<DocumentPage[]> {
+  signal?.throwIfAborted();
   if (data.length > maxPdfBytes) throw new PdfReadError("limits");
   await fs.mkdir(cacheRoot, { recursive: true, mode: 0o700 });
   const key = createHash("sha256")
@@ -240,10 +251,11 @@ export async function readLocalPdf(data: Buffer): Promise<DocumentPage[]> {
   let cached: z.infer<typeof cacheInput> | undefined;
   try {
     if ((await fs.stat(file)).size <= 6_000_000)
-      cached = cacheInput.parse(JSON.parse(await fs.readFile(file, "utf8")));
+      cached = cacheInput.parse(JSON.parse(await fs.readFile(file, { encoding: "utf8", signal })));
   } catch {
     /* Rebuild absent or damaged extraction cache from the original PDF. */
   }
+  signal?.throwIfAborted();
   if (!cached || cached.pages.length < cached.total) {
     const start = (cached?.pages.length ?? 0) + 1;
     const stdout = await run(
@@ -256,6 +268,7 @@ export async function readLocalPdf(data: Buffer): Promise<DocumentPage[]> {
         String(start),
       ],
       data,
+      { signal },
     );
     const batch = batchInput.parse(JSON.parse(new TextDecoder().decode(stdout)));
     if (
@@ -269,7 +282,7 @@ export async function readLocalPdf(data: Buffer): Promise<DocumentPage[]> {
       batch.pages = batch.pages.filter((p) => p.page! < empty[2]);
     const blank = empty.slice(0, 2);
     if (blank.length) {
-      const ocr = await readLocalOcr(data, blank);
+      const ocr = await readLocalOcr(data, blank, signal);
       batch.pages = batch.pages.map(
         (p) => ocr.find((o) => o.page === p.page) ?? p,
       );
@@ -282,8 +295,14 @@ export async function readLocalPdf(data: Buffer): Promise<DocumentPage[]> {
       ],
     };
     if (!cacheInput.safeParse(cached).success) throw new PdfReadError("limits");
-    await fs.writeFile(file + ".tmp", JSON.stringify(cached), { mode: 0o600 });
-    await fs.rename(file + ".tmp", file);
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(temporary, JSON.stringify(cached), { mode: 0o600, flag: "wx", signal });
+      signal?.throwIfAborted();
+      await fs.rename(temporary, file);
+    } finally {
+      await fs.rm(temporary, { force: true });
+    }
     // Derived cache is disposable and bounded; backups retain imported text and page evidence.
     const entries = await Promise.all(
       (await fs.readdir(cacheRoot))
@@ -296,6 +315,7 @@ export async function readLocalPdf(data: Buffer): Promise<DocumentPage[]> {
     for (const entry of entries.sort((a, b) => b.mtime - a.mtime).slice(64))
       await fs.unlink(path.join(cacheRoot, entry.name));
   }
+  signal?.throwIfAborted();
   if (cached.pages.length < cached.total)
     throw new PdfPendingError(cached.pages.length, cached.total);
   if (!cached.pages.some((p) => p.text.trim()))

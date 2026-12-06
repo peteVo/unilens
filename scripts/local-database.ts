@@ -5,11 +5,13 @@ export async function localRequest(
   secret: string,
   route: "query" | "check",
   body: unknown,
+  callerSignal?: AbortSignal,
 ) {
+  const timeout = AbortSignal.timeout(120000);
   const response = await fetch("http://127.0.0.1:8787/api/local/" + route, {
     method: "POST",
     redirect: "error",
-    signal: AbortSignal.timeout(120000),
+    signal: callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout,
     headers: {
       "Content-Type": "application/json",
       Origin: "http://127.0.0.1:8787",
@@ -24,7 +26,7 @@ export async function localRequest(
   return response.json();
 }
 
-export function localDatabase(secret: string): D1Database {
+export function localDatabase(secret: string, signal?: AbortSignal): D1Database {
   return {
     prepare(sql: string) {
       const id = Object.entries(localQueries).find(
@@ -34,7 +36,7 @@ export function localDatabase(secret: string): D1Database {
       let values: unknown[] = [];
       const request = async (method: string) =>
         (
-          (await localRequest(secret, "query", { id, values, method })) as {
+          (await localRequest(secret, "query", { id, values, method }, signal)) as {
             result: unknown;
           }
         ).result;

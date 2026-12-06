@@ -186,6 +186,18 @@ test.skipIf(!hasNativeRenderer)(
     } finally {
       await fs.rm(cache, { force: true });
     }
+    const cancelled = new AbortController();
+    let daemonCancelled = false;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url === "http://127.0.0.1:11434/api/status") return provider(url, init);
+      cancelled.abort();
+      daemonCancelled = init.signal?.aborted === true;
+      init.signal?.throwIfAborted();
+      throw new Error("Cancellation did not reach OCR");
+    });
+    await expect(readLocalOcr(data, [1], cancelled.signal)).rejects.toMatchObject({ name: "AbortError" });
+    expect(daemonCancelled).toBe(true);
+    vi.stubGlobal("fetch", provider);
     complete = false;
     fallback = true;
     const before = provider.mock.calls.length;
