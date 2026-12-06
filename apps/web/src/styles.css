@@ -2082,6 +2082,51 @@ textarea {
   border-top: 1px solid var(--line);
   padding-top: 6px;
 }
+.tutor-conversations,
+.tutor-history,
+.tutor-turn-form {
+  display: grid;
+  gap: 12px;
+}
+.tutor-new-form,
+.tutor-session-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.tutor-new-form label,
+.tutor-session-bar label {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+}
+.tutor-turn {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.tutor-turn-student {
+  background: var(--surface-alt, var(--surface));
+}
+.tutor-turn-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.tutor-citations {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+.tutor-citations blockquote {
+  margin: 2px 0 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+}
 .library-scan-preview {
   display: grid;
   justify-items: start;

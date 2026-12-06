@@ -12,6 +12,7 @@ import { ExternalCourseReviewPanel, useExternalCourseReview } from "./ExternalCo
 import type { ExternalCourseInput } from "../../../packages/core/external-course";
 import { MaterialDates } from "./MaterialDates";
 import { ExerciseMatch } from "./ExerciseMatch";
+import { TutorConversations } from "./TutorConversations";
 import type { LibraryCitation } from "./Library";
 import type { StudyDraft } from "./StudyEditor";
 import type { Item } from "../../../packages/core/index";
@@ -444,6 +445,20 @@ export function Assistant({
           {selectedCourse ? <ExerciseMatch key={course} courseId={course} language={language}
             openCitation={(citation) => openCitation(course, citation)} openStudy={openStudy} />
             : <p>{tx("Choose a module to match an exercise.")}</p>}
+        </details>
+        <details className="material-upload assistant-tutor">
+          <summary>{tx("Personal AI tutor")}</summary>
+          {selectedCourse ? (
+            <TutorConversations
+              key={course}
+              courseId={course}
+              language={language}
+              request={request}
+              openCitation={(citation) => openCitation(course, citation)}
+            />
+          ) : (
+            <p>{tx("Choose a module to open a tutor session.")}</p>
+          )}
         </details>
       </section>
       <section className="assistant-library">

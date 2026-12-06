@@ -3985,5 +3985,161 @@
   "Could not remove glossary term.": {
     "de": "Glossarbegriff konnte nicht entfernt werden.",
     "vi": "Không thể xóa thuật ngữ."
+  },
+  "Personal AI tutor": {
+    "de": "Persönlicher KI-Tutor",
+    "vi": "Gia sư AI cá nhân"
+  },
+  "Choose a module to open a tutor session.": {
+    "de": "Wähle ein Modul aus, um eine Tutorsitzung zu öffnen.",
+    "vi": "Chọn một môn học để mở phiên gia sư."
+  },
+  "Adaptive explanation": {
+    "de": "Angepasste Erklärung",
+    "vi": "Giải thích thích ứng"
+  },
+  "Worked steps": {
+    "de": "Ausgearbeitete Schritte",
+    "vi": "Các bước giải chi tiết"
+  },
+  "Feedback on my attempt": {
+    "de": "Feedback zu meinem Versuch",
+    "vi": "Nhận xét bài làm của tôi"
+  },
+  "Could not load tutor conversations.": {
+    "de": "Tutorgespräche konnten nicht geladen werden.",
+    "vi": "Không thể tải các cuộc trò chuyện với gia sư."
+  },
+  "Could not load conversation messages.": {
+    "de": "Nachrichten des Gesprächs konnten nicht geladen werden.",
+    "vi": "Không thể tải tin nhắn của cuộc trò chuyện."
+  },
+  "Could not start a new tutor conversation.": {
+    "de": "Es konnte keine neue Tutorsitzung gestartet werden.",
+    "vi": "Không thể bắt đầu phiên gia sư mới."
+  },
+  "Tutor conversation deleted.": {
+    "de": "Tutorsitzung gelöscht.",
+    "vi": "Đã xóa phiên gia sư."
+  },
+  "Could not delete tutor conversation.": {
+    "de": "Tutorsitzung konnte nicht gelöscht werden.",
+    "vi": "Không thể xóa phiên gia sư."
+  },
+  "Could not export tutor conversation.": {
+    "de": "Tutorsitzung konnte nicht exportiert werden.",
+    "vi": "Không thể xuất phiên gia sư."
+  },
+  "Choose a PNG image under 1.5 MB.": {
+    "de": "Wähle ein PNG-Bild unter 1,5 MB.",
+    "vi": "Chọn ảnh PNG dưới 1,5 MB."
+  },
+  "Could not read the selected PNG image.": {
+    "de": "Das ausgewählte PNG-Bild konnte nicht gelesen werden.",
+    "vi": "Không thể đọc ảnh PNG đã chọn."
+  },
+  "Add your written attempt or attach a handwritten PNG for feedback.": {
+    "de": "Füge deinen schriftlichen Versuch hinzu oder hänge ein handgeschriebenes PNG für Feedback an.",
+    "vi": "Nhập bài làm của bạn hoặc đính kèm ảnh PNG viết tay để nhận nhận xét."
+  },
+  "Could not get a tutor response.": {
+    "de": "Keine Antwort vom Tutor erhalten.",
+    "vi": "Không nhận được phản hồi từ gia sư."
+  },
+  "Study guidance grounded in saved module materials. Not official grading or coursework submission.": {
+    "de": "Lernhilfe auf Basis gespeicherter Modulunterlagen. Keine offizielle Bewertung oder Abgabe.",
+    "vi": "Hướng dẫn học tập dựa trên tài liệu môn học đã lưu. Không phải chấm điểm chính thức hay nộp bài."
+  },
+  "New tutor session title (optional)": {
+    "de": "Titel der neuen Tutorsitzung (optional)",
+    "vi": "Tiêu đề phiên gia sư mới (tùy chọn)"
+  },
+  "Start tutor session": {
+    "de": "Tutorsitzung starten",
+    "vi": "Bắt đầu phiên gia sư"
+  },
+  "Loading tutor sessions…": {
+    "de": "Tutorsitzungen werden geladen…",
+    "vi": "Đang tải các phiên gia sư…"
+  },
+  "Tutor session": {
+    "de": "Tutorsitzung",
+    "vi": "Phiên gia sư"
+  },
+  "{0} ({1} messages)": {
+    "de": "{0} ({1} Nachrichten)",
+    "vi": "{0} ({1} tin nhắn)"
+  },
+  "Export Markdown": {
+    "de": "Als Markdown exportieren",
+    "vi": "Xuất Markdown"
+  },
+  "Export JSON": {
+    "de": "Als JSON exportieren",
+    "vi": "Xuất JSON"
+  },
+  "Delete session": {
+    "de": "Sitzung löschen",
+    "vi": "Xóa phiên"
+  },
+  "Ask a question or request a progressive hint from this module's materials.": {
+    "de": "Stelle eine Frage oder fordere einen schrittweisen Hinweis aus den Unterlagen dieses Moduls an.",
+    "vi": "Đặt câu hỏi hoặc yêu cầu gợi ý từng bước từ tài liệu của môn học này."
+  },
+  "You": {
+    "de": "Du",
+    "vi": "Bạn"
+  },
+  "Tutor": {
+    "de": "Tutor",
+    "vi": "Gia sư"
+  },
+  "Handwritten PNG attached (not stored)": {
+    "de": "Handgeschriebenes PNG angehängt (nicht gespeichert)",
+    "vi": "Đã đính kèm PNG viết tay (không lưu)"
+  },
+  "Consented cloud": {
+    "de": "Cloud mit Zustimmung",
+    "vi": "Đám mây đã đồng ý"
+  },
+  "Not enough evidence in this module's saved materials to support a grounded response.": {
+    "de": "Die gespeicherten Unterlagen dieses Moduls reichen für eine belegte Antwort nicht aus.",
+    "vi": "Tài liệu đã lưu của môn học này chưa đủ dẫn chứng để trả lời có căn cứ."
+  },
+  "{0}, p. {1}": {
+    "de": "{0}, S. {1}",
+    "vi": "{0}, tr. {1}"
+  },
+  "OCR": {
+    "de": "OCR",
+    "vi": "OCR"
+  },
+  "Tutor mode": {
+    "de": "Tutormodus",
+    "vi": "Chế độ gia sư"
+  },
+  "Question or topic": {
+    "de": "Frage oder Thema",
+    "vi": "Câu hỏi hoặc chủ đề"
+  },
+  "Your written attempt": {
+    "de": "Dein schriftlicher Versuch",
+    "vi": "Bài làm của bạn"
+  },
+  "Optional handwritten work PNG (local vision model only, not stored)": {
+    "de": "Optionales PNG mit handgeschriebener Lösung (nur lokales Vision-Modell, nicht gespeichert)",
+    "vi": "Ảnh PNG bài làm viết tay tùy chọn (chỉ dùng mô hình thị giác cục bộ, không lưu)"
+  },
+  "Attached PNG: {0}": {
+    "de": "Angehängtes PNG: {0}",
+    "vi": "PNG đã đính kèm: {0}"
+  },
+  "Thinking…": {
+    "de": "Denkt nach…",
+    "vi": "Đang xử lý…"
+  },
+  "Send to tutor": {
+    "de": "An Tutor senden",
+    "vi": "Gửi cho gia sư"
   }
 }
