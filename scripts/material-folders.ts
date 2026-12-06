@@ -9,7 +9,14 @@ import {
   splitMaterialPages,
 } from "./pdf-reader";
 export { readLocalPdf } from "./pdf-reader";
-import { checkMappedDirectory, MappedPdfLimitError, readMappedPdf } from "./mapped-pdf";
+import {
+  checkMappedDirectory,
+  defaultMappedPdfCache,
+  fingerprintMappedPdf,
+  MappedPdfLimitError,
+  readMappedPdf,
+  type MappedPdfCache,
+} from "./mapped-pdf";
 import { z } from "zod";
 import { materialInput } from "../packages/core/materials";
 import {
@@ -62,6 +69,7 @@ export async function syncMaterialFolder(
   read = readLocalPdf,
   now = Date.now(),
   signal?: AbortSignal,
+  cache: MappedPdfCache = defaultMappedPdfCache,
 ) {
   signal?.throwIfAborted();
   if (
@@ -88,6 +96,7 @@ export async function syncMaterialFolder(
     parsed = 0,
     entries = 0;
   const found = new Set<string>();
+  const foundPaths = new Set<string>();
   try {
     async function walk(folders: string[]) {
       signal?.throwIfAborted();
@@ -111,18 +120,9 @@ export async function syncMaterialFolder(
           continue;
         const relative = path.join(...folders, entry.name);
         found.add(relative);
+        foundPaths.add(path.join(folder.path, relative));
         let fileHash = "";
         try {
-          const pdf = await readMappedPdf(folder.path, relative, { settledBefore: now - 5000, signal });
-          if (!pdf) {
-            complete = false;
-            await db
-              .prepare(localQueries.unavailableFile)
-              .bind(user, folder.source_id, relative)
-              .run();
-            continue;
-          }
-          fileHash = pdf.sha256;
           const previous = await db
             .prepare(localQueries.file)
             .bind(user, folder.source_id, relative)
@@ -133,6 +133,30 @@ export async function syncMaterialFolder(
               checked_at: number;
               issue: string;
             }>();
+          let pdf: Awaited<ReturnType<typeof readMappedPdf>> = null;
+          if (!previous && parsed === 0) {
+            pdf = await readMappedPdf(folder.path, relative, { settledBefore: now - 5000, signal, cache });
+            if (!pdf) {
+              complete = false;
+              await db
+                .prepare(localQueries.unavailableFile)
+                .bind(user, folder.source_id, relative)
+                .run();
+              continue;
+            }
+            fileHash = pdf.sha256;
+          } else {
+            const fingerprint = await fingerprintMappedPdf(folder.path, relative, { settledBefore: now - 5000, signal, cache });
+            if (!fingerprint) {
+              complete = false;
+              await db
+                .prepare(localQueries.unavailableFile)
+                .bind(user, folder.source_id, relative)
+                .run();
+              continue;
+            }
+            fileHash = fingerprint.sha256;
+          }
           if (
             previous?.file_hash === fileHash &&
             previous.state === "available" &&
@@ -156,6 +180,18 @@ export async function syncMaterialFolder(
               .bind(user, folder.source_id, relative)
               .run();
             continue;
+          }
+          if (!pdf) {
+            pdf = await readMappedPdf(folder.path, relative, { settledBefore: now - 5000, signal, cache });
+            if (!pdf) {
+              complete = false;
+              await db
+                .prepare(localQueries.unavailableFile)
+                .bind(user, folder.source_id, relative)
+                .run();
+              continue;
+            }
+            fileHash = pdf.sha256;
           }
           parsed++;
           const pages = await read(pdf.bytes, signal);
@@ -282,6 +318,7 @@ export async function syncMaterialFolder(
     await walk([]);
     signal?.throwIfAborted();
     if (complete) {
+      cache.prunePrefix(folder.path, foundPaths);
       const rows = await db
         .prepare(localQueries.files)
         .bind(user, folder.source_id)
@@ -295,6 +332,7 @@ export async function syncMaterialFolder(
     }
   } catch {
     signal?.throwIfAborted();
+    cache.prunePrefix(folder.path, new Set());
     failed = true;
     await db
       .prepare(localQueries.unavailableFolder)

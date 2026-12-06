@@ -1,14 +1,13 @@
 # UniLens — current handoff
 
-Updated: 2026-12-06. The **implementation checkpoint** is `de9b653c79dda82756eb3fd70a33a246455eca1d` on `master`. Later documentation-only commits may be HEAD. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
+Updated: 2026-12-06. Parent commit before this slice is `6eb898b` on `master` (previous implementation checkpoint `de9b653`). Verify actual Git state before resuming; this summary is not a substitute for source or tests.
 
 ## Where to resume
 
 - Active milestone: **M16 — scalable document library**.
-- Last integrated slice: module-level pending PDF indexing and packaged Linux folder workflow. Indexing is sequential while the Library view is open; finished text indexes persist, cancellation stops the active item, and search navigates to the exact original page.
-- Next bounded task: avoid repeated byte hashing for stable mapped PDFs with a size-bounded in-memory cache. Inspect existing mapped-file identity, fingerprint and opened-file verification; invalidate on replacement, modification, deletion or identity change, and do not weaken the existing exact-byte checks, symlink/path boundaries or source IDs. Add regression tests for stale entries, same-size changes and cache bounds; measure the effect with synthetic fixtures.
-- Next after that: design and implement managed desktop file storage with a reviewed backup/import/rollback contract; address outstanding per-document and account limits, background indexing and realistic multi-semester scale. M11 storage acceptance and M16 share this contract.
-- Resume M17 only on stable M16/M14 contracts. Continue independent safe work while unavailable hardware/signing/real-provider gates are recorded; do not mark those gates passed.
+- Last integrated slice: bounded LRU in-memory fingerprint cache for settled mapped PDFs (`scripts/mapped-pdf.ts`, `scripts/material-folders.ts`). Opened-file verification, symlink/path boundaries and exact-byte checks for parsing and original serving are unchanged; settled unchanged files reuse their cached SHA-256 while modifications (including same-size overwrites with restored mtime), replacements, mode changes, deletions and boundary failures invalidate immediately.
+- Next bounded task: design and implement managed desktop file storage with a reviewed backup/import/rollback contract; address outstanding per-document and account limits, background indexing and realistic multi-semester scale. M11 storage acceptance and M16 share this contract.
+- Next after that: resumable background indexing and realistic multi-semester corpus benchmarks to close M16 local verification, then resume M17 only on stable M16/M14 contracts. Continue independent safe work while unavailable hardware/signing/real-provider gates are recorded; do not mark those gates passed.
 
 ## Progress and evidence
 
@@ -16,11 +15,11 @@ Updated: 2026-12-06. The **implementation checkpoint** is `de9b653c79dda82756eb3
 |---|---|
 | M0–M9 | Local MVP accepted within its documented scope; historical ledger archived, not public release acceptance. |
 | M10–M15 | Desktop Alpha implementation substantially delivered, verification pending: Electron, Node SQLite adapter, graphical setup, backup/import, model manager, Linux candidates and Windows portable cross-build. |
-| M16 | In progress: bounded mapped reads, cooperative indexing cancellation, graphical folder import and module indexing verified on synthetic fixtures. |
+| M16 | In progress: bounded mapped reads, cooperative indexing cancellation, graphical folder import, module indexing and bounded mapped-PDF fingerprint cache verified on synthetic fixtures. |
 | M17–M28 | Remaining roadmap; see PLANS.md dependencies and acceptance gates. |
 
 - Latest hosted implementation CI: [Checks #72](https://github.com/peteVo/unilens/actions/runs/47703981771), successful conclusion for `de9b653`.
-- Last slice ledger reports both locale tests, strict desktop build, focused Linux Chromium regression and packaged Electron smoke passed. Delayed synthetic model-transfer regression fixed. M15 recorded 188 passing tests and one Windows-only skip; do not present that as a fresh count for HEAD.
+- Latest local slice checks (ThinkPad Linux): `vitest run tests/material-folders.test.ts tests/mapped-original.test.ts tests/pdf-reader.test.ts` passed 10 tests with 1 Windows-only skip; `tsc --noEmit` and `vite build` passed; synthetic 24 × 2 MiB (48 MiB) mapped-PDF fingerprint benchmark measured 178.0 ms cold vs 13.1 ms warm (13.5× speedup, 24/24 hits). Independent static review by `unilens-reviewer` (Flash) completed and all actionable findings addressed.
 - Local candidate artifacts were recorded at `apps/desktop/release/phase2-alpha-699fa3c/` on the ThinkPad; ignored by Git, existence on another machine not assumed. M15 evidence includes extracted AppImage/DEB payload smoke and a Windows portable cross-build, not clean installed Windows/Linux acceptance.
 
 ## Outstanding gates

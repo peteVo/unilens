@@ -26,7 +26,7 @@ The Library also lists saved text from Assistant and connected course folders. I
 
 Use **Index new PDF pages** to make the latest saved revisions searchable without opening them one by one. Keep Library open while it processes each PDF locally. Stop at any time and run the index again to continue with the remaining revisions. Completed page text survives a restart. Partial indexes and failures appear in the final counts. Open an individual PDF to review its coverage or retry its text index. Scanned pages may have no selectable text.
 
-The local runner scans up to 3,000 entries and 20 levels below each explicitly selected folder. It skips symbolic links, checks that a PDF stays in the mapped folder while reading it, and defers files modified within the last five seconds. A file replaced during extraction is retried after the unreadable-file cooldown. The Library keeps the previously saved text and its provenance when the original becomes unavailable.
+The local runner scans up to 3,000 entries and 20 levels below each explicitly selected folder. It skips symbolic links, checks that a PDF stays in the mapped folder while reading it, defers files modified within the last five seconds, and keeps a bounded in-memory fingerprint cache for settled unchanged files that invalidates on modification, replacement, deletion or path-boundary failure. A file replaced during extraction is retried after the unreadable-file cooldown. The Library keeps the previously saved text and its provenance when the original becomes unavailable.
 
 When the local runner stops, it cancels PDF reads and active extraction or OCR. The next run checks the folder again and resumes extraction from the last completed page batch when its cached fingerprint still matches.
 

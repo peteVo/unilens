@@ -3,11 +3,17 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { createHash } from "node:crypto";
 import {
   connectMaterialFolder,
   syncMaterialFolder,
   readLocalPdf,
 } from "../scripts/material-folders";
+import {
+  createMappedPdfCache,
+  fingerprintMappedPdf,
+  readMappedPdf,
+} from "../scripts/mapped-pdf";
 import { PdfPendingError } from "../scripts/pdf-reader";
 import { availableMaterial } from "../packages/core/materials";
 
@@ -264,3 +270,188 @@ test("the isolated PDF reader extracts page evidence and rejects broken PDFs", a
   expect(pages[0].text.trim().length).toBeGreaterThan(10);
   await expect(readLocalPdf(Buffer.from("not a PDF"))).rejects.toThrow();
 }, 45000);
+
+test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size changes and enforces LRU bounds", async () => {
+  const scratch = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "gobbler-cache-")));
+  const root = path.join(scratch, "Course");
+  const outside = path.join(scratch, "Outside.pdf");
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 65));
+  const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
+  try {
+    await fs.mkdir(root);
+    await fs.writeFile(outside, "Outside secret PDF");
+    const aPath = path.join(root, "a.pdf");
+    const bPath = path.join(root, "b.pdf");
+    const cPath = path.join(root, "c.pdf");
+    const aV1 = "Synthetic PDF revision A-001";
+    const aV2 = "Synthetic PDF revision A-002";
+    const aV3 = "Synthetic PDF revision A-003";
+    expect(aV1.length).toBe(aV2.length);
+    expect(aV1.length).toBe(aV3.length);
+    await fs.writeFile(aPath, aV1);
+    await fs.writeFile(bPath, "Synthetic PDF B");
+    await fs.writeFile(cPath, "Synthetic PDF C");
+
+    const cache = createMappedPdfCache(2);
+    const future = Date.now() + 60_000;
+
+    // Freshly written files stay uncached during the real-time settling window.
+    const immediate = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
+    expect(immediate).toEqual({ sha256: sha(aV1), cached: false });
+    expect(cache.size).toBe(0);
+
+    await settle();
+
+    // Once settled, first pass populates cache and second pass hits without rehashing.
+    const first = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
+    expect(first).toEqual({ sha256: sha(aV1), cached: false });
+    expect(cache.size).toBe(1);
+    const second = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
+    expect(second).toEqual({ sha256: sha(aV1), cached: true });
+    expect(cache.hits).toBe(1);
+
+    // Same-size in-place overwrite with restored mtime invalidates the cached hash via ctime.
+    const before = await fs.stat(aPath);
+    await fs.writeFile(aPath, aV2);
+    await fs.utimes(aPath, before.atime, before.mtime);
+    const overwritten = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
+    expect(overwritten).toEqual({ sha256: sha(aV2), cached: false });
+    expect(cache.size).toBe(0);
+
+    await settle();
+    expect(await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache }))
+      .toEqual({ sha256: sha(aV2), cached: false });
+    expect(await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache }))
+      .toEqual({ sha256: sha(aV2), cached: true });
+
+    // Same-size atomic replacement with restored mtime invalidates via inode/ctime change.
+    const beforeReplace = await fs.stat(aPath);
+    const tmp = path.join(root, "a.tmp");
+    await fs.writeFile(tmp, aV3);
+    await fs.utimes(tmp, beforeReplace.atime, beforeReplace.mtime);
+    await fs.rename(tmp, aPath);
+    const replaced = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
+    expect(replaced).toEqual({ sha256: sha(aV3), cached: false });
+
+    await settle();
+    await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
+    await fingerprintMappedPdf(root, "b.pdf", { settledBefore: future, cache });
+    expect(cache.size).toBe(2);
+    // Touch a.pdf so b.pdf becomes the least recently used entry.
+    expect((await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
+    await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache });
+    expect(cache.size).toBe(2);
+    expect(cache.evictions).toBe(1);
+    expect((await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
+    expect((await fingerprintMappedPdf(root, "b.pdf", { settledBefore: future, cache }))?.cached).toBe(false);
+
+    // Keep c.pdf actively resident before testing deletion, symlink swap, and chmod invalidation.
+    await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache });
+    expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
+    expect(cache.size).toBe(2);
+    await fs.unlink(cPath);
+    await expect(fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache })).rejects.toThrow();
+    expect(cache.size).toBe(1);
+    await fs.writeFile(cPath, "Synthetic PDF C recreated");
+    expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(false);
+    await settle();
+    await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache });
+    expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
+    expect(cache.size).toBe(2);
+    if (process.platform !== "win32") {
+      await fs.chmod(cPath, 0o600);
+      expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(false);
+      await settle();
+      await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache });
+      expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
+      await fs.unlink(cPath);
+      await fs.symlink(outside, cPath);
+      await expect(fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache })).rejects.toThrow("PDF changed");
+      expect(cache.size).toBe(1);
+      await fs.unlink(cPath);
+    } else {
+      await fs.unlink(cPath);
+    }
+
+    // Backdated mtime with unsettled ctime must not populate the cache.
+    const oldTime = new Date(Date.now() - 30_000);
+    await fs.utimes(bPath, oldTime, oldTime);
+    const unsettledCtime = await fingerprintMappedPdf(root, "b.pdf", { settledBefore: Date.now() - 10_000, cache });
+    expect(unsettledCtime?.cached).toBe(false);
+    const disabledCache = createMappedPdfCache(0);
+    expect((await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache: disabledCache }))?.cached).toBe(false);
+    expect(disabledCache.size).toBe(0);
+
+    // readMappedPdf populates cache for settled reads and still reads fresh bytes on change.
+    const exactCache = createMappedPdfCache(4);
+    const exact = await readMappedPdf(root, "a.pdf", { settledBefore: future, cache: exactCache });
+    expect(exact?.bytes.toString()).toBe(aV3);
+    expect(exact?.sha256).toBe(sha(aV3));
+    expect((await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache: exactCache }))?.cached).toBe(true);
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, signal: aborted.signal, cache: exactCache }))
+      .rejects.toMatchObject({ name: "AbortError" });
+    // Sibling prefix must not be touched by prunePrefix.
+    const siblingRoot = path.join(scratch, "Course-2");
+    await fs.mkdir(siblingRoot);
+    await fs.writeFile(path.join(siblingRoot, "s.pdf"), "Sibling PDF");
+    await settle();
+    await fingerprintMappedPdf(siblingRoot, "s.pdf", { settledBefore: future, cache: exactCache });
+    exactCache.prunePrefix(root, new Set());
+    expect((await fingerprintMappedPdf(siblingRoot, "s.pdf", { settledBefore: future, cache: exactCache }))?.cached).toBe(true);
+
+    // Sync integration: stable corpus hits cache on repeat pass and prunes deleted entries.
+    const sqlite = new DatabaseSync(":memory:");
+    try {
+      for (const migration of (await fs.readdir("migrations"))
+        .filter((f) => f.endsWith(".sql"))
+        .sort())
+        sqlite.exec(await fs.readFile("migrations/" + migration, "utf8"));
+      sqlite.exec(
+        "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES ('u','cache@test.invalid','hash','salt','now'); INSERT INTO courses VALUES ('c','u','Systems','SYS','sage')",
+      );
+      const db = {
+        prepare(sql: string) {
+          let args: unknown[] = [];
+          const statement = {
+            bind(...v: unknown[]) {
+              args = v;
+              return statement;
+            },
+            async first() {
+              return sqlite.prepare(sql).get(...(args as never[])) ?? null;
+            },
+            async all() {
+              return { results: sqlite.prepare(sql).all(...(args as never[])) };
+            },
+            async run() {
+              return {
+                meta: {
+                  changes: Number(sqlite.prepare(sql).run(...(args as never[])).changes),
+                },
+              };
+            },
+          };
+          return statement;
+        },
+      } as unknown as D1Database;
+      const folder = await connectMaterialFolder(db, "u", "c", root);
+      const syncCache = createMappedPdfCache(16);
+      const readStub = async (data: Buffer) => [{ page: 1, text: data.toString() }];
+      await syncMaterialFolder(db, "u", folder, readStub, future, undefined, syncCache);
+      await syncMaterialFolder(db, "u", folder, readStub, future, undefined, syncCache);
+      const hitsBefore = syncCache.hits;
+      await syncMaterialFolder(db, "u", folder, readStub, future, undefined, syncCache);
+      expect(syncCache.hits).toBe(hitsBefore + 2);
+      expect(syncCache.size).toBe(2);
+      await fs.unlink(bPath);
+      await syncMaterialFolder(db, "u", folder, readStub, future, undefined, syncCache);
+      expect(syncCache.size).toBe(1);
+    } finally {
+      sqlite.close();
+    }
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true });
+  }
+});

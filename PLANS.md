@@ -15,7 +15,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M13 | Graphical onboarding implemented; clean-system and native picker/restart checks pending |
 | M14 | Model manager implemented; real runtime setup, inference and keyring checks pending |
 | M15 | Candidate packages built; Windows NSIS, signing, production updater and installed acceptance pending |
-| M16 | In progress — mapped-PDF cache and managed storage next |
+| M16 | In progress — managed desktop file storage and scale benchmarks next |
 | M17–M28 | Pending; follow dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
@@ -222,3 +222,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### 2026-12-06 · Multi-provider orchestration handoff (documentation)
 
 - Baseline implementation checkpoint remains `de9b653`; no product implementation or acceptance state changed. The shared agent and orchestration rules now support multiple coding environments without duplicating goals or milestones. Phase I historical entries are preserved in the linked archive, and HANDOFF.md records the M16 next task and pending release gates. Runtime-specific model settings remain subject to local verification.
+
+### 2026-12-06 · M16 bounded mapped-PDF fingerprint cache
+
+- **Base.** Parent commit `6eb898b` on `master` (implementation checkpoint `de9b653`). Added `createMappedPdfCache` (default 2,048-entry LRU, metadata + SHA-256 only, no bytes buffered) and `fingerprintMappedPdf` in `scripts/mapped-pdf.ts`, integrated into `syncMaterialFolder` (`scripts/material-folders.ts`).
+- **Safety & invalidation.** Opened-file verification (`O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, `checkMappedDirectory`, `lstat`/`realpath`, `sameFile` across `dev`/`ino`/`size`/`mtimeNs`/`ctimeNs`/`mode`, `ino !== 0n` guard, 50 ms real-time + `settledBefore` settling check on `mtime` and `ctime`) runs before any cache hit. `readMappedPdf` and `scripts/mapped-original.ts` always read and hash fresh bytes from disk; parsing and exact-original serving remain unchanged. Deletions, symlink swaps, mode changes, oversize/empty files, same-size overwrites (even with restored `mtime`), atomic replacements, aborts and complete-pass pruning invalidate stale entries.
+- **Checks.** On ThinkPad Linux: `vitest run tests/material-folders.test.ts tests/mapped-original.test.ts tests/pdf-reader.test.ts` passed 10 tests with 1 Windows-only skip; `tsc --noEmit` and `vite build` passed. Synthetic 24 × 2 MiB (48 MiB) corpus benchmark measured 178.0 ms cold streaming hash vs 13.1 ms warm cached verification (13.5× speedup, 24/24 hits). Independent read-only review via `unilens-reviewer` (Flash) surfaced test-coverage and `prunePrefix` absolute-path guard improvements, all fixed and re-verified. Windows NTFS/case/inode execution remains unverified on Linux.
+- **Next.** Design and implement desktop managed file storage with a reviewed backup, import and rollback contract shared with M11 storage acceptance, plus configurable desktop document/account limits and multi-semester corpus benchmarks.
