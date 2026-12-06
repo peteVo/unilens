@@ -14,8 +14,6 @@ Deliver an installable Desktop Alpha (M10–M15), intelligent Public Beta candid
 
 Keep the local core free, privacy-first and accessible in English, German and Vietnamese. Optional inference providers, model downloads, university integrations and remote connectivity must have clear consent, resource limits and costs. Preserve academic records and existing capabilities. Public releases, store submissions, signing costs, live university access and private-data migration require explicit owner approval.
 
-Every subagent and reviewer, at any depth, must use GPT-6 Luna only; never spawn Sol or any other model. Retain the current Luna Max reasoning default. The lead may keep the user's selected model. If delegation cannot satisfy the Luna requirement, perform work sequentially. That rule is for Codex sessions; ZCode sessions follow [docs/ZCODE_ORCHESTRATION.md](docs/ZCODE_ORCHESTRATION.md).
-
 ### Public-release acceptance
 
 - Clean Windows 11 and Linux Ubuntu/Fedora/Arch installations tested with actual packaged binaries, no developer prerequisites; first run, update, uninstall and migration/rollback verified.
@@ -48,4 +46,4 @@ No full rewrite by default; no mandatory paid provider, scraping behind SSO, bor
 
 The lead verifies old workflows on synthetic fixtures before and after changes; additive migrations and restore rehearsals preserve IDs and records; Linux clean setup, build, automated tests and browser checks are reproducible; Windows regressions are checked in CI where possible and physical checks remain explicitly outstanding. Document workflows cite exact original pages, decline unsupported questions, isolate tenants and show provenance; translated outputs preserve a page mapping and visibly mark uncertain extraction. AI errors and missing providers degrade safely. Core local functions are usable without billing. Any real integration, hosting, GPU performance, notification delivery or external security gate needs separate evidence and authorization.
 
-See PLANS.md for milestones and docs/ORCHESTRATOR.md for execution.
+See [PLANS.md](PLANS.md) for milestones and [HANDOFF.md](HANDOFF.md) for current progress. Development execution is maintained separately in [docs/ORCHESTRATOR.md](docs/ORCHESTRATOR.md).
