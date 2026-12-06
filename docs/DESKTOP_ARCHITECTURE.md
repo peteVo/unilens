@@ -9,7 +9,7 @@ Use Electron to package UniLens's existing React and PDF.js build, the Hono API,
 ## Boundaries
 
 - The shell uses a single OS-assigned `127.0.0.1` origin. A process-scoped key added by the private Electron session gates every request, including static files. The gateway checks the host and strips the key before forwarding to Hono. Existing app-origin and session checks still apply.
-- The renderer runs in Chromium's sandbox with context isolation and Node integration disabled. The spike grants no renderer permissions and exposes no preload or desktop IPC. External navigation and pop-ups are denied pending a reviewed desktop link policy. The bundled frontend uses its own fonts and assets.
+- The renderer runs in Chromium's sandbox with context isolation and Node integration disabled. A narrow preload identifies the desktop runtime. Notifications are allowed only for the main frame of the local desktop window. External navigation and pop-ups remain gated while the shell link policy is developed. The bundled frontend uses its own fonts and assets.
 - The OS application profile contains SQLite and two distinct owner-only local secrets. SQLite enables foreign keys and applies migrations atomically. The web and desktop paths use the same SQL migrations. The spike stores uploaded PDF parts in the local database through the existing library API. M11 covers parity, explicit backup import and recovery. The legacy workspace stays in place during desktop setup.
 - Packaging embeds Electron, the backend bundle, frontend and migrations. Each packaging command disables publishing. External signing and installation gates remain in M15 and M28.
 
@@ -30,6 +30,12 @@ The smoke used Electron 45.6.1 and its bundled Node 24.23.0. It verified the san
 New desktop profiles keep SQLite and the matching session and feed secrets together in an app-data workspace directory. The native API regression uses the same Hono route fixtures as the web API. The legacy importer takes a completed full-backup directory with the database, manifest and matching secrets. It stages bounded copies under the same app-data parent, checks the schema against the recorded migration history, verifies the backup, applies newer migrations and commits the directory with one rename. Only an unused desktop workspace can be selected. The original backup remains available to the matching old app for rollback. The shared per-PDF and per-account PDF limits continue to apply.
 
 The desktop runtime uses a 2 GiB maximum for SQLite database pages. The adapter accepts a different byte limit and rejects an over-limit workspace before starting migrations. Full-storage errors return an actionable EN, DE or VI message, and failed transactions roll back. SQLite journals and backup directories use additional space. The graphical import and storage controls belong to M13.
+
+## Desktop lifecycle
+
+The app lock selects one instance per profile. A second launch restores the existing window. On systems with a tray, the tray can hide or restore the window and quit. Closing the window quits the app. Quit waits for an active backup and drains loopback requests before closing SQLite.
+
+The desktop writes a verified backup after an account exists and then daily while the app runs. The local monitoring panel shows the last successful backup and reports failures. Failed backups retain the previous success and retry after an hour. Desktop calendar refresh currently runs on explicit request. Desktop reminders use Chromium's native notification path, and the web PWA retains its service worker. Physical notification delivery and restart deduplication are still verification work.
 
 ## Developer checks
 

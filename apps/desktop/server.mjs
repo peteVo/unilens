@@ -37,10 +37,11 @@ async function serveStatic(req, res, pathname, root) {
   }).end(req.method === "HEAD" ? undefined : body);
 }
 
-export async function startDesktopServer({ api, appDir, bindings, accessKey }) {
+export async function startDesktopServer({ api, appDir, bindings, accessKey, getLocalStatus }) {
   const root = path.resolve(appDir);
+  let host;
+  let closing;
   const server = createServer(async (req, res) => {
-    const host = `127.0.0.1:${server.address().port}`;
     if (req.headers.host !== host || req.headers[desktopAccessHeader] !== accessKey) {
       res.writeHead(403, { "Cache-Control": "no-store" }).end();
       return;
@@ -49,6 +50,12 @@ export async function startDesktopServer({ api, appDir, bindings, accessKey }) {
     try {
       const target = new URL(req.url ?? "/", origin);
       if (target.origin !== origin) return res.writeHead(403).end();
+      if (target.pathname === "/local-status" && getLocalStatus) {
+        if (req.method !== "GET") return res.writeHead(405, { Allow: "GET" }).end();
+        return res.writeHead(200, {
+          ...securityHeaders, "Content-Type": "application/json", "Cache-Control": "no-store",
+        }).end(JSON.stringify(getLocalStatus()));
+      }
       if (!target.pathname.startsWith("/api/")) return await serveStatic(req, res, target.pathname, root);
       const { method, headers: incoming } = req;
       const headers = { ...incoming };
@@ -76,13 +83,22 @@ export async function startDesktopServer({ api, appDir, bindings, accessKey }) {
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
+    server.listen(0, "127.0.0.1", () => {
+      host = `127.0.0.1:${server.address().port}`;
+      resolve();
+    });
   });
   return {
-    origin: `http://127.0.0.1:${server.address().port}`,
+    origin: `http://${host}`,
     close() {
-      server.close();
-      server.closeAllConnections();
+      closing ??= new Promise((resolve) => {
+        const timeout = setTimeout(() => server.closeAllConnections(), 2000);
+        server.close(() => {
+          clearTimeout(timeout);
+          resolve();
+        });
+      });
+      return closing;
     },
   };
 }

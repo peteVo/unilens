@@ -14,7 +14,7 @@ export async function showNotification(
   if (!("Notification" in window) || Notification.permission !== "granted")
     throw new Error("Notifications are not permitted in this browser.");
   const registration =
-    "serviceWorker" in navigator
+    "serviceWorker" in navigator && !("uniLensDesktop" in window)
       ? await navigator.serviceWorker.getRegistration()
       : undefined;
   if (registration?.active) {

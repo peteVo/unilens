@@ -2291,6 +2291,7 @@ function Auth({
   );
 }
 const localStatusSchema = z.object({
+  desktop: z.boolean().optional(),
   heartbeat: z.string().datetime(),
   last_check: z.string().datetime().nullable(),
   check_failed: z.boolean(),
@@ -2339,7 +2340,9 @@ function LocalStatus() {
     <section aria-label={tx("Local monitoring")} className="muted small">
       <h3>{tx("Local monitoring & backups")}</h3>
       <p>
-        {running
+        {status?.desktop
+          ? tx("Automatic backups run while UniLens is open. Use Check now to refresh a connected calendar.")
+          : running
           ? tx(
               "Automatic calendar checks are active while the local runner is running and this computer is awake. Connected feeds are checked every 30 minutes. Overdue checks resume after sleep.",
             )
@@ -2384,13 +2387,13 @@ function LocalStatus() {
       </p>
       {status?.backup_failed && (
         <p role="status" className="warning-text">
-          {tx(
+          {status.desktop ? tx("Automatic backup failed. Check free disk space. UniLens will retry while open.") : tx(
             "Automatic backup failed. Check free disk space and restart the local runner; the previous backup is retained.",
           )}
         </p>
       )}
       <p>
-        {tx(
+        {status?.desktop ? tx("Keep UniLens open for reminders. Store a separate backup to protect against losing this PC.") : tx(
           "Reminders still require an open browser. Local backups do not protect against losing this PC.",
         )}
       </p>
@@ -2725,5 +2728,5 @@ function AI({
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
-if ("serviceWorker" in navigator && import.meta.env.PROD)
+if ("serviceWorker" in navigator && import.meta.env.PROD && !("uniLensDesktop" in window))
   navigator.serviceWorker.register("/sw.js").catch(() => {});

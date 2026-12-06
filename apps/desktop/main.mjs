@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, session } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeImage, session, Tray } from "electron";
+import { startDesktopBackups } from "./background.mjs";
 import { openD1Database } from "./d1-adapter.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
 
@@ -31,26 +32,61 @@ function localSecrets(file, database, parse) {
   }
 }
 
+function showMainWindow() {
+  const [window] = BrowserWindow.getAllWindows();
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+function createTray(window) {
+  const language = app.getLocale().split("-")[0];
+  const labels = {
+    de: ["UniLens öffnen", "Fenster ausblenden", "UniLens beenden"],
+    vi: ["Mở UniLens", "Ẩn cửa sổ", "Thoát UniLens"],
+  };
+  const [open, hide, quit] = labels[language] ?? ["Open UniLens", "Hide window", "Quit UniLens"];
+  let tray;
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(distDir, "icon-192.png")).resize({ width: 24 }));
+    tray.setToolTip("UniLens");
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: open, click: showMainWindow },
+      { label: hide, click: () => { if (!window.isDestroyed()) window.hide(); } },
+      { type: "separator" },
+      { label: quit, click: () => app.quit() },
+    ]));
+    tray.on("click", showMainWindow);
+    return tray;
+  } catch {
+    tray?.destroy();
+    return null;
+  }
+}
+
 async function start() {
   const profile = app.getPath("userData");
-  const { default: api, desktopDatabaseName, desktopSecretsName, parseDesktopSecrets } = await import("./build/api.mjs");
+  const { default: api, createBackup, desktopDatabaseName, desktopSecretsName, parseDesktopSecrets } = await import("./build/api.mjs");
   const directory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const database = path.join(directory, desktopDatabaseName);
   const secrets = localSecrets(path.join(directory, desktopSecretsName), database, parseDesktopSecrets);
   const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: 2 * 1024 ** 3 });
+  const backups = startDesktopBackups({ db, database, directory: path.join(profile, "backups"), secrets, createBackup });
   const accessKey = randomBytes(32).toString("base64url");
   let server;
   try {
-    server = await startDesktopServer({ api, appDir: distDir, bindings: { ...secrets, DB: db }, accessKey });
+    server = await startDesktopServer({
+      api, appDir: distDir, bindings: { ...secrets, DB: db }, accessKey, getLocalStatus: backups.status,
+    });
   } catch (error) {
+    await backups.stop();
     db.close();
     throw error;
   }
   const { origin } = server;
   const desktopSession = session.defaultSession;
-  desktopSession.setPermissionCheckHandler(() => false);
-  desktopSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   desktopSession.webRequest.onBeforeSendHeaders({ urls: ["http://127.0.0.1/*"] }, (details, respond) => {
     const headers = details.requestHeaders;
     if (new URL(details.url).origin === origin) headers[desktopAccessHeader] = accessKey;
@@ -59,17 +95,44 @@ async function start() {
 
   const window = new BrowserWindow({
     width: 1280, height: 800, show: false, backgroundColor: "#264f45",
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: {
+      contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false,
+      preload: path.join(desktopDir, "preload.cjs"),
+    },
   });
+  function localNotification(contents, permission, requestingUrl, isMainFrame) {
+    return permission === "notifications" && isMainFrame && !window.isDestroyed() && contents === window.webContents &&
+      typeof requestingUrl === "string" && (requestingUrl === origin || requestingUrl.startsWith(`${origin}/`));
+  }
+  desktopSession.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
+    localNotification(contents, permission, requestingOrigin, details.isMainFrame));
+  desktopSession.setPermissionRequestHandler((contents, permission, respond, details) =>
+    respond(localNotification(contents, permission, details.requestingUrl, details.isMainFrame)));
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   const restrictNavigation = (event) => {
     if (new URL(event.url).origin !== origin) event.preventDefault();
   };
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
-  app.once("will-quit", () => {
-    server.close();
-    db.close();
+  const tray = createTray(window);
+  let shuttingDown = false;
+  let drained = false;
+  app.on("before-quit", (event) => {
+    if (drained) return;
+    event.preventDefault();
+    if (shuttingDown) return;
+    shuttingDown = true;
+    tray?.destroy();
+    void Promise.allSettled([backups.stop(), server.close()]).then(() => {
+      try {
+        db.close();
+      } catch {
+        console.error("The workspace could not be closed cleanly.");
+      } finally {
+        drained = true;
+        app.quit();
+      }
+    });
   });
   await window.loadURL(origin);
   window.show();
@@ -78,12 +141,7 @@ async function start() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (!window) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
-  });
+  app.on("second-instance", showMainWindow);
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(start).catch(() => {
     dialog.showErrorBox("UniLens", "UniLens could not open the local workspace. Keep your app data and contact support.");

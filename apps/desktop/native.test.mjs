@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { startDesktopBackups } from "./background.mjs";
 import { fileURLToPath } from "node:url";
 import { openD1Database } from "./d1-adapter.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
@@ -89,7 +90,47 @@ test("the desktop gateway keeps its request key private and uses its bound origi
     assert.deepEqual(await request.json(), { sample: "fixture" });
     assert.equal(calls, 1);
   } finally {
-    server.close();
+    await server.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("desktop backup work skips empty profiles, deduplicates checks and retries without losing success status", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-backup-check-"));
+  let now = Date.parse("2026-12-06T09:00:00Z");
+  let user = false;
+  let failure = false;
+  let calls = 0;
+  const job = startDesktopBackups({
+    directory, now: () => now,
+    db: { prepare: () => ({ first: async () => user ? { present: 1 } : null }) },
+    async createBackup() {
+      calls++;
+      if (failure) throw new Error("Synthetic backup failure");
+    },
+  });
+  try {
+    await job.check();
+    assert.equal(calls, 0);
+    user = true;
+    await Promise.all([job.check(), job.check()]);
+    assert.equal(calls, 1);
+    const first = job.status().last_backup;
+    assert.equal(first, "2026-12-06T09:00:00.000Z");
+    now += 24 * 60 * 60 * 1000;
+    failure = true;
+    await job.check();
+    assert.equal(job.status().backup_failed, true);
+    assert.equal(job.status().last_backup, first);
+    await job.check();
+    assert.equal(calls, 2);
+    now += 60 * 60 * 1000;
+    failure = false;
+    await job.check();
+    assert.equal(calls, 3);
+    assert.equal(job.status().backup_failed, false);
+  } finally {
+    await job.stop();
     await rm(directory, { recursive: true, force: true });
   }
 });

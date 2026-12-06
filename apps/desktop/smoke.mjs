@@ -43,6 +43,9 @@ try {
   });
   assert.deepEqual(renderer, { sandbox: true, contextIsolation: true, nodeIntegration: false });
   assert.equal(await page.evaluate(() => typeof window.require), "undefined");
+  assert.equal(await page.evaluate(() => window.uniLensDesktop.version), 1);
+  assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+  assert.equal(await page.evaluate(() => Notification.requestPermission()), "granted");
   const origin = new URL(page.url()).origin;
   assert.match(origin, /^http:\/\/127\.0\.0\.1:[1-9]\d*$/);
   assert.equal((await fetch(`${origin}/api/auth/options`, { signal: AbortSignal.timeout(3000) })).status, 403);
@@ -72,6 +75,10 @@ try {
   app = await launch();
   const reopened = await app.firstWindow();
   await expect(reopened.getByText("PERSONAL WORKSPACE", { exact: true })).toBeVisible();
+  await expect.poll(() => reopened.evaluate(async () => {
+    const response = await fetch("/local-status", { cache: "no-store" });
+    return response.json();
+  })).toMatchObject({ desktop: true, backup_failed: false, last_backup: expect.any(String) });
   await openLibrary(reopened);
   await reopened.getByRole("button", { name: /blank-page\.pdf/ }).click();
   await expect(reopened.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });

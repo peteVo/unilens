@@ -99,7 +99,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 
 | Phase | Status | Next |
 |---|---|---|
-| A — M10–M15 | in_progress | M10 Linux and Windows cross-package evidence recorded. M11 native API and legacy import verified. Continue remaining storage configuration and the M12 shell lifecycle. |
+| A — M10–M15 | in_progress | M10 Linux and Windows cross-package evidence recorded. M11 backend verified. M12 Linux lifecycle tested. Next connect the local account and legacy import to first-run setup in M13. |
 | B — M16–M22 | pending | After Alpha gates / agreed dependencies |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
@@ -314,3 +314,10 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 
 - **Base.** Native API and recovery changes were integrated as `f4e48fc`. The desktop backend now enforces a configurable SQLite page ceiling with a 2 GiB desktop default. Import applies the same cap during migration. The existing per-PDF and per-account limits remain in the shared schema. EN/DE/VI report a full workspace without exposing storage internals. The quota fixture forced a full result, then verified atomic rollback and successful writes with the remaining capacity.
 - **Checks.** Four desktop native tests passed. `UNILENS_NATIVE_SQLITE_TEST=1 pnpm exec vitest run tests/api.test.ts tests/desktop-storage.test.ts tests/language.test.ts` passed 69. Strict web and backend build passed. The storage and import backend is implemented. Windows execution and GUI import/storage settings remain open. Next implement M12 desktop lifecycle and verified backups using the native contract.
+
+### 2026-12-06 · M12 lifecycle and verified background backups
+
+- **Base.** M11 workspace limits integrated in `7d0deee`. The shell now restores an existing window on second launch, offers an EN/DE/VI tray menu where available, drains loopback requests and waits for active backups before SQLite shutdown. The local status panel displays desktop backups and manual source-check coverage. The sandboxed preload identifies the desktop so foreground notifications can use the native path while web PWA behavior remains active.
+- **Linux checks.** Five native tests and two locale tests passed. Strict build, unsigned `electron-builder --linux dir`, and the packaged smoke passed. The smoke checked the preload boundary, notification permission from the local main frame, no desktop service worker registration, reopen and a verified background backup after restart. The backup retry test used a simulated clock. Physical Windows, tray behavior across systems, actual OS notification delivery and a real 24-hour rotation remain unverified.
+- **Web regression.** Chromium passed all eight scenarios for local monitoring, reminders and the production service worker on isolated synthetic Wrangler storage.
+- **Next.** M13 connects the verified local account and legacy backup import to first-run UI and links the GUI to local diagnostics, backup and storage controls. Preserve the desktop sandbox and explicit import consent.

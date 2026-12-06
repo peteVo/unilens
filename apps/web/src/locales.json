@@ -2267,6 +2267,18 @@
     "de": "Der lokale Arbeitsbereich ist voll. Gib Speicherplatz frei und versuche es erneut.",
     "vi": "Không gian làm việc cục bộ đã đầy. Hãy giải phóng dung lượng rồi thử lại."
   },
+  "Automatic backups run while UniLens is open. Use Check now to refresh a connected calendar.": {
+    "de": "Solange UniLens geöffnet ist, werden automatische Sicherungen erstellt. Aktualisiere einen verbundenen Kalender mit Jetzt prüfen.",
+    "vi": "UniLens tự động sao lưu khi ứng dụng đang mở. Chọn Kiểm tra ngay để cập nhật lịch đã kết nối."
+  },
+  "Automatic backup failed. Check free disk space. UniLens will retry while open.": {
+    "de": "Die automatische Sicherung ist fehlgeschlagen. Prüfe den freien Speicherplatz. UniLens versucht es erneut, solange die App geöffnet ist.",
+    "vi": "Sao lưu tự động thất bại. Hãy kiểm tra dung lượng trống. UniLens sẽ thử lại khi ứng dụng đang mở."
+  },
+  "Keep UniLens open for reminders. Store a separate backup to protect against losing this PC.": {
+    "de": "Lass UniLens für Erinnerungen geöffnet. Bewahre für den Fall eines Verlusts dieses PCs eine separate Sicherung auf.",
+    "vi": "Hãy giữ UniLens mở để nhận lời nhắc. Lưu một bản sao lưu riêng phòng trường hợp mất máy tính này."
+  },
   "Not found": {
     "de": "Nicht gefunden",
     "vi": "Không tìm thấy"

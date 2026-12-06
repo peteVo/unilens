@@ -31,6 +31,8 @@
     "files": [
       "main.mjs",
       "d1-adapter.mjs",
+      "background.mjs",
+      "preload.cjs",
       "server.mjs",
       "build/api.mjs",
       "package.json"
