@@ -163,9 +163,15 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preProvenance = path.join(root, "pre-provenance-backups");
     const withoutProvenance = await createBackup(file, preProvenance, secrets, new Date("2026-09-30"));
     expect(withoutProvenance.counts.study_relations).toBe(1);
-    for (const migration of migrations.filter((name) => name >= "0020_"))
+    for (const migration of migrations.filter((name) => name >= "0020_" && name < "0021_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preProvenance, fs.readdirSync(preProvenance)[0]))).toEqual(withoutProvenance);
+    const preLimits = path.join(root, "pre-limits-backups");
+    const withoutLimits = await createBackup(file, preLimits, secrets, new Date("2026-09-30"));
+    expect(withoutLimits.counts).not.toHaveProperty("workspace_limits");
+    for (const migration of migrations.filter((name) => name >= "0021_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preLimits, fs.readdirSync(preLimits)[0]))).toEqual(withoutLimits);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
@@ -200,6 +206,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       study_reviews: 1,
       past_exams: 1,
       study_relations: 1,
+      workspace_limits: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,

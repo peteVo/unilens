@@ -9,7 +9,9 @@ export {
   parseDesktopSecrets,
 } from "./legacy-storage";
 export {
+  applyDesktopWorkspaceLimits,
   createManagedFileStore,
   databaseSizeOrZero,
   desktopFilesDirName,
+  desktopLibraryLimits,
 } from "./managed-files";

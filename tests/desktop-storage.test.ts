@@ -9,7 +9,7 @@ import { app } from "../apps/api/index";
 import { crypt, hash } from "../apps/api/security";
 import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
 import { desktopDatabaseName, desktopSecretsName, importLegacyWorkspace } from "../apps/desktop/legacy-storage";
-import { createManagedFileStore, databaseSizeOrZero, desktopFilesDirName } from "../apps/desktop/managed-files";
+import { applyDesktopWorkspaceLimits, createManagedFileStore, databaseSizeOrZero, desktopFilesDirName, desktopLibraryLimits } from "../apps/desktop/managed-files";
 import { createBackup, verifyBackup } from "../scripts/backup";
 
 const migrationsDir = path.resolve("migrations");
@@ -399,6 +399,98 @@ test("backups, verification and workspace import round-trip managed files, detec
       await symlink(filesDir, backupFilesRoot);
       await expect(verifyBackup(backupDir)).rejects.toThrow("invalid");
     }
+  } finally {
+    db.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("desktop workspace limits scale past web ceilings across a multi-semester corpus and survive restart", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-scale-"));
+  const dbPath = path.join(root, desktopDatabaseName);
+  let db = openD1Database(dbPath, { migrationsDir });
+  try {
+    expect(() => desktopLibraryLimits(0)).toThrow(RangeError);
+    expect(() => desktopLibraryLimits(9)).toThrow(RangeError);
+    expect(() => desktopLibraryLimits(1.5)).toThrow(RangeError);
+    await applyDesktopWorkspaceLimits(db as unknown as D1Database, 2);
+    const cookie = await authCookie(db, "student-1", "scale@example.test");
+    const courses = ["sem1-alg", "sem1-sys", "sem2-net", "sem2-db", "sem3-ml", "sem3-sec"];
+    for (const courseId of courses) {
+      await db.prepare(
+        "INSERT INTO courses (id,user_id,name,code,color) VALUES (?,?,?,?,'sage')",
+      ).bind(courseId, "student-1", courseId, courseId.toUpperCase()).run();
+    }
+    const filler = "Linear algebra proof derivation theorem ".repeat(80);
+    // 6 modules x 90 revisions = 540 revisions (> 500 web cap), 324 MB declared PDF bytes (> 100 MB web cap), > 7 MB indexed text (> 5 MB web cap).
+    let index = 0;
+    for (const courseId of courses) {
+      for (let doc = 0; doc < 90; doc++) {
+        index++;
+        const docId = `doc-${courseId}-${doc}`;
+        const revId = `rev-${courseId}-${doc}`;
+        const sha256 = createHash("sha256").update(revId).digest("hex");
+        await db.prepare(
+          "INSERT INTO library_documents (id,user_id,course_id,name,created_at) VALUES (?,?,?,?,?)",
+        ).bind(docId, "student-1", courseId, `Lecture ${doc + 1}.pdf`, "2026-12-06").run();
+        await db.prepare(
+          `INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+           VALUES (?,?,?,?,?,?,600000,10,'2026-12-06','ready')`,
+        ).bind(revId, docId, "student-1", courseId, `Lecture ${doc + 1}.pdf`, sha256).run();
+        if (doc < 40) {
+          const pages = Array.from({ length: 10 }, (_, pageIndex) => ({
+            page: pageIndex + 1,
+            text: pageIndex === 6 && doc === 33
+              ? `Unique marker ${courseId} page seven eigenvalue decomposition.`
+              : `${filler} ${courseId} ${doc} ${pageIndex + 1}`,
+          }));
+          await db.prepare(
+            "INSERT INTO library_revision_text (revision_id,pages,partial) VALUES (?,?,0)",
+          ).bind(revId, JSON.stringify(pages)).run();
+        }
+      }
+    }
+    expect(index).toBe(540);
+    // Simulate app restart by closing and reopening SQLite.
+    db.close();
+    db = openD1Database(dbPath, { migrationsDir });
+    const env = {
+      ...secrets,
+      DB: db as unknown as D1Database,
+      APP_ORIGIN: "http://127.0.0.1:8787",
+      ASSETS: { fetch: async () => new Response("not found", { status: 404 }) } as unknown as Fetcher,
+    };
+    const catalog = await app.request(
+      "http://127.0.0.1:8787/api/library?course_id=sem2-net",
+      { headers: { Cookie: cookie } },
+      env,
+    );
+    expect(catalog.status).toBe(200);
+    const { documents } = await catalog.json() as { documents: { id: string }[] };
+    expect(documents).toHaveLength(90);
+
+    const search = await app.request(
+      "http://127.0.0.1:8787/api/library/search?course_id=sem2-net&query=sem2-net%20eigenvalue",
+      { headers: { Cookie: cookie } },
+      env,
+    );
+    expect(search.status).toBe(200);
+    const result = await search.json() as { hits: { document_id: string; revision_id: string; page: number }[]; partial: boolean };
+    expect(result.partial).toBe(true);
+    expect(result.hits).toHaveLength(1);
+    expect(result.hits[0]).toMatchObject({
+      document_id: "doc-sem2-net-33",
+      revision_id: "rev-sem2-net-33",
+      page: 7,
+    });
+    // Cross-module isolation: searching another module must not return sem2-net's unique marker.
+    const isolated = await app.request(
+      "http://127.0.0.1:8787/api/library/search?course_id=sem1-alg&query=sem2-net%20eigenvalue",
+      { headers: { Cookie: cookie } },
+      env,
+    );
+    expect(isolated.status).toBe(200);
+    expect((await isolated.json() as { hits: unknown[] }).hits).toHaveLength(0);
   } finally {
     db.close();
     await rm(root, { recursive: true, force: true });

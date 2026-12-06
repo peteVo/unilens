@@ -70,7 +70,7 @@ function createTray(window) {
 
 async function start() {
   const profile = app.getPath("userData");
-  const { default: api, createBackup, createDesktopModelTransfers, createManagedFileStore, databaseSizeOrZero, desktopDatabaseName,
+  const { default: api, applyDesktopWorkspaceLimits, createBackup, createDesktopModelTransfers, createManagedFileStore, databaseSizeOrZero, desktopDatabaseName,
     desktopFilesDirName, desktopSecretsName, importLegacyWorkspace,
     inspectDesktopModels, parseDesktopSecrets, requireLocalOllama, verifyDesktopModel } = await import("./build/api.mjs");
   const importedDirectory = path.join(profile, "imported-workspace");
@@ -101,6 +101,7 @@ async function start() {
     migrationsDir,
     maxDatabaseBytes: Math.max(4096, storageBytes - managedFiles.totalBytes()),
   });
+  await applyDesktopWorkspaceLimits(db, preferences.storageGiB);
   const bindings = { ...secrets, DB: db, LIBRARY_FILES: managedFiles };
   const credentials = createCourseCredentials({ profile, safeStorage, bindings });
   let configuredModel = preferences.localModel;
@@ -157,7 +158,7 @@ async function start() {
   };
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
-  const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, backups, profile,
+  const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, applyDesktopWorkspaceLimits, backups, profile,
     importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
     credentials, runtime, openOllamaSetup: () => shell.openExternal("https://ollama.com/download") });
   const tray = createTray(window);

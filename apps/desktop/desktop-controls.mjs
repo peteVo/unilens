@@ -34,11 +34,12 @@ function writeDesktopPreferences(profile, prefs) {
   }
 }
 
-export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, backups, profile,
+export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, applyDesktopWorkspaceLimits, backups, profile,
   importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
   credentials, runtime, openOllamaSetup }) {
   let importing;
   let imported = false;
+  let updatingLimit = false;
   let prefs = preferences;
   let modelRequest = 0;
   const hasAccount = async () => Boolean(await db.prepare("SELECT 1 FROM users LIMIT 1").first());
@@ -74,37 +75,46 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
       prefs = next;
       return true;
     },
-    "desktop:storage-limit": (value) => {
-      if (!quotaGiB.has(value) || importing || imported) return false;
+    "desktop:storage-limit": async (value) => {
+      if (!quotaGiB.has(value) || importing || imported || updatingLimit) return false;
+      updatingLimit = true;
       const bytes = value * gibibyte;
-      const previousBytes = prefs.storageGiB * gibibyte;
+      const previousGiB = prefs.storageGiB;
+      const previousBytes = previousGiB * gibibyte;
       const managedUsed = managedFiles?.totalBytes() ?? 0;
       const dbBytes = bytes - managedUsed;
       const previousDbBytes = Math.max(4096, previousBytes - managedUsed);
-      if (dbBytes < 4096) return false;
       try {
-        managedFiles?.setStorageLimit(bytes);
-      } catch (error) {
-        if (error instanceof RangeError) return false;
-        throw error;
+        if (dbBytes < 4096) return false;
+        try {
+          managedFiles?.setStorageLimit(bytes);
+        } catch (error) {
+          if (error instanceof RangeError) return false;
+          throw error;
+        }
+        try {
+          db.setStorageLimit(dbBytes);
+        } catch (error) {
+          try { managedFiles?.setStorageLimit(previousBytes); } catch { /* retain previous state */ }
+          if (error instanceof RangeError) return false;
+          throw error;
+        }
+        try {
+          await applyDesktopWorkspaceLimits?.(db, value);
+          // Re-read latest prefs after await so concurrent language/model changes are not clobbered.
+          const next = { ...prefs, storageGiB: value };
+          writeDesktopPreferences(profile, next);
+          prefs = next;
+        } catch (error) {
+          try { managedFiles?.setStorageLimit(previousBytes); } catch { /* ignore */ }
+          try { db.setStorageLimit(previousDbBytes); } catch { /* ignore */ }
+          try { await applyDesktopWorkspaceLimits?.(db, previousGiB); } catch { /* ignore */ }
+          throw error;
+        }
+        return true;
+      } finally {
+        updatingLimit = false;
       }
-      try {
-        db.setStorageLimit(dbBytes);
-      } catch (error) {
-        try { managedFiles?.setStorageLimit(previousBytes); } catch { /* retain previous state */ }
-        if (error instanceof RangeError) return false;
-        throw error;
-      }
-      const next = { ...prefs, storageGiB: value };
-      try {
-        writeDesktopPreferences(profile, next);
-      } catch (error) {
-        try { managedFiles?.setStorageLimit(previousBytes); } catch { /* ignore */ }
-        try { db.setStorageLimit(previousDbBytes); } catch { /* ignore */ }
-        throw error;
-      }
-      prefs = next;
-      return true;
     },
     "desktop:backup": () => backups.check(true),
     "desktop:model-status": () => inspectDesktopModels(),

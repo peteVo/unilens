@@ -1,13 +1,13 @@
 # UniLens — current handoff
 
-Updated: 2026-12-06. Parent commit before this slice is `5ca39f4` on `master`. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
+Updated: 2026-12-06. Parent commit before this slice is `53ee3c3` on `master`. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
 
 ## Where to resume
 
-- Active milestone: **M16 — scalable document library**.
-- Last integrated slice: desktop managed file storage and verified backup/import/rollback contract (`apps/desktop/managed-files.ts`, `apps/api/library.ts`, `apps/api/index.ts`, `scripts/backup.ts`, `apps/desktop/legacy-storage.ts`, desktop shell). Uploaded desktop PDFs move atomically (`fsync` file + shard dir + rename) into content-addressed `<workspace>/files/<2-hex>/<sha256>.pdf` and clear temporary SQLite `library_parts` rows while preserving legacy SQLite parts, shared DB+WAL+files quota accounting, multi-user deduplication and reference-safe deletion across `ready` and `uploading` revisions. Verified backups package and checksum `files/` with tamper/symlink/extra-file rejection, and `importLegacyWorkspace` stages bounded copies against combined workspace limits while keeping source backups intact for rollback.
-- Next bounded task: configurable desktop library scale limits (migration and runtime limits for larger PDFs/multi-semester libraries while keeping web/D1 defaults safe) plus realistic multi-semester corpus indexing/search benchmarks to close M16 local verification.
-- Next after that: resume M17 (persistent model-versioned retrieval, lexical/vector ranking and fixture benchmark) on stable M16/M14 contracts. Continue independent safe work while unavailable hardware/signing/real-provider gates are recorded; do not mark those gates passed.
+- Active milestone: **M17 — persistent advanced retrieval** (M16 core implementation complete on synthetic Linux fixtures; packaged/Windows acceptance remains open).
+- Last integrated slice: configurable desktop workspace library limits (`migrations/0021_configurable_library_limits.sql`, `applyDesktopWorkspaceLimits` in `apps/desktop/managed-files.ts`, `main.mjs`, `desktop-controls.mjs`, `scripts/backup.ts`) and realistic multi-semester scale verification. Web/D1 defaults (100 MB, 500 revisions, 5 MB indexed text) are preserved while desktop workspaces scale cleanly with the user's 1–8 GiB quota (2,000–10,000 revisions, 64–512 MiB indexed text).
+- Next bounded task: **M17 Slice 1** — persistent model-versioned passage embeddings in SQLite (additive migration `0022`), deterministic multilingual/notation-aware chunking with page provenance, incremental invalidation/rebuild on document or model change, and hybrid lexical + vector RRF ranking that replaces the old 16-candidate reservoir bottleneck while keeping tenant/module isolation, injection safety, and fixture benchmarks.
+- Next after that: benchmark persistent hybrid retrieval vs the old 16-candidate baseline on a synthetic multilingual/distractor/abstention/wrong-module corpus, then continue M18 (AI study studio) on stable M17 contracts while unavailable hardware/signing/real-provider gates remain recorded as pending.
 
 ## Progress and evidence
 
@@ -15,11 +15,11 @@ Updated: 2026-12-06. Parent commit before this slice is `5ca39f4` on `master`. V
 |---|---|
 | M0–M9 | Local MVP accepted within its documented scope; historical ledger archived, not public release acceptance. |
 | M10–M15 | Desktop Alpha implementation substantially delivered, verification pending: Electron, Node SQLite adapter, graphical setup, backup/import, model manager, Linux candidates and Windows portable cross-build. |
-| M16 | In progress: bounded mapped reads, cooperative indexing cancellation, graphical folder import, module indexing, bounded mapped-PDF fingerprint cache and desktop managed file storage + verified backup/import/rollback verified on synthetic fixtures. |
-| M17–M28 | Remaining roadmap; see PLANS.md dependencies and acceptance gates. |
+| M16 | Implementation complete, verification pending: bounded mapped reads, cooperative stop, graphical folder import, module indexing, bounded mapped-PDF fingerprint cache, managed file storage + verified backup/import/rollback, configurable desktop limits and multi-semester synthetic benchmarks passed on Linux; packaged/Windows acceptance pending. |
+| M17–M28 | Starting M17 on stable M16/M14 contracts; see PLANS.md dependencies and acceptance gates. |
 
 - Latest hosted implementation CI: [Checks #72](https://github.com/peteVo/unilens/actions/runs/47703981771), successful conclusion for `de9b653`.
-- Latest local slice checks (ThinkPad Linux): `vitest run tests/desktop-storage.test.ts tests/backup.test.ts` (5 passed), `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts` (65 passed), `node --test apps/desktop/native.test.mjs` (7 passed), `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` all passed. Independent static review by `unilens-reviewer` (Flash) surfaced quota/WAL/race/fsync/symlink findings, all fixed and re-verified.
+- Latest local integration checks (ThinkPad Linux): full `vitest run` passed 192 tests with 1 Windows-only skip (28/28 files); `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Multi-semester synthetic corpus benchmark (6 modules, 300 PDFs, 6,000 pages, 450 MB declared PDFs, 20.01 MiB indexed text) measured 36.0 ms catalog load, 19.3 ms full-text search (exact hit on page 15), and 159.8 MiB Node RSS. Independent static review by `unilens-reviewer` (Flash) completed and all actionable findings fixed.
 - Local candidate artifacts were recorded at `apps/desktop/release/phase2-alpha-699fa3c/` on the ThinkPad; ignored by Git, existence on another machine not assumed. M15 evidence includes extracted AppImage/DEB payload smoke and a Windows portable cross-build, not clean installed Windows/Linux acceptance.
 
 ## Outstanding gates

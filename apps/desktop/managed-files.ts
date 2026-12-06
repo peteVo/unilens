@@ -278,3 +278,25 @@ export function databaseSizeOrZero(file: string) {
   if (file === ":memory:") return 0;
   return fileSizeOrZero(file) + fileSizeOrZero(file + "-wal") + fileSizeOrZero(file + "-shm");
 }
+
+export function desktopLibraryLimits(storageGiB: number) {
+  if (!Number.isSafeInteger(storageGiB) || storageGiB < 1 || storageGiB > 8)
+    throw new RangeError("Invalid desktop storage limit");
+  return {
+    libraryAccountBytes: storageGiB * 1024 ** 3,
+    libraryMaxRevisions: Math.min(10_000, storageGiB * 2000),
+    libraryTextAccountBytes: Math.min(536_870_912, storageGiB * 64 * 1024 * 1024),
+  };
+}
+
+export async function applyDesktopWorkspaceLimits(db: D1Database, storageGiB: number) {
+  const { libraryAccountBytes, libraryMaxRevisions, libraryTextAccountBytes } = desktopLibraryLimits(storageGiB);
+  await db.prepare(
+    `INSERT INTO workspace_limits(id,library_account_bytes,library_max_revisions,library_text_account_bytes)
+     VALUES (1,?,?,?)
+     ON CONFLICT(id) DO UPDATE SET
+       library_account_bytes=excluded.library_account_bytes,
+       library_max_revisions=excluded.library_max_revisions,
+       library_text_account_bytes=excluded.library_text_account_bytes`,
+  ).bind(libraryAccountBytes, libraryMaxRevisions, libraryTextAccountBytes).run();
+}

@@ -9,6 +9,7 @@ import { createCourseCredentials } from "./cloud-key.mjs";
 import { createDesktopRuntime } from "./ollama-runtime.mjs";
 import { fileURLToPath } from "node:url";
 import { openD1Database } from "./d1-adapter.mjs";
+import { readDesktopPreferences, registerDesktopControls } from "./desktop-controls.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
 
 const migrationsDir = fileURLToPath(new URL("../../migrations/", import.meta.url));
@@ -16,7 +17,7 @@ const migrationsDir = fileURLToPath(new URL("../../migrations/", import.meta.url
 test("native SQLite runs every migration, preserves returning rows and rolls back a failed batch", async () => {
   const db = openD1Database(":memory:", { migrationsDir });
   try {
-    assert.equal(await db.prepare("SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1").first("name"), "0020_graph_provenance.sql");
+    assert.equal(await db.prepare("SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1").first("name"), "0021_configurable_library_limits.sql");
     const insert = db.prepare("INSERT INTO users (id,email,password_hash,salt,created_at) VALUES (?1,?2,'synthetic','synthetic','2026-12-06') RETURNING id");
     const one = insert.bind("one", "one@example.test");
     assert.equal(await one.first("id"), "one");
@@ -223,6 +224,83 @@ test("the runtime launcher leaves existing services alone and owns only the rest
     assert.equal(exits, 1);
   } finally {
     await runtime.stop();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+test("desktop storage-limit control updates limits, preserves concurrent prefs and rolls back failures", async () => {
+  const profile = await mkdtemp(path.join(os.tmpdir(), "unilens-controls-"));
+  const handlers = new Map();
+  const origin = "http://127.0.0.1:43210";
+  const frame = { url: `${origin}/` };
+  const webContents = { mainFrame: frame };
+  const event = { sender: webContents, senderFrame: frame };
+  let managedLimit = 2 * 1024 ** 3;
+  let dbLimit = 2 * 1024 ** 3;
+  let appliedGiB = 2;
+  let failApply = false;
+  let onApplyStart;
+  const close = registerDesktopControls({
+    ipcMain: {
+      handle: (channel, fn) => handlers.set(channel, fn),
+      removeHandler: (channel) => handlers.delete(channel),
+    },
+    dialog: {},
+    app: {},
+    window: { isDestroyed: () => false, webContents },
+    server: { origin },
+    db: {
+      prepare: () => ({ first: async () => ({ present: 1 }) }),
+      setStorageLimit(bytes) { dbLimit = bytes; },
+    },
+    managedFiles: {
+      totalBytes: () => 512 * 1024 ** 2,
+      setStorageLimit(bytes) {
+        if (bytes < 1024 ** 3) throw new RangeError("too small");
+        managedLimit = bytes;
+      },
+    },
+    async applyDesktopWorkspaceLimits(_db, gib) {
+      if (onApplyStart) await onApplyStart();
+      if (failApply) throw new Error("Simulated DB limit failure");
+      appliedGiB = gib;
+    },
+    backups: { check: async () => true },
+    profile,
+    importedDirectory: path.join(profile, "imported"),
+    migrationsDir,
+    preferences: { language: "en", storageGiB: 2, localModel: null },
+  });
+  try {
+    // Reject invalid quota values cleanly.
+    assert.equal(await handlers.get("desktop:storage-limit")(event, 3), false);
+
+    // Concurrent language change during async storage-limit update must not be clobbered.
+    let releaseApply;
+    const applying = new Promise((resolve) => { releaseApply = resolve; });
+    let started;
+    const waitStart = new Promise((resolve) => { started = resolve; });
+    onApplyStart = async () => { started(); await applying; };
+    const limitCall = handlers.get("desktop:storage-limit")(event, 4);
+    await waitStart;
+    assert.equal(await handlers.get("desktop:storage-limit")(event, 8), false);
+    assert.equal(handlers.get("desktop:language")(event, "de"), true);
+    releaseApply();
+    assert.equal(await limitCall, true);
+    assert.equal(appliedGiB, 4);
+    assert.equal(managedLimit, 4 * 1024 ** 3);
+    assert.equal(dbLimit, 4 * 1024 ** 3 - 512 * 1024 ** 2);
+    assert.deepEqual(readDesktopPreferences(profile, "en"), { language: "de", storageGiB: 4, localModel: null });
+
+    // Failure during applyDesktopWorkspaceLimits rolls back managedFiles, db, and appliedGiB.
+    onApplyStart = undefined;
+    failApply = true;
+    await assert.rejects(handlers.get("desktop:storage-limit")(event, 8), /Simulated DB limit failure/);
+    assert.equal(managedLimit, 4 * 1024 ** 3);
+    assert.equal(dbLimit, 4 * 1024 ** 3 - 512 * 1024 ** 2);
+    assert.equal(readDesktopPreferences(profile, "en").storageGiB, 4);
+  } finally {
+    await close();
     await rm(profile, { recursive: true, force: true });
   }
 });
