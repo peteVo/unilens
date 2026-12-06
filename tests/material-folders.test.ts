@@ -187,6 +187,28 @@ test("local folder sync preserves module ownership, deduplicates renames, replac
         .prepare("SELECT COUNT(*) n FROM materials WHERE " + availableMaterial)
         .get()?.n,
     ).toBe(0);
+    const nested = path.join(directory, "..Prüfung Việt Nam");
+    const nestedPdf = path.join(nested, "Übung.pdf");
+    const nestedRelative = path.relative(directory, nestedPdf);
+    await fs.mkdir(nested);
+    await fs.writeFile(nestedPdf, "Original synthetic PDF");
+    const before = await fs.stat(nestedPdf);
+    let parsedContent = "";
+    await syncMaterialFolder(db, "u", folder, async (bytes) => {
+      parsedContent = bytes.toString();
+      const replacement = path.join(nested, "download.tmp");
+      await fs.writeFile(replacement, "Replaced synthetic PDF");
+      await fs.utimes(replacement, before.atime, before.mtime);
+      await fs.rename(replacement, nestedPdf);
+      return [{ page: 1, text: parsedContent }];
+    }, future);
+    expect(parsedContent).toBe("Original synthetic PDF");
+    const nestedState = sqlite.prepare("SELECT state, issue FROM material_files WHERE relative_path=?");
+    expect(nestedState.get(nestedRelative)).toMatchObject({ state: "unreadable", issue: "unreadable" });
+    await syncMaterialFolder(db, "u", folder, read, future + 700000);
+    expect(nestedState.get(nestedRelative)).toMatchObject({ state: "available" });
+    await fs.unlink(nestedPdf);
+
     for (const name of ["a.pdf", "b.pdf", "c.pdf"])
       await fs.writeFile(path.join(directory, name), "bad");
     await fs.writeFile(

@@ -22,6 +22,8 @@ When you open an uploaded revision, the browser extracts text with PDF.js and th
 
 The Library also lists saved text from Assistant and connected course folders. It shows original page numbers and identifies OCR-derived text where those fields are available. Folder entries show whether their source is available. When the saved text identifies one indexed file in an explicitly connected folder, choose **Open mapped original** to view the same page. UniLens compares the file with the indexed fingerprint before serving it. If the file changed or is unavailable, the reader reports the problem and can return to the saved text. Mapped originals stay in their folders. See [Assistant setup](ASSISTANT.md) for folder connection and indexing.
 
+The local runner scans up to 3,000 entries and 20 levels below each explicitly selected folder. It skips symbolic links, checks that a PDF stays in the mapped folder while reading it, and defers files modified within the last five seconds. A file replaced during extraction is retried after the unreadable-file cooldown. The Library keeps the previously saved text and its provenance when the original becomes unavailable.
+
 In an Assistant answer, choose **Read cited page** or **Read cited excerpt** to open the saved evidence for that module. A page citation opens its original page number even when the saved material contains only part of the document. If the source was removed or cannot be read, the Library shows that the cited material is unavailable.
 
 ## Annotate an uploaded revision

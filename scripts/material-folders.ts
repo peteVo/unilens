@@ -1,6 +1,6 @@
 import { localQueries } from "../apps/api/local-queries";
 import fs from "node:fs/promises";
-import { createReadStream } from "node:fs";
+import type { Dirent } from "node:fs";
 import path from "node:path";
 import {
   readLocalPdf,
@@ -9,7 +9,7 @@ import {
   splitMaterialPages,
 } from "./pdf-reader";
 export { readLocalPdf } from "./pdf-reader";
-import { createHash } from "node:crypto";
+import { checkMappedDirectory, MappedPdfLimitError, readMappedPdf } from "./mapped-pdf";
 import { z } from "zod";
 import { materialInput } from "../packages/core/materials";
 import {
@@ -87,35 +87,29 @@ export async function syncMaterialFolder(
     entries = 0;
   const found = new Set<string>();
   try {
-    const base = await fs.realpath(folder.path);
-    // Do not follow a replaced root or links into unrelated folders.
-    if (base !== folder.path || (await fs.lstat(folder.path)).isSymbolicLink())
-      throw new Error("Folder changed");
-    async function walk(directory: string, depth: number) {
-      if (depth > 20) throw new Error("Folder nesting limit");
-      for (const entry of await fs.readdir(directory, {
-        withFileTypes: true,
-      })) {
+    async function walk(folders: string[]) {
+      const directory = await checkMappedDirectory(folder.path, folders);
+      const contents: Dirent[] = [];
+      for await (const entry of await fs.opendir(directory)) {
         if (++entries > 3000) throw new Error("Folder entry limit");
-        const file = path.join(directory, entry.name);
+        contents.push(entry);
+      }
+      await checkMappedDirectory(folder.path, folders);
+      contents.sort((left, right) => left.name < right.name ? -1 : Number(left.name > right.name));
+      for (const entry of contents) {
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) {
-          await walk(file, depth + 1);
+          await walk([...folders, entry.name]);
           continue;
         }
         if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".pdf"))
           continue;
-        const relative = path.relative(base, file);
+        const relative = path.join(...folders, entry.name);
         found.add(relative);
         let fileHash = "";
         try {
-          const canonical = await fs.realpath(file);
-          const inside = path.relative(base, canonical);
-          if (inside.startsWith("..") || path.isAbsolute(inside))
-            throw new Error("File outside folder");
-          const before = await fs.stat(file);
-          if (before.size > 50_000_000) throw new PdfReadError("limits");
-          if (now - before.mtimeMs < 5000) {
+          const pdf = await readMappedPdf(folder.path, relative, { settledBefore: now - 5000 });
+          if (!pdf) {
             complete = false;
             await db
               .prepare(localQueries.unavailableFile)
@@ -123,15 +117,7 @@ export async function syncMaterialFolder(
               .run();
             continue;
           }
-          const chunks: Buffer[] = [];
-          let bytes = 0;
-          for await (const chunk of createReadStream(canonical)) {
-            bytes += chunk.length;
-            if (bytes > 50_000_000) throw new PdfReadError("limits");
-            chunks.push(chunk as Buffer);
-          }
-          const data = Buffer.concat(chunks);
-          fileHash = createHash("sha256").update(data).digest("hex");
+          fileHash = pdf.sha256;
           const previous = await db
             .prepare(localQueries.file)
             .bind(user, folder.source_id, relative)
@@ -167,10 +153,8 @@ export async function syncMaterialFolder(
             continue;
           }
           parsed++;
-          const pages = await read(data);
-          const after = await fs.stat(file);
-          if (before.size !== after.size || before.mtimeMs !== after.mtimeMs)
-            throw new Error("PDF is still changing");
+          const pages = await read(pdf.bytes);
+          await pdf.assertUnchanged();
           const parts = splitMaterialPages(pages),
             ids: string[] = [];
           const documentHash = await hash(
@@ -272,7 +256,9 @@ export async function syncMaterialFolder(
             continue;
           }
           failed = true;
-          if (error instanceof PdfReadError) parsed = 1;
+          if (error instanceof PdfReadError || error instanceof MappedPdfLimitError) parsed = 1;
+          const issue = error instanceof MappedPdfLimitError
+            ? "limits" : error instanceof PdfReadError ? error.issue : "unreadable";
           await db
             .prepare(localQueries.failedFile)
             .bind(
@@ -281,13 +267,13 @@ export async function syncMaterialFolder(
               relative,
               fileHash,
               now,
-              error instanceof PdfReadError ? error.issue : "unreadable",
+              issue,
             )
             .run();
         }
       }
     }
-    await walk(base, 0);
+    await walk([]);
     if (complete) {
       const rows = await db
         .prepare(localQueries.files)

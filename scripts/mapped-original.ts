@@ -1,15 +1,11 @@
-import { constants, type BigIntStats } from "node:fs";
-import fs from "node:fs/promises";
-import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadLocalConfig } from "./local-config";
+import { readMappedPdf } from "./mapped-pdf";
 
 const route = "/api/library/mapped/";
 const defaultConfig = fileURLToPath(new URL("../.wrangler/local/config.json", import.meta.url));
-const maxBytes = 50_000_000;
 const fingerprint = z.string().regex(/^[0-9a-f]{64}$/);
 const locatorInput = z.object({
   user_id: z.string().uuid(),
@@ -34,27 +30,7 @@ function loopbackRequest(req: IncomingMessage) {
     (!req.headers.origin || req.headers.origin === `http://${host}`);
 }
 
-async function checkMappedFile(base: string, folders: string[], file: string) {
-  if (!(await fs.lstat(base)).isDirectory() || await fs.realpath(base) !== base)
-    throw new Error("Folder changed");
-  let directory = base;
-  for (const component of folders) {
-    directory = path.join(directory, component);
-    if (!(await fs.lstat(directory)).isDirectory()) throw new Error("Folder changed");
-  }
-  const candidate = path.join(directory, file);
-  const info = await fs.lstat(candidate, { bigint: true });
-  if (!info.isFile() || await fs.realpath(candidate) !== candidate)
-    throw new Error("PDF changed");
-  return info;
-}
-
-function sameFile(before: BigIntStats, after: BigIntStats) {
-  return before.dev === after.dev && before.ino === after.ino &&
-    before.size === after.size && before.mtimeNs === after.mtimeNs && before.ctimeNs === after.ctimeNs;
-}
-
-async function readMappedPdf(
+async function readMappedOriginal(
   configPath: string,
   locator: z.infer<typeof locatorInput>,
   signal: AbortSignal,
@@ -63,46 +39,12 @@ async function readMappedPdf(
   const mapping = config.material_folders.find((folder) =>
     folder.course_id === locator.course_id && folder.source_id === locator.source_id,
   );
-  if (config.user_id !== locator.user_id || !mapping || !path.isAbsolute(mapping.path))
+  if (config.user_id !== locator.user_id || !mapping)
     throw new Error("Mapping unavailable");
-
-  const relative = locator.relative_path;
-  const components = relative.split(process.platform === "win32" ? /[\\/]/ : "/");
-  if (path.isAbsolute(relative) || components.length > 21 ||
-    components.some((part) => !part || part === "." || part === ".." ||
-      (process.platform === "win32" && part.includes(":"))))
-    throw new Error("Invalid PDF path");
-  const file = components.pop()!;
-  if (!file.toLowerCase().endsWith(".pdf")) throw new Error("Invalid PDF path");
-  const before = await checkMappedFile(mapping.path, components, file);
-  if (before.size <= 0n || before.size > BigInt(maxBytes)) throw new Error("Invalid PDF size");
+  const pdf = await readMappedPdf(mapping.path, locator.relative_path, { signal });
+  if (!pdf || pdf.sha256 !== locator.sha256) throw new Error("PDF changed");
   signal.throwIfAborted();
-  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
-  const handle = await fs.open(path.join(mapping.path, ...components, file), flags);
-  try {
-    const opened = await handle.stat({ bigint: true });
-    if (!opened.isFile() || !sameFile(before, opened) ||
-      !sameFile(opened, await checkMappedFile(mapping.path, components, file)))
-      throw new Error("PDF changed");
-    const bytes = Buffer.allocUnsafe(Number(opened.size));
-    const hash = createHash("sha256");
-    let offset = 0;
-    while (offset < bytes.length) {
-      signal.throwIfAborted();
-      const { bytesRead } = await handle.read(bytes, offset, Math.min(1_048_576, bytes.length - offset), offset);
-      if (!bytesRead) throw new Error("PDF changed");
-      hash.update(bytes.subarray(offset, offset + bytesRead));
-      offset += bytesRead;
-    }
-    if (!sameFile(opened, await handle.stat({ bigint: true })) ||
-      !sameFile(opened, await checkMappedFile(mapping.path, components, file)) ||
-      hash.digest("hex") !== locator.sha256)
-      throw new Error("PDF changed");
-    signal.throwIfAborted();
-    return bytes;
-  } finally {
-    await handle.close();
-  }
+  return pdf.bytes;
 }
 
 export function createMappedOriginalHandler(upstreamPort = 8787, configPath = defaultConfig) {
@@ -160,7 +102,7 @@ export function createMappedOriginalHandler(upstreamPort = 8787, configPath = de
             unavailable(409);
             return;
           }
-          const bytes = await readMappedPdf(configPath, locator, signal);
+          const bytes = await readMappedOriginal(configPath, locator, signal);
           res.writeHead(200, {
             "Content-Type": "application/pdf",
             "Content-Disposition": "attachment",
