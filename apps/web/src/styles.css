@@ -2033,6 +2033,55 @@ textarea {
   margin: 0;
   padding-inline-start: 20px;
 }
+.library-document-translation {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.library-document-translation > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.library-document-translation-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 10px;
+}
+.library-translation-batch,
+.library-translation-glossary {
+  display: grid;
+  gap: 8px;
+}
+.library-translation-glossary h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.library-glossary-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.library-glossary-form label {
+  flex: 1 1 120px;
+  min-width: 0;
+  margin: 0;
+}
+.library-glossary-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.library-glossary-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
 .library-scan-preview {
   display: grid;
   justify-items: start;

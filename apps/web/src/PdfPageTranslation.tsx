@@ -9,6 +9,7 @@ import {
   type LibraryTranslationRequest,
 } from "../../../packages/core/library-translation";
 import { LibraryHttpError, libraryJson } from "./libraryClient";
+import { PdfDocumentTranslation } from "./PdfDocumentTranslation";
 import { PdfScanTranslation } from "./PdfScanTranslation";
 import { PdfTranslationExport } from "./PdfTranslationExport";
 import { useText } from "./text";
@@ -180,6 +181,7 @@ export function PdfPageTranslation({ revision, pdf, page, pair, onChange, headin
   getOriginalCanvas: () => HTMLCanvasElement | null;
 }) {
   const tx = useText();
+  const [batchVersion, setBatchVersion] = useState(0);
   return (
     <section className="library-translation-panel" id={id} aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} tabIndex={-1} ref={heading}>{tx("Page {0} translation", page)}</h3>
@@ -196,8 +198,18 @@ export function PdfPageTranslation({ revision, pdf, page, pair, onChange, headin
       <div className="library-translation-content" aria-live="polite">
         {pair.source_language === pair.target_language
           ? <p>{tx("Choose different source and target languages.")}</p>
-          : <TranslationResult key={`${revision.id}/${page}/${pair.source_language}/${pair.target_language}`}
-            revision={revision} pdf={pdf} page={page} getOriginalCanvas={getOriginalCanvas} {...pair} />}
+          : (
+            <>
+              <TranslationResult key={`${revision.id}/${page}/${pair.source_language}/${pair.target_language}/${batchVersion}`}
+                revision={revision} pdf={pdf} page={page} getOriginalCanvas={getOriginalCanvas} {...pair} />
+              <PdfDocumentTranslation
+                revision={revision}
+                source_language={pair.source_language}
+                target_language={pair.target_language}
+                onBatchComplete={() => setBatchVersion((v) => v + 1)}
+              />
+            </>
+          )}
       </div>
     </section>
   );

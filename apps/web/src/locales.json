@@ -3885,5 +3885,105 @@
   "Imported {0} Anki cards. Duplicates skipped ({1}).": {
     "de": "{0} Anki-Karten importiert. Duplikate übersprungen ({1}).",
     "vi": "Đã nhập {0} thẻ Anki. Bỏ qua trùng lặp ({1})."
+  },
+  "Whole document & glossary": {
+    "de": "Gesamtes Dokument & Glossar",
+    "vi": "Toàn bộ tài liệu & bảng thuật ngữ"
+  },
+  "Checking document translation progress…": {
+    "de": "Übersetzungsfortschritt des Dokuments wird geprüft…",
+    "vi": "Đang kiểm tra tiến độ dịch tài liệu…"
+  },
+  "{0} of {1} pages translated": {
+    "de": "{0} von {1} Seiten übersetzt",
+    "vi": "Đã dịch {0} / {1} trang"
+  },
+  "{0} scanned/unindexed": {
+    "de": "{0} gescannt/nicht indiziert",
+    "vi": "{0} trang quét/chưa lập chỉ mục"
+  },
+  "{0} failed": {
+    "de": "{0} fehlgeschlagen",
+    "vi": "{0} trang lỗi"
+  },
+  "Translation memory entries: {0}": {
+    "de": "Einträge im Übersetzungsspeicher: {0}",
+    "vi": "Mục trong bộ nhớ dịch: {0}"
+  },
+  "Resume document translation": {
+    "de": "Dokumentübersetzung fortsetzen",
+    "vi": "Tiếp tục dịch tài liệu"
+  },
+  "Translate remaining pages": {
+    "de": "Verbleibende Seiten übersetzen",
+    "vi": "Dịch các trang còn lại"
+  },
+  "Stop batch translation": {
+    "de": "Stapelübersetzung stoppen",
+    "vi": "Dừng dịch hàng loạt"
+  },
+  "Refresh progress": {
+    "de": "Fortschritt aktualisieren",
+    "vi": "Cập nhật tiến độ"
+  },
+  "Module glossary": {
+    "de": "Modulglossar",
+    "vi": "Bảng thuật ngữ môn học"
+  },
+  "Source term": {
+    "de": "Quellbegriff",
+    "vi": "Thuật ngữ nguồn"
+  },
+  "Target term": {
+    "de": "Zielbegriff",
+    "vi": "Thuật ngữ đích"
+  },
+  "Save term": {
+    "de": "Begriff speichern",
+    "vi": "Lưu thuật ngữ"
+  },
+  "No glossary terms saved for this module and language pair.": {
+    "de": "Für dieses Modul und Sprachpaar sind noch keine Glossarbegriffe gespeichert.",
+    "vi": "Chưa có thuật ngữ nào được lưu cho môn học và cặp ngôn ngữ này."
+  },
+  "Could not load document translation status.": {
+    "de": "Der Übersetzungsstatus des Dokuments konnte nicht geladen werden.",
+    "vi": "Không thể tải trạng thái dịch tài liệu."
+  },
+  "Batch translation stopped. Completed pages remain saved.": {
+    "de": "Stapelübersetzung gestoppt. Fertige Seiten bleiben gespeichert.",
+    "vi": "Đã dừng dịch hàng loạt. Các trang đã dịch xong vẫn được lưu."
+  },
+  "Translated {0} pages ({1} failed, {2} reused from translation memory).": {
+    "de": "{0} Seiten übersetzt ({1} fehlgeschlagen, {2} aus dem Übersetzungsspeicher wiederverwendet).",
+    "vi": "Đã dịch {0} trang ({1} lỗi, {2} đoạn dùng lại từ bộ nhớ dịch)."
+  },
+  "Translated {0} pages ({1} failed).": {
+    "de": "{0} Seiten übersetzt ({1} fehlgeschlagen).",
+    "vi": "Đã dịch {0} trang ({1} lỗi)."
+  },
+  "No remaining pages with selectable text needed translation.": {
+    "de": "Keine verbleibenden Seiten mit auswählbarem Text mussten übersetzt werden.",
+    "vi": "Không còn trang có văn bản chọn được nào cần dịch."
+  },
+  "Document batch translation could not finish.": {
+    "de": "Die Stapelübersetzung des Dokuments konnte nicht abgeschlossen werden.",
+    "vi": "Không thể hoàn tất dịch hàng loạt tài liệu."
+  },
+  "Saved module glossary term.": {
+    "de": "Modulglossar-Begriff gespeichert.",
+    "vi": "Đã lưu thuật ngữ môn học."
+  },
+  "The module glossary limit has been reached.": {
+    "de": "Das Limit für das Modulglossar wurde erreicht.",
+    "vi": "Đã đạt giới hạn bảng thuật ngữ cho môn học này."
+  },
+  "Could not save glossary term.": {
+    "de": "Glossarbegriff konnte nicht gespeichert werden.",
+    "vi": "Không thể lưu thuật ngữ."
+  },
+  "Could not remove glossary term.": {
+    "de": "Glossarbegriff konnte nicht entfernt werden.",
+    "vi": "Không thể xóa thuật ngữ."
   }
 }

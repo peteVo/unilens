@@ -18,8 +18,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M16 | Implementation complete, verification pending — packaged/Windows checks open |
 | M17 | Implementation complete, real-model evaluation pending — synthetic benchmark passed |
 | M18 | Implementation complete, verification pending — Studio backend, Anki TSV, adaptive review & EN/DE/VI UI done; E2E & real-model eval open |
-| M19 | In progress — resumable batch translation, glossary & translation memory done; UI controls & export visual review next |
-| M20–M28 | Pending; follow dependencies below |
+| M19 | Implementation complete, verification pending — resumable batch translation, glossary/TM & EN/DE/VI UI done; real-model & visual export review open |
+| M20–M28 | Pending; M20 personal tutor next, following dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -121,7 +121,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 | Phase | Status | Next |
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
-| B — M16–M22 | in_progress | M16–M18 core complete and M19 batch translation/glossary/TM backend verified; M19 UI controls then M20–M22 next. Alpha/real-AI verification continues to gate Beta acceptance. |
+| B — M16–M22 | in_progress | M16–M19 core implementation complete (synthetic-verified); M20–M22 next. Alpha/real-AI verification continues to gate Beta acceptance. |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
@@ -272,3 +272,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Safety & reliability.** Batch translation uses token-fenced per-page leases, skips already-`ready` pages for resumability, skips unavailable scanned pages until OCR is available (then labels `ocr: true, uncertain: true`), returns `409` if all claimable pages are blocked by an active lease or the 500-job limit, returns `503` while releasing the lease on `OllamaCloudStatusError`, leaves zero stuck leases on `AbortSignal` cancellation, bounds TM per course/pair to 2,000 most-recent entries, and invalidates matching TM entries immediately when a glossary term is added, updated or deleted.
 - **Checks.** On ThinkPad Linux: full `vitest run` passed 199 tests with 1 Windows-only skip (31/31 files); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/document-translation.test.ts` passed 66/66; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) surfaced blocked-claim `409`, TM pruning/indexing, glossary anti-injection framing, glossary-to-TM invalidation and `RETURNING id` upsert — all fixed and re-verified. UI controls, real-model translation quality and visual export fidelity review remain open.
 - **Next.** Wire localized EN/DE/VI batch translation and glossary controls in `apps/web/src/LibraryReader.tsx`, then implement M20 (persistent personal AI tutor) on the stable M17–M19 contracts.
+
+### 2026-12-06 · M19 localized whole-document translation & glossary UI
+
+- **Base.** Parent commit `ad6cdee` on `master`. Added `apps/web/src/PdfDocumentTranslation.tsx` mounted inside `apps/web/src/PdfPageTranslation.tsx` with styling in `apps/web/src/styles.css` and EN/DE/VI strings in `apps/web/src/locales.json` validated by `tests/language.test.ts`.
+- **Behavior.** Provides a collapsible "Whole document & glossary" panel displaying ready/scanned/failed page progress and translation-memory counts, bounded resumable/cancellable batch translation loops that refresh the active page view on progress, and module-scoped glossary term add/list/delete.
+- **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts tests/document-translation.test.ts` passed 3/3 (literal translation key check passed for `PdfDocumentTranslation.tsx`), `tsc --noEmit` and `vite build` passed. Real-model translation quality and visual export fidelity review remain open.
+- **Next.** Implement M20 (persistent personal AI tutor conversations with delete/export, progressive hints, adaptive explanations and exact citations).
