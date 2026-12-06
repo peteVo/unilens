@@ -3764,6 +3764,16 @@
     "de": "{0} PDF-Dateien sind in diesem Modul verfügbar. {1} Dateien sind noch offen.",
     "vi": "Có {0} tệp PDF trong học phần này. Còn lại {1} tệp trong đợt nhập."
   },
+  "Index new PDF pages": {"de": "Neue PDF-Seiten indizieren", "vi": "Lập chỉ mục các trang PDF mới"},
+  "Stop PDF indexing": {"de": "PDF-Indizierung stoppen", "vi": "Dừng lập chỉ mục PDF"},
+  "Indexing PDF {0} of {1}… Keep Library open to finish.": {
+    "de": "PDF-Datei {0} von {1} wird indiziert … Lass die Bibliothek geöffnet, bis der Vorgang abgeschlossen ist.",
+    "vi": "Đang lập chỉ mục tệp PDF {0}/{1}… Hãy giữ Thư viện mở cho đến khi hoàn tất."
+  },
+  "Processed PDFs ({0}). Partial results ({1}). Failed ({2}).": {
+    "de": "PDF-Dateien verarbeitet ({0}). Teilergebnisse ({1}). Fehlgeschlagen ({2}).",
+    "vi": "Đã xử lý ({0}) tệp PDF. Kết quả một phần ({1}). Thất bại ({2})."
+  },
   "Concepts": {
     "de": "Konzepte",
     "vi": "Khái niệm"

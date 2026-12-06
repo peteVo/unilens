@@ -1,9 +1,11 @@
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import { libraryMaxPdfPages, type LibraryRevision } from "../../../packages/core/library";
 import {
   libraryTextDocumentChars,
   libraryTextPageChars,
   type LibraryTextIndex,
 } from "../../../packages/core/library-text";
+import { libraryJson, readLibraryPdf } from "./libraryClient";
 
 export async function readLibraryPage(
   page: PDFPageProxy,
@@ -32,7 +34,8 @@ export async function readLibraryPage(
   }
 }
 
-export async function indexLibraryText(pdf: PDFDocumentProxy, signal: AbortSignal) {
+async function indexLibraryText(pdf: PDFDocumentProxy, signal: AbortSignal) {
+  signal.throwIfAborted();
   const deadline = AbortSignal.timeout(15_000);
   const readSignal = AbortSignal.any([signal, deadline]);
   const result: LibraryTextIndex = { pages: [], partial: false };
@@ -73,4 +76,34 @@ export async function indexLibraryText(pdf: PDFDocumentProxy, signal: AbortSigna
     readSignal.removeEventListener("abort", stop);
   }
   return result;
+}
+
+export async function saveLibraryTextIndex(revisionId: string, pdf: PDFDocumentProxy, signal: AbortSignal) {
+  const result = await indexLibraryText(pdf, signal);
+  await libraryJson("/revisions/" + encodeURIComponent(revisionId) + "/search-text", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(result),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  return result;
+}
+
+export async function indexSavedLibraryPdf(revision: LibraryRevision, signal: AbortSignal) {
+  const bytes = await readLibraryPdf(revision, signal);
+  const { openLibraryPdf } = await import("./pdf");
+  signal.throwIfAborted();
+  const task = openLibraryPdf(bytes);
+  let destruction: Promise<void> | undefined;
+  const stop = () => (destruction ??= task.destroy().catch(() => undefined));
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    const pdf = await task.promise;
+    if (pdf.numPages > libraryMaxPdfPages || pdf.numPages !== revision.page_count)
+      throw new Error("PDF page count does not match the saved revision");
+    return await saveLibraryTextIndex(revision.id, pdf, signal);
+  } finally {
+    signal.removeEventListener("abort", stop);
+    await stop();
+  }
 }

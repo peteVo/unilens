@@ -14,6 +14,7 @@ import {
   removeLibraryDocument,
   uploadLibraryPdf,
 } from "./libraryClient";
+import { indexSavedLibraryPdf } from "./libraryText";
 import { useLocale, useText } from "./text";
 
 function PdfImport({
@@ -249,6 +250,63 @@ function PdfFolderImport({ courseId, refresh }: { courseId: string; refresh: () 
   );
 }
 
+function ModuleTextIndex({ documents, refresh }: { documents: LibraryDocument[]; refresh: () => void }) {
+  const tx = useText();
+  const controller = useRef<AbortController | null>(null);
+  const revisions = documents.flatMap(({ revisions: [latest] }) => latest && !latest.text_indexed ? [latest] : []);
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const [summary, setSummary] = useState<{ processed: number; partial: number; failed: number } | null>(null);
+
+  useEffect(() => () => {
+    const active = controller.current;
+    controller.current = null;
+    active?.abort();
+  }, []);
+
+  async function start() {
+    if (controller.current || !revisions.length) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    setSummary(null);
+    const counts = { processed: 0, partial: 0, failed: 0 };
+    try {
+      for (const [index, revision] of revisions.entries()) {
+        if (abort.signal.aborted) break;
+        setProgress({ current: index + 1, total: revisions.length });
+        try {
+          const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(60_000)]);
+          const result = await indexSavedLibraryPdf(revision, signal);
+          counts.processed++;
+          if (result.partial) counts.partial++;
+        } catch {
+          if (!abort.signal.aborted) counts.failed++;
+        }
+      }
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null;
+        setSummary(counts);
+        setProgress(null);
+        if (counts.processed || abort.signal.aborted) refresh();
+      }
+    }
+  }
+
+  if (!revisions.length && !progress && !summary) return null;
+  return (
+    <div className="library-upload">
+      <div className="library-upload-actions">
+        <button type="button" className="secondary" disabled={!!progress || !revisions.length} onClick={() => void start()}>
+          {tx("Index new PDF pages")}
+        </button>
+        {progress && <button type="button" className="text-button" onClick={() => controller.current?.abort()}>{tx("Stop PDF indexing")}</button>}
+      </div>
+      {progress && <p role="status">{tx("Indexing PDF {0} of {1}… Keep Library open to finish.", progress.current, progress.total)}</p>}
+      {summary && <p role="status">{tx("Processed PDFs ({0}). Partial results ({1}). Failed ({2}).", summary.processed, summary.partial, summary.failed)}</p>}
+    </div>
+  );
+}
+
 function searchableTitle(title: string) {
   return title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
     .replaceAll("ß", "ss").replaceAll("đ", "d");
@@ -352,6 +410,11 @@ export function Library({
     setSearchFailed(false);
   }
 
+  function refreshDocuments() {
+    discardSearch();
+    setRefresh((value) => value + 1);
+  }
+
   async function removeDocument(document: LibraryDocument) {
     if (deletion.current || !confirm(tx("Remove this PDF and all its revisions?"))) return;
     const controller = new AbortController();
@@ -421,13 +484,10 @@ export function Library({
         <PdfImport key={courseId} courseId={courseId} documents={documents} saved={({ document_id, revision_id }) => {
           setSelection({ document: document_id, revision: revision_id });
           setSearch("");
-          discardSearch();
-          setRefresh((value) => value + 1);
+          refreshDocuments();
         }} />
-        <PdfFolderImport key={courseId + "/folder"} courseId={courseId} refresh={() => {
-          discardSearch();
-          setRefresh((value) => value + 1);
-        }} />
+        <PdfFolderImport key={courseId + "/folder"} courseId={courseId} refresh={refreshDocuments} />
+        <ModuleTextIndex key={courseId + "/index"} documents={documents} refresh={refreshDocuments} />
         {failedRequest === courseId + "/" + refresh ? (
           <div className="library-catalog-error">
             <p role="alert">{tx("Module documents could not be loaded.")}</p>

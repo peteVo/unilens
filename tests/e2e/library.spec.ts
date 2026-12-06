@@ -64,6 +64,18 @@ test("folder import previews nested PDFs, keeps completed files on stop and retr
     await submit.click();
     await expect(page.getByRole("status").filter({ hasText: "2 PDFs available in this module. 0 remain in the batch." })).toBeVisible();
     expect((await catalog()).map(({ name }) => name).sort()).toEqual(["01-Lecture.pdf", "Übung.pdf"]);
+    expect((await catalog()).every(({ revisions }) => !revisions[0].text_indexed)).toBe(true);
+    await page.getByRole("button", { name: "Index new PDF pages" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Processed PDFs (2). Partial results (0). Failed (0)." })).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
+    await page.getByLabel("Search mode").selectOption("pages");
+    await page.getByLabel("Search page text").fill("Abgabe");
+    await page.getByRole("button", { name: "Search pages" }).click();
+    await page.getByRole("button", { name: /Übung\.pdf.*Original page 1/ }).click();
+    await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible();
+    expect((await catalog()).every(({ revisions }) => revisions[0].text_indexed)).toBe(true);
   } finally {
     release();
     await rm(scratch, { recursive: true, force: true, maxRetries: 5 });

@@ -21,12 +21,12 @@ export function DesktopModels({ profile, onProfile }: {
     const poll = async () => {
       try {
         const latest = await bridge.modelTransfer();
-        if (!active) return;
-        setTransfer(latest);
         if (latest?.status === "complete" && transferStatus !== "complete") {
           const current = await bridge.modelStatus();
-          if (active) setInventory(current);
+          if (!active) return;
+          setInventory(current);
         }
+        if (active) setTransfer(latest);
       } catch {
         if (active) setNotice("Local model status is unavailable.");
       }

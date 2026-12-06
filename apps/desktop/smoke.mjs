@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, statfs } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,6 +81,17 @@ try {
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   const pdfMs = Math.round(performance.now() - beforePdf);
+
+  const folder = path.join(profile, "synthetic-folder");
+  const nested = path.join(folder, "Prüfung Việt Nam");
+  await mkdir(nested, { recursive: true });
+  await copyFile(fileURLToPath(new URL("../../tests/fixtures/exercise.pdf", import.meta.url)), path.join(nested, "Übung.pdf"));
+  await page.getByText("Import PDF folder", { exact: true }).click();
+  await page.getByLabel("Folder of PDFs").setInputFiles(folder);
+  await page.getByRole("button", { name: "Copy PDFs to this module" }).click();
+  await expect(page.getByText("1 PDFs available in this module. 0 remain in the batch.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Index new PDF pages" }).click();
+  await expect(page.getByText("Processed PDFs (1). Partial results (0). Failed (0).", { exact: true })).toBeVisible();
   await navigate(page, "Settings");
   await expect(page.getByRole("heading", { name: "OpenAI course answers", exact: true })).toBeVisible();
   assert.deepEqual(await page.evaluate(async () => (await fetch("/api/assistant/external/status")).json()), { enabled: false });
@@ -99,8 +110,10 @@ try {
       if (input === "https://registry.ollama.ai/v2/library/qwen2.5/manifests/1.5b")
         return Promise.resolve(new Response(manifest));
       if (input === "http://127.0.0.1:11434/api/pull") {
-        installed = true;
-        return Promise.resolve(new Response('{"status":"success"}\n'));
+        return new Promise((resolve) => setTimeout(() => {
+          installed = true;
+          resolve(new Response('{"status":"success"}\n'));
+        }, 200));
       }
       if (input === "http://127.0.0.1:11434/api/tags") return Promise.resolve(Response.json({ models: installed ? [{
         name: "qwen2.5:1.5b", size: 986061892,

@@ -13,7 +13,7 @@ import { PdfAnnotations } from "./PdfAnnotations";
 import { PdfContextQuestion } from "./PdfContextQuestion";
 import { PdfVisualQuestion } from "./PdfVisualQuestion";
 import { PdfPageTranslation, type TranslationLanguages } from "./PdfPageTranslation";
-import { indexLibraryText, readLibraryPage } from "./libraryText";
+import { readLibraryPage, saveLibraryTextIndex } from "./libraryText";
 import { renderPdfPage } from "./pdf-page-render";
 import { libraryTextPageChars } from "../../../packages/core/library-text";
 
@@ -444,13 +444,7 @@ export function PdfReader({ source }: { source: PdfSource }) {
     setIndexState("working");
     void (async () => {
       try {
-        const result = await indexLibraryText(loaded.pdf, request.signal);
-        await libraryJson("/revisions/" + encodeURIComponent(revision.id) + "/search-text", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(result),
-          signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
-        });
+        const result = await saveLibraryTextIndex(revision.id, loaded.pdf, request.signal);
         if (!request.signal.aborted)
           setIndexState(result.partial ? "partial" : result.pages.length ? "ready" : "empty");
       } catch {
