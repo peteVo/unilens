@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, Tray } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, Tray } from "electron";
 import { startDesktopBackups } from "./background.mjs";
+import { createCourseCredentials } from "./cloud-key.mjs";
 import { openD1Database } from "./d1-adapter.mjs";
 import { readDesktopPreferences, registerDesktopControls } from "./desktop-controls.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
@@ -80,6 +81,7 @@ async function start() {
   const modelTransfers = createDesktopModelTransfers(profile);
   const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: preferences.storageGiB * 1024 ** 3 });
   const bindings = { ...secrets, DB: db };
+  const credentials = createCourseCredentials({ profile, safeStorage, bindings });
   let configuredModel = preferences.localModel;
   const setModel = (model) => {
     configuredModel = model;
@@ -133,7 +135,8 @@ async function start() {
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
   const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
-    importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers });
+    importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
+    credentials });
   const tray = createTray(window);
   let shuttingDown = false;
   let drained = false;
@@ -143,7 +146,7 @@ async function start() {
     if (shuttingDown) return;
     shuttingDown = true;
     tray?.destroy();
-    void Promise.allSettled([closeControls(), backups.stop(), server.close(), modelTransfers.stop()]).then(() => {
+    void Promise.allSettled([closeControls(), backups.stop(), server.close(), modelTransfers.stop(), credentials.stop()]).then(() => {
       try {
         db.close();
       } catch {

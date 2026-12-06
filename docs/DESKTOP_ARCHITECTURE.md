@@ -47,6 +47,10 @@ Settings can check an installed Ollama daemon at `127.0.0.1:11434`. UniLens requ
 
 Downloads begin from the labeled model button. UniLens checks the workspace volume for the advertised size plus 1 GiB of headroom, verifies the registry manifest and limits progress to the reviewed layers. Ollama owns the partial files and its configured model volume. Retrying a cancelled transfer reissues the same pull. Removal requires confirmation and is available after the model is deselected. [Ollama pull API](https://docs.ollama.com/api/pull)
 
+## Optional cloud key
+
+Desktop Settings can store an OpenAI API key for course answers using the OS-backed Electron key store. On Linux the control requires a supported secret service or KWallet. The encrypted credential stays in the desktop profile, outside workspace backups. UniLens displays the selected GPT-4.1 mini provider and keeps the existing exact-excerpt review and send approval for every question. Saving the credential involves no provider request. [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) · [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-4.1-mini)
+
 ## Developer checks
 
 Use Node 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile` installs the workspace. `pnpm --filter @unilens/desktop test` runs native SQLite and gateway checks. `pnpm --filter @unilens/desktop package:linux` builds local AppImage and DEB artifacts. `pnpm --filter @unilens/desktop package:win` builds the Windows installer on a Windows build machine. Run `node apps/desktop/smoke.mjs <path-to-packaged-executable>` in a graphical session. The smoke creates a temporary profile, imports a synthetic PDF and enables Chromium sandboxing. CI evidence and actual installed-system acceptance are tracked separately in [PLANS.md](../PLANS.md).

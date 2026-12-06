@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Preferences } from "../../../packages/core/index";
 import type { DesktopModelStatus, DesktopModelTransfer } from "../../desktop/local-models";
+import type { DesktopCloudStatus } from "./DesktopCloud";
 import { useText } from "./text";
 
 type Language = Preferences["language"];
@@ -23,6 +24,9 @@ declare global {
       downloadModel(name: string): Promise<boolean>;
       cancelModelDownload(): Promise<void>;
       removeModel(name: string): Promise<boolean>;
+      cloudStatus(): Promise<DesktopCloudStatus>;
+      saveCloudKey(key: string): Promise<boolean>;
+      clearCloudKey(): Promise<boolean>;
     };
   }
 }

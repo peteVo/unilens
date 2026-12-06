@@ -32,6 +32,7 @@
       "main.mjs",
       "d1-adapter.mjs",
       "background.mjs",
+      "cloud-key.mjs",
       "desktop-controls.mjs",
       "preload.cjs",
       "server.mjs",

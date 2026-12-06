@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { startDesktopBackups } from "./background.mjs";
+import { createCourseCredentials } from "./cloud-key.mjs";
 import { fileURLToPath } from "node:url";
 import { openD1Database } from "./d1-adapter.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
@@ -139,5 +140,45 @@ test("desktop backup work skips empty profiles, deduplicates checks and retries 
   } finally {
     await job.stop();
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("cloud credentials refuse the Linux fallback, persist only mock ciphertext and clear the active binding", async () => {
+  const profile = await mkdtemp(path.join(os.tmpdir(), "unilens-cloud-key-"));
+  const key = "sk-synthetic_fixture_used_only_for_testing";
+  const bindings = {};
+  let backend = "basic_text";
+  const safeStorage = {
+    getSelectedStorageBackend: () => backend,
+    isEncryptionAvailable: () => true,
+    encryptString(value) {
+      assert.equal(value, key);
+      return Buffer.from("synthetic ciphertext");
+    },
+    decryptString(value) {
+      assert.equal(value.toString(), "synthetic ciphertext");
+      return key;
+    },
+  };
+  const open = (env) => createCourseCredentials({ profile, safeStorage, bindings: env, platform: "linux" });
+  const credentials = open(bindings);
+  try {
+    assert.equal(await credentials.save(key), false);
+    assert.equal((await credentials.status()).available, false);
+    assert.deepEqual(await readdir(profile), []);
+    backend = "gnome_libsecret";
+    assert.equal(await credentials.save(key), true);
+    assert.deepEqual(await credentials.status(), { available: true, stored: true, connected: true, model: "gpt-4.1-mini" });
+    assert.equal(await readFile(path.join(profile, "cloud-course-key.bin"), "utf8"), "synthetic ciphertext");
+    const restarted = {};
+    const restored = open(restarted);
+    assert.equal((await restored.status()).connected, true);
+    assert.equal(restarted.COURSE_OPENAI_MODEL, "gpt-4.1-mini");
+    assert.equal(await restored.clear(), true);
+    assert.equal(restarted.COURSE_OPENAI_API_KEY, undefined);
+    assert.deepEqual(await readdir(profile), []);
+  } finally {
+    await credentials.stop();
+    await rm(profile, { recursive: true, force: true });
   }
 });

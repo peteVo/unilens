@@ -15,4 +15,7 @@ contextBridge.exposeInMainWorld("uniLensDesktop", Object.freeze({
   downloadModel: (name) => ipcRenderer.invoke("desktop:model-download", name),
   cancelModelDownload: () => ipcRenderer.invoke("desktop:model-cancel"),
   removeModel: (name) => ipcRenderer.invoke("desktop:model-remove", name),
+  cloudStatus: () => ipcRenderer.invoke("desktop:cloud-status"),
+  saveCloudKey: (key) => ipcRenderer.invoke("desktop:cloud-save", key),
+  clearCloudKey: () => ipcRenderer.invoke("desktop:cloud-clear"),
 }));

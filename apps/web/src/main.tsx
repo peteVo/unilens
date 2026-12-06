@@ -61,6 +61,7 @@ import { MaterialDates } from "./MaterialDates";
 import { Assistant } from "./Assistant";
 import { DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { DesktopModels } from "./DesktopModels";
+import { DesktopCloud } from "./DesktopCloud";
 import { Library, type LibraryCitation } from "./Library";
 import { Study } from "./Study";
 import { Exams } from "./Exams";
@@ -1573,7 +1574,10 @@ function App() {
                     </section>
                     <section>
                       {!isDemo && desktopProfile && (
-                        <DesktopModels profile={desktopProfile} onProfile={setDesktopProfile} />
+                        <>
+                          <DesktopModels profile={desktopProfile} onProfile={setDesktopProfile} />
+                          <DesktopCloud />
+                        </>
                       )}
                       <h2>{tx("Optional AI assistance")}</h2>
                       <p className="muted">

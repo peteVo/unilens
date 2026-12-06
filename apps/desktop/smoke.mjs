@@ -82,6 +82,8 @@ try {
   await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   const pdfMs = Math.round(performance.now() - beforePdf);
   await navigate(page, "Settings");
+  await expect(page.getByRole("heading", { name: "OpenAI course answers", exact: true })).toBeVisible();
+  assert.deepEqual(await page.evaluate(async () => (await fetch("/api/assistant/external/status")).json()), { enabled: false });
   await page.getByRole("region", { name: "Desktop storage" }).getByRole("combobox").selectOption("1");
   await expect(page.getByText("Workspace storage limit saved.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back up now", exact: true }).click();

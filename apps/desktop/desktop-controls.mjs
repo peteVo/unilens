@@ -35,7 +35,8 @@ function writeDesktopPreferences(profile, prefs) {
 }
 
 export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
-  importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers }) {
+  importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
+  credentials }) {
   let importing;
   let imported = false;
   let prefs = preferences;
@@ -97,6 +98,9 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     "desktop:model-download": (name) => modelTransfers.start(name),
     "desktop:model-cancel": () => modelTransfers.cancel(),
     "desktop:model-remove": (name) => prefs.localModel === name ? false : modelTransfers.remove(name),
+    "desktop:cloud-status": () => credentials.status(),
+    "desktop:cloud-save": (key) => credentials.save(key),
+    "desktop:cloud-clear": () => credentials.clear(),
     "desktop:model-select": async (value) => {
       const request = ++modelRequest;
       if (value !== null && !(await verifyDesktopModel(value))) return false;
