@@ -2,6 +2,28 @@
 
 Formerly htwr-gobbler. Evolve the existing local-first academic organizer into an affordable, evidence-grounded university workspace for collecting, organizing, understanding, practicing and mastering coursework. RWTH Aachen is the first integration, not a hardcoded product boundary.
 
+## Current objective — Phase II (approved 2026-12-06)
+
+Publish UniLens as a polished, local-first Windows and Linux desktop application for ordinary university students. Phase I M0–M9 delivered a verified local MVP; it is not the final product. Phase II is defined by [M10–M28 in PLANS.md](PLANS.md#phase-ii--desktop-product-and-public-release-approved-2026-12-06).
+
+The finished experience is download → graphical install → launch → language/profile setup → import coursework → optional graphical AI setup → study → reliable updates. No end-user Node.js, pnpm, Wrangler, Python, Docker, Git, manual environment files, ports, database migrations, or command-line model installation. Offline academic organization remains usable without AI or an external account.
+
+Prefer a measured Electron + existing React/TypeScript/PDF.js/Hono architecture spike, then a production-ready local SQLite and managed-files backend with migration/rollback. Retain the web/PWA/MCP adapters where practical. Do not decide the shell or rewrite the application without a reviewed ADR and working prototype.
+
+Deliver an installable Desktop Alpha (M10–M15), intelligent Public Beta candidate (M16–M22), and Stable Release candidate (M23–M28). Improve scalable indexing, source-grounded study generation, batch layout-aware translation, personal tutoring, exam analysis, automatic concept suggestions and optional private cross-device access. Prioritize functionality that genuinely saves students time instead of merely adding manual data-entry screens.
+
+Keep the local core free, privacy-first and accessible in English, German and Vietnamese. Optional inference providers, model downloads, university integrations and remote connectivity must have clear consent, resource limits and costs. Preserve academic records and existing capabilities. Public releases, store submissions, signing costs, live university access and private-data migration require explicit owner approval.
+
+Every subagent and reviewer, at any depth, must use GPT-6 Luna only; never spawn Sol or any other model. Retain the current Luna Max reasoning default. The lead may keep the user's selected model. If delegation cannot satisfy the Luna requirement, perform work sequentially.
+
+### Public-release acceptance
+
+- Clean Windows 11 and Linux Ubuntu/Fedora/Arch installations tested with actual packaged binaries, no developer prerequisites; first run, update, uninstall and migration/rollback verified.
+- Graphical optional AI setup, reliable offline core, verified data backups and restores, no silent cloud egress.
+- Representative real academic workflows and AI quality measured with authorized/public material; synthetic provider tests are not sufficient to certify quality.
+- Measured startup/RAM/indexing, keyboard and screen-reader access, independent security review, verified signing/update trust, license/SBOM review and no release-blocking bugs.
+- Download page, support and privacy documentation, exact artifact hashes, release notes, beta feedback and owner approval before publication. Do not claim completion for unverified platform or external gates.
+
 ## Outcome
 
 A student can import or synchronize a module's authorized coursework, see reliable deadlines and changes, read a lecture in its original or translated language, ask questions about text/formulas/diagrams with page citations, find material relevant to an exercise, learn with hints and retrieval practice, and prepare for exams using a transparent topic mastery model. The same workspace is usable on laptop and phone. Local operation works without a paid AI subscription; optional services require explicit configuration and consent.
