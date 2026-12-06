@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { openD1Database } from "./d1-adapter.mjs";
+import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
+
+const migrationsDir = fileURLToPath(new URL("../../migrations/", import.meta.url));
+
+test("native SQLite runs every migration, preserves returning rows and rolls back a failed batch", async () => {
+  const db = openD1Database(":memory:", { migrationsDir });
+  try {
+    assert.equal(await db.prepare("SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1").first("name"), "0020_graph_provenance.sql");
+    const insert = db.prepare("INSERT INTO users (id,email,password_hash,salt,created_at) VALUES (?1,?2,'synthetic','synthetic','2026-12-06') RETURNING id");
+    const one = insert.bind("one", "one@example.test");
+    assert.equal(await one.first("id"), "one");
+    const duplicate = insert.bind("two", "one@example.test");
+    await assert.rejects(db.batch([insert.bind("three", "three@example.test"), duplicate]), /UNIQUE/);
+    assert.equal(await db.prepare("SELECT count(*) AS count FROM users").first("count"), 1);
+    assert.equal((await db.prepare("DELETE FROM users WHERE id=?").bind("one").run()).meta.changes, 1);
+    assert.deepEqual((await db.prepare("PRAGMA foreign_key_check").all()).results, []);
+  } finally {
+    db.close();
+  }
+});
+
+test("a failed migration leaves its schema and ledger changes rolled back", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "unilens-native-migrations-"));
+  const migrations = path.join(directory, "migrations");
+  const database = path.join(directory, "workspace.db");
+  await mkdir(migrations);
+  try {
+    const sql = path.join(migrations, "0001_fixture.sql");
+    await writeFile(sql, "CREATE TABLE fixture(id INTEGER PRIMARY KEY); INSERT INTO missing VALUES (1);");
+    assert.throws(() => openD1Database(database, { migrationsDir: migrations }), /no such table/);
+    await writeFile(sql, "CREATE TABLE fixture(id INTEGER PRIMARY KEY); INSERT INTO fixture VALUES (1);");
+    const db = openD1Database(database, { migrationsDir: migrations });
+    try {
+      assert.equal(await db.prepare("SELECT id FROM fixture").first("id"), 1);
+      assert.equal(await db.prepare("SELECT count(*) AS count FROM d1_migrations").first("count"), 1);
+    } finally {
+      db.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("the desktop gateway keeps its request key private and uses its bound origin", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-gateway-"));
+  const accessKey = "fixture-only-gateway-key";
+  let calls = 0;
+  const api = {
+    async fetch(request, bindings) {
+      calls++;
+      assert.equal(request.headers.has(desktopAccessHeader), false);
+      assert.equal(new URL(request.url).origin, bindings.APP_ORIGIN);
+      return Response.json(await request.json());
+    },
+  };
+  const server = await startDesktopServer({ api, appDir: directory, bindings: {}, accessKey });
+  try {
+    assert.equal((await fetch(server.origin + "/api/fixture")).status, 403);
+    assert.equal(calls, 0);
+    const request = await fetch(server.origin + "/api/fixture", {
+      method: "POST",
+      headers: { [desktopAccessHeader]: accessKey, "Content-Type": "application/json" },
+      body: '{"sample":"fixture"}',
+    });
+    assert.equal(request.status, 200);
+    assert.deepEqual(await request.json(), { sample: "fixture" });
+    assert.equal(calls, 1);
+  } finally {
+    server.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

@@ -27,6 +27,7 @@ The development command uses Vite at `127.0.0.1:5173` and Wrangler at `127.0.0.1
 | `apps/api/` | Hono routes, authentication, tenant-scoped queries, ingestion/sync, assistant retrieval, local runner operations and restore. `index.ts` builds the Worker application. |
 | `packages/core/` | Shared schemas and deterministic domain logic for dates, materials, reminders, restore and search. |
 | `apps/mcp/` | Read-only stdio adapter for an authenticated UniLens API. |
+| `apps/desktop/` | Phase II Electron packaging spike. Runs the built frontend and the shared Hono application over a restricted loopback gateway, with SQLite in the desktop profile. [Desktop architecture](DESKTOP_ARCHITECTURE.md) |
 | `scripts/` | Windows/local runner, loopback server, backups, update/startup support, folder synchronization, PDF reading/OCR. |
 | `migrations/` | Ordered D1/SQLite schema migrations; apply all migrations for a fresh database. |
 | `tests/` | Unit/API and browser tests plus synthetic fixtures. Do not use personal records as fixtures. |

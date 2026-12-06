@@ -99,7 +99,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 
 | Phase | Status | Next |
 |---|---|---|
-| A — M10–M15 | pending | M10 baseline, architecture spike and ADR |
+| A — M10–M15 | in_progress | M10 Linux spike verified. Windows runtime verification is pending. Start the platform-neutral M11 SQLite parity and legacy backup import work. |
 | B — M16–M22 | pending | After Alpha gates / agreed dependencies |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
@@ -293,3 +293,11 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 
 - The first authorized release push passed the Windows job. The Ubuntu browser trace showed that a deferred navigation focus change could take focus back from the search shortcut. The fix preserves a later focus change while still focusing main content after ordinary navigation. The same-frame regression failed before the fix. After it, three runs each of search and keyboard navigation passed in Chromium. [Initial hosted run](https://github.com/peteVo/unilens/actions/runs/47544920538)
 - Earlier browser traces recorded HTTP 429 on workspace signup and account recovery. The hosted workflow now runs those two flows in a separate invocation, keeping the regular authentication limit. Both groups passed locally in sequence with 41 and 2 Chromium scenarios. The hosted workflow records the updated matrix results. [Checks workflow](https://github.com/peteVo/unilens/actions/workflows/ci.yml)
+
+### 2026-12-06 · M10 desktop checkpoint recovered
+
+- **Recovery.** The remote and local Phase II baseline was `9480298`, with no open PRs. GLM stopped at local `8c49d50` in `/home/petevo/.cache/unilens-worktrees/desktop`. The Electron sources and dependency edits were uncommitted there. Copied those five source and dependency files into `/tmp/unilens-phase2` on `codex/unilens-phase2`. The generated API bundle is reproducible and ignored. The ZCode checkout and both model policies were preserved.
+- **Delegation.** One read-only review requested `gpt-6-luna` with `max`. Runtime metadata exposed agent status only, so the review was stopped promptly before relying on any result. The lead continued sequentially.
+- **Implemented.** The Electron renderer uses the real OS-assigned loopback port and an origin-bound private gateway key. The bundled Node SQLite adapter returns `RETURNING` rows, preserves the API shape used by the spike and rolls back migrations and batches. The packaged app automatically creates a separate desktop profile with SQLite and persistent keys. [Desktop architecture and budgets](docs/DESKTOP_ARCHITECTURE.md)
+- **Verified on the ThinkPad.** Pinned frozen offline install, strict web build and API bundling passed. `pnpm --filter @unilens/desktop test` passed all three native SQLite and gateway checks. Built an unsigned AppImage (157,120,277 bytes) and DEB (124,922,068 bytes) with publishing disabled. Both extracted payloads passed the real Electron smoke with sandboxing, signup, original PDF rendering and text indexing, and reopening the same synthetic workspace after restart.
+- **Verification pending.** Windows execution, clean installed Linux runs and repeated cold-start budgets remain open. M11 can begin on the shared SQLite contract and verified legacy backup import while platform evidence is pending. Preserve the existing web adapter and exercise the native path against the same API fixtures.

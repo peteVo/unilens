@@ -1,0 +1,30 @@
+# Desktop architecture spike
+
+**Status** Provisional decision with local Linux evidence. M10 retains a Windows execution gate.
+
+## Shell and runtime
+
+Use Electron to package UniLens's existing React and PDF.js build, the Hono API, and a Node SQLite adapter. The web and Worker entry points keep their existing D1 contracts. Electron supplies a consistent Chromium and Node runtime on both desktop platforms. Tauri would reduce the amount of browser code shipped with the app, and its system webview and sidecar approach would add a second runtime and broader PDF compatibility testing for the existing Node and PDF.js code. The current Wrangler runner remains a useful development and migration reference. Its developer tooling and two local services are outside the desktop installation target. [Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) · [Tauri webview versions](https://v2.tauri.app/reference/webview-versions/)
+
+## Boundaries
+
+- The shell uses a single OS-assigned `127.0.0.1` origin. A process-scoped key added by the private Electron session gates every request, including static files. The gateway checks the host and strips the key before forwarding to Hono. Existing app-origin and session checks still apply.
+- The renderer runs in Chromium's sandbox with context isolation and Node integration disabled. The spike grants no renderer permissions and exposes no preload or desktop IPC. External navigation and pop-ups are denied pending a reviewed desktop link policy. The bundled frontend uses its own fonts and assets.
+- The OS application profile contains SQLite and two distinct owner-only local secrets. SQLite enables foreign keys and applies migrations atomically. The web and desktop paths use the same SQL migrations. The spike stores uploaded PDF parts in the local database through the existing library API. M11 covers parity, explicit backup import and recovery. The legacy workspace stays in place during desktop setup.
+- Packaging embeds Electron, the backend bundle, frontend and migrations. Each packaging command disables publishing. External signing and installation gates remain in M15 and M28.
+
+## Measurements and provisional budgets
+
+| Measure | Observed on Omarchy x86_64 | Proposed Alpha check |
+| --- | --- | --- |
+| First demo heading visible | 698 ms from AppImage payload and 657 ms from DEB payload | Up to 3 s median on five cold clean-profile launches |
+| PDF upload to original page and text indexed | 902 ms and 410 ms for the small synthetic PDF | Up to 3 s median on the same fixture |
+| Aggregate Electron working set | 604,156 and 618,712 KiB at startup, summed across processes | Up to 650 MiB for the first desktop candidate. Report working-set aggregation and revisit shared-page accounting in M25. |
+| Unpacked footprint | Approximately 412 MB before installer compression | Up to 450 MiB installed with bundled runtime, before user files |
+| AppImage | Approximately 150 MiB | Up to 180 MiB |
+
+The smoke used Electron 45.6.1 and its bundled Node 24.23.0. It verified the sandbox configuration, HTTP 403 for a direct unauthenticated loopback call, graphical local signup, original PDF rendering and indexing, and session and PDF availability after restart. Times include Playwright control overhead. The ThinkPad ran each extracted package with a fresh synthetic profile. AppImage mounting needs FUSE and DEB installation needs a Debian-based environment. Treat these values as a spike sample and measure a full distribution on clean Windows and representative Linux environments before release.
+
+## Developer checks
+
+Use Node 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile` installs the workspace. `pnpm --filter @unilens/desktop test` runs native SQLite and gateway checks. `pnpm --filter @unilens/desktop package:linux` builds local AppImage and DEB artifacts. `pnpm --filter @unilens/desktop package:win` builds the Windows installer on a Windows build machine. Run `node apps/desktop/smoke.mjs <path-to-packaged-executable>` in a graphical session. The smoke creates a temporary profile, imports a synthetic PDF and enables Chromium sandboxing. CI evidence and actual installed-system acceptance are tracked separately in [PLANS.md](../PLANS.md).

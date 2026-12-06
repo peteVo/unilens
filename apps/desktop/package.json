@@ -1,0 +1,70 @@
+{
+  "name": "@unilens/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A local-first academic workspace",
+  "homepage": "https://github.com/peteVo/unilens",
+  "desktopName": "unilens.desktop",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "bundle:api": "esbuild ../api/index.ts --bundle --platform=node --format=esm --outfile=build/api.mjs --log-level=warning",
+    "build": "pnpm -w build && pnpm bundle:api",
+    "test": "node --test native.test.mjs",
+    "start": "electron .",
+    "package:dir": "pnpm build && electron-builder --dir --publish never",
+    "package:linux": "pnpm build && electron-builder --linux AppImage deb --publish never",
+    "package:win": "pnpm build && electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.25.0"
+  },
+  "build": {
+    "appId": "org.unilens.desktop",
+    "productName": "UniLens",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "main.mjs",
+      "d1-adapter.mjs",
+      "server.mjs",
+      "build/api.mjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../dist",
+        "to": "app"
+      },
+      {
+        "from": "../../migrations",
+        "to": "migrations"
+      }
+    ],
+    "asar": true,
+    "linux": {
+      "executableName": "unilens",
+      "syncDesktopName": true,
+      "icon": "../web/public/icon-512.png",
+      "maintainer": "UniLens contributors",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education"
+    },
+    "deb": {
+      "packageName": "unilens-desktop",
+      "artifactName": "unilens-desktop_${version}_${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
+  }
+}

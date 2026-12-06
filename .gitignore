@@ -8,3 +8,5 @@ playwright-report/
 .impeccable/review/
 .impeccable/questions/
 *.log
+/apps/desktop/build/
+/apps/desktop/release/
