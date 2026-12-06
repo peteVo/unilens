@@ -14,7 +14,7 @@ Deliver an installable Desktop Alpha (M10–M15), intelligent Public Beta candid
 
 Keep the local core free, privacy-first and accessible in English, German and Vietnamese. Optional inference providers, model downloads, university integrations and remote connectivity must have clear consent, resource limits and costs. Preserve academic records and existing capabilities. Public releases, store submissions, signing costs, live university access and private-data migration require explicit owner approval.
 
-Every subagent and reviewer, at any depth, must use GPT-6 Luna only; never spawn Sol or any other model. Retain the current Luna Max reasoning default. The lead may keep the user's selected model. If delegation cannot satisfy the Luna requirement, perform work sequentially.
+Every subagent and reviewer, at any depth, must use GPT-6 Luna only; never spawn Sol or any other model. Retain the current Luna Max reasoning default. The lead may keep the user's selected model. If delegation cannot satisfy the Luna requirement, perform work sequentially. That rule is for Codex sessions; ZCode sessions follow [docs/ZCODE_ORCHESTRATION.md](docs/ZCODE_ORCHESTRATION.md).
 
 ### Public-release acceptance
 

@@ -1,5 +1,7 @@
 # UniLens — Codex orchestration protocol
 
+This document is the contract for **Codex** sessions. Sessions run under ZCode follow the separate model and delegation policy in [ZCODE_ORCHESTRATION.md](ZCODE_ORCHESTRATION.md); milestones, gates, resource limits and ledger rules are shared.
+
 Primary development machine: ThinkPad X13 running Omarchy (Arch Linux). This document is a workflow contract, not an executable orchestration system. Use actual available Codex features and permissions; do not invent agent tools, flags, background guarantees or model access.
 
 ## Start and resume
