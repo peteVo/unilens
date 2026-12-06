@@ -6,6 +6,10 @@ A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Clou
 
 ![UniLens dashboard showing synthetic demo data](docs/assets/dashboard.png)
 
+## Roadmap to a published desktop app
+
+Phase I (M0–M9) is a validated local-development MVP. Phase II targets graphical Windows/Linux installers, automated native setup and upgrades, optional AI model management, scalable AI-assisted learning and a public-release candidate. See the [M10–M28 roadmap](PLANS.md#phase-ii--desktop-product-and-public-release-approved-2026-12-06). Installers and public distribution are **planned, not yet available**; the instructions below remain the supported developer setup.
+
 ## Run locally
 
 Install Node.js 24 and pnpm 11.25.0, then from the repository root:
