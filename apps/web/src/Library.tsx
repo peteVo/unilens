@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Course } from "../../../packages/core/index";
-import type { LibraryDocument, LibraryUpload } from "../../../packages/core/library";
+import {
+  libraryAccountBytes,
+  libraryMaxPdfBytes,
+  type LibraryDocument,
+  type LibraryUpload,
+} from "../../../packages/core/library";
 import type { LibrarySearchResult } from "../../../packages/core/library-text";
 import { MaterialReader, PdfReader } from "./LibraryReader";
 import {
@@ -141,6 +146,104 @@ function PdfImport({
         </div>
         {progress && <p role="status">{progress}</p>}
         {message && <p role={failed ? "alert" : "status"}>{message}</p>}
+      </form>
+    </details>
+  );
+}
+
+function PdfFolderImport({ courseId, refresh }: { courseId: string; refresh: () => void }) {
+  const tx = useText();
+  const controller = useRef<AbortController | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [rejected, setRejected] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [available, setAvailable] = useState<number | null>(null);
+  const [selectionError, setSelectionError] = useState(false);
+
+  useEffect(() => () => {
+    const active = controller.current;
+    controller.current = null;
+    active?.abort();
+  }, []);
+
+  function choose(list: FileList | null) {
+    setAvailable(null);
+    setRejected(0);
+    setFiles([]);
+    setSelectionError(false);
+    if (!list?.length) return;
+    if (list.length > 3000) {
+      setSelectionError(true);
+      return;
+    }
+    const pdfs = Array.from(list).filter((file) => file.name.toLowerCase().endsWith(".pdf"));
+    const eligible = pdfs.filter(({ size }) => size > 0 && size <= libraryMaxPdfBytes);
+    if (eligible.length > 50 || eligible.reduce((bytes, file) => bytes + file.size, 0) > libraryAccountBytes) {
+      setSelectionError(true);
+      return;
+    }
+    setRejected(list.length - eligible.length);
+    setFiles(eligible.sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath)));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (controller.current || !files.length) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    setAvailable(null);
+    let completed = 0;
+    let position = 0;
+    const retry: File[] = [];
+    try {
+      for (; position < files.length && !abort.signal.aborted; position++) {
+        setCurrent(position + 1);
+        const file = files[position];
+        const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(90_000)]);
+        try {
+          const result = await uploadLibraryPdf(file, { course_id: courseId, name: file.name.slice(0, 250) }, signal);
+          if (result.state !== "ready") throw new Error("Unfinished upload");
+          completed++;
+        } catch {
+          if (abort.signal.aborted) break;
+          retry.push(file);
+        }
+      }
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null;
+        setFiles(retry.concat(files.slice(position)));
+        setAvailable(completed);
+        setCurrent(0);
+        if (completed) refresh();
+      }
+    }
+  }
+
+  if (!("webkitdirectory" in HTMLInputElement.prototype)) return null;
+  return (
+    <details className="library-upload">
+      <summary>{tx("Import PDF folder")}</summary>
+      <form onSubmit={submit}>
+        <label>
+          {tx("Folder of PDFs")}
+          <input type="file" disabled={!!current} ref={(input) => { if (input) input.webkitdirectory = true; }}
+            onChange={(event) => {
+              choose(event.currentTarget.files);
+              event.currentTarget.value = "";
+            }} />
+        </label>
+        {selectionError && <p role="alert">{tx("Choose a smaller folder. A batch can include up to 3,000 entries and 50 PDFs totaling up to 100 MB.")}</p>}
+        {rejected > 0 && <p>{tx("Skipped {0} entries. Only nonempty PDF files up to 10 MB can be imported.", rejected)}</p>}
+        {current === 0 && files.length > 0 && <p>{tx("{0} PDFs selected, including subfolders.", files.length)}</p>}
+        <div className="library-upload-actions">
+          <button type="submit" className="primary" disabled={!files.length || !!current}>
+            {available === null ? tx("Copy PDFs to this module") : tx("Retry remaining PDFs")}
+          </button>
+          {current > 0 && <button type="button" className="text-button" onClick={() => controller.current?.abort()}>{tx("Stop upload")}</button>}
+        </div>
+        {current > 0 && <p role="status">{tx("Importing PDF {0} of {1}…", current, files.length)}</p>}
+        {available !== null && <p role="status">{tx("{0} PDFs available in this module. {1} remain in the batch.", available, files.length)}</p>}
       </form>
     </details>
   );
@@ -318,6 +421,10 @@ export function Library({
         <PdfImport key={courseId} courseId={courseId} documents={documents} saved={({ document_id, revision_id }) => {
           setSelection({ document: document_id, revision: revision_id });
           setSearch("");
+          discardSearch();
+          setRefresh((value) => value + 1);
+        }} />
+        <PdfFolderImport key={courseId + "/folder"} courseId={courseId} refresh={() => {
           discardSearch();
           setRefresh((value) => value + 1);
         }} />

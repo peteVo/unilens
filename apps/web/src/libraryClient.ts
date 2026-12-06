@@ -36,7 +36,7 @@ export async function uploadLibraryPdf(
   file: File,
   metadata: { course_id: string; document_id?: string; name: string; source_url?: string },
   signal: AbortSignal,
-  onProgress: (completed: number, total: number) => void,
+  onProgress?: (completed: number, total: number) => void,
 ) {
   if (!file.size || file.size > libraryMaxPdfBytes)
     throw new Error("Choose a PDF up to 10 MB.");
@@ -73,7 +73,7 @@ export async function uploadLibraryPdf(
 
   const path = "/uploads/" + encodeURIComponent(upload.revision_id);
   const partCount = Math.ceil(file.size / libraryPartBytes);
-  onProgress(0, partCount);
+  onProgress?.(0, partCount);
   for (let index = 0; index < partCount; index++) {
     const start = index * libraryPartBytes;
     await libraryResponse(path + "/parts/" + index, {
@@ -82,7 +82,7 @@ export async function uploadLibraryPdf(
       headers: { "Content-Type": "application/octet-stream" },
       signal,
     });
-    onProgress(index + 1, partCount);
+    onProgress?.(index + 1, partCount);
   }
   return libraryJson<LibraryUpload>(path + "/finish", { method: "POST", signal });
 }

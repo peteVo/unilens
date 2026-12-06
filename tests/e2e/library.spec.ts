@@ -1,10 +1,74 @@
 import { readFileSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import os from "node:os";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { LibraryContextQuestion } from "../../packages/core/library-context";
 import type { LibraryDocument } from "../../packages/core/library";
 import type { LibraryPageTranslation, LibraryTranslationRequest } from "../../packages/core/library-translation";
 import { libraryVisualPngBytes, libraryVisualRegionSide, type LibraryVisualQuestion } from "../../packages/core/library-visual";
+
+test("folder import previews nested PDFs, keeps completed files on stop and retries without duplicates", async ({ page, baseURL }) => {
+  const headers = { Origin: new URL(baseURL!).origin };
+  const registered = await page.request.post("/api/auth/register", {
+    headers, data: { email: `folder-${Date.now()}@example.test`, password: "a-local-test-password-123" },
+  });
+  expect(registered.ok()).toBe(true);
+  const created = await page.request.post("/api/courses", { headers, data: { name: "Folder module" } });
+  expect(created.ok()).toBe(true);
+  const { id } = await created.json();
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "unilens-folder-test-"));
+  const uploads = "**/api/library/uploads";
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  try {
+    const subfolder = path.join(scratch, "02-Übungen");
+    await mkdir(subfolder);
+    await copyFile("tests/fixtures/blank-page.pdf", path.join(scratch, "01-Lecture.pdf"));
+    await copyFile("tests/fixtures/exercise.pdf", path.join(subfolder, "Übung.pdf"));
+    await writeFile(path.join(subfolder, "notes.txt"), "Synthetic non-PDF");
+    await page.goto("/");
+    await page.getByRole("navigation").getByRole("button", { name: "Library" }).click();
+    await page.getByText("Import PDF folder", { exact: true }).click();
+    const picker = page.getByLabel("Folder of PDFs");
+    await picker.setInputFiles(scratch);
+    await expect(page.getByText("2 PDFs selected, including subfolders.")).toBeVisible();
+    await expect(page.getByText(/Skipped 1 entries/)).toBeVisible();
+    const catalog = async () => (await (await page.request.get(`/api/library?course_id=${id}`)).json()).documents as LibraryDocument[];
+    expect(await catalog()).toHaveLength(0);
+
+    let uploadsSeen = 0;
+    await page.route(uploads, async (route) => {
+      uploadsSeen++;
+      const { name } = route.request().postDataJSON();
+      if (name === "Übung.pdf") {
+        await blocked;
+        await route.abort().catch(() => undefined);
+      } else {
+        await route.continue();
+      }
+    });
+    const submit = page.getByRole("button", { name: "Copy PDFs to this module" });
+    await submit.click();
+    await expect.poll(() => uploadsSeen).toBe(2);
+    await page.getByRole("button", { name: "Stop upload" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "1 PDFs available in this module. 1 remain in the batch." })).toBeVisible();
+    release();
+    await page.unroute(uploads);
+    expect((await catalog()).map(({ name }) => name)).toEqual(["01-Lecture.pdf"]);
+
+    await page.getByRole("button", { name: "Retry remaining PDFs" }).click();
+    await expect(page.getByRole("button", { name: /Übung\.pdf/ })).toBeVisible();
+    await picker.setInputFiles(scratch);
+    await submit.click();
+    await expect(page.getByRole("status").filter({ hasText: "2 PDFs available in this module. 0 remain in the batch." })).toBeVisible();
+    expect((await catalog()).map(({ name }) => name).sort()).toEqual(["01-Lecture.pdf", "Übung.pdf"]);
+  } finally {
+    release();
+    await rm(scratch, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
 
 test("page translation preserves the original and uses the selected page and language pair", async ({ page, baseURL }) => {
   const headers = { Origin: new URL(baseURL!).origin };

@@ -3743,6 +3743,27 @@
     "de": "Eingefügter Text",
     "vi": "Văn bản đã dán"
   },
+  "Import PDF folder": {"de": "PDF-Ordner importieren", "vi": "Nhập thư mục PDF"},
+  "Folder of PDFs": {"de": "Ordner mit PDF-Dateien", "vi": "Thư mục chứa tệp PDF"},
+  "Choose a smaller folder. A batch can include up to 3,000 entries and 50 PDFs totaling up to 100 MB.": {
+    "de": "Wähle einen kleineren Ordner. Pro Import sind bis zu 3.000 Einträge und 50 PDF-Dateien mit insgesamt bis zu 100 MB möglich.",
+    "vi": "Hãy chọn thư mục nhỏ hơn. Mỗi đợt nhập có thể chứa tối đa 3.000 mục và 50 tệp PDF, tổng dung lượng tối đa 100 MB."
+  },
+  "Skipped {0} entries. Only nonempty PDF files up to 10 MB can be imported.": {
+    "de": "{0} Einträge übersprungen. Nur nicht leere PDF-Dateien bis 10 MB können importiert werden.",
+    "vi": "Đã bỏ qua {0} mục. Chỉ có thể nhập tệp PDF không rỗng có dung lượng tối đa 10 MB."
+  },
+  "{0} PDFs selected, including subfolders.": {
+    "de": "{0} PDF-Dateien ausgewählt, einschließlich Dateien in Unterordnern.",
+    "vi": "Đã chọn {0} tệp PDF, bao gồm các tệp trong thư mục con."
+  },
+  "Copy PDFs to this module": {"de": "PDF-Dateien in dieses Modul kopieren", "vi": "Sao chép tệp PDF vào học phần này"},
+  "Retry remaining PDFs": {"de": "Verbleibende PDF-Dateien erneut versuchen", "vi": "Thử nhập lại các tệp PDF còn lại"},
+  "Importing PDF {0} of {1}…": {"de": "PDF-Datei {0} von {1} wird importiert…", "vi": "Đang nhập tệp PDF {0}/{1}…"},
+  "{0} PDFs available in this module. {1} remain in the batch.": {
+    "de": "{0} PDF-Dateien sind in diesem Modul verfügbar. {1} Dateien sind noch offen.",
+    "vi": "Có {0} tệp PDF trong học phần này. Còn lại {1} tệp trong đợt nhập."
+  },
   "Concepts": {
     "de": "Konzepte",
     "vi": "Khái niệm"
