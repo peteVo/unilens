@@ -217,7 +217,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preConnectors = path.join(root, "pre-connectors-backups");
     const withoutConnectors = await createBackup(file, preConnectors, secrets, new Date("2026-09-30"));
     expect(withoutConnectors.counts).not.toHaveProperty("university_connectors");
-    for (const migration of migrations.filter((name) => name >= "0025_"))
+    for (const migration of migrations.filter((name) => name >= "0025_" && name < "0026_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preConnectors, fs.readdirSync(preConnectors)[0]))).toEqual(withoutConnectors);
     const connectorCipher = await crypt(
@@ -228,6 +228,21 @@ test("online backups restore data and feed credentials, reject corruption and re
       `INSERT INTO university_connectors(id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,last_status,last_note,created_at,updated_at)
        VALUES ('uc1','u','generic-ics','ics_calendar','Department ICS',?,'[]','2026-10-17','never_checked','','2026-10-17','2026-10-17')`,
     ).run(connectorCipher);
+    const preDevices = path.join(root, "pre-devices-backups");
+    const withoutDevices = await createBackup(file, preDevices, secrets, new Date("2026-09-30"));
+    expect(withoutDevices.counts).not.toHaveProperty("paired_devices");
+    expect(withoutDevices.counts).not.toHaveProperty("device_sync_acks");
+    for (const migration of migrations.filter((name) => name >= "0026_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preDevices, fs.readdirSync(preDevices)[0]))).toEqual(withoutDevices);
+    db.prepare(
+      `INSERT INTO paired_devices(id,user_id,device_name,token_hash,scope,created_at,expires_at)
+       VALUES ('dev1','u','Pixel Phone',?,'sync_readonly_alerts','2026-10-17','2026-11-17')`,
+    ).run("e".repeat(64));
+    db.prepare(
+      `INSERT INTO device_sync_acks(device_id,user_id,dedupe_key,acked_at)
+       VALUES ('dev1','u','due:item1:2026-10-20T10:00:00Z','2026-10-17')`,
+    ).run();
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
@@ -269,6 +284,8 @@ test("online backups restore data and feed credentials, reject corruption and re
       tutor_conversations: 1,
       tutor_messages: 1,
       university_connectors: 1,
+      paired_devices: 1,
+      device_sync_acks: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,

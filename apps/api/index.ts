@@ -27,6 +27,7 @@ import { mockExams } from "./mock-exams";
 import { knowledgeGraph } from "./knowledge-graph";
 import { exerciseTutor } from "./exercise-tutor";
 import { universityConnectors } from "./connectors";
+import { deviceManagement, deviceSyncRoutes } from "./cross-device";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes, type LibraryFileStore } from "../../packages/core/library";
@@ -95,7 +96,10 @@ app.use("/api/*", async (c, next) => {
       { error: "Configure SESSION_SECRET before using accounts." },
       503,
     );
-  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+  const isDeviceSyncBearer =
+    (c.req.path === "/api/device-sync" || c.req.path === "/api/device-sync/ack") &&
+    c.req.header("Authorization")?.startsWith("Bearer uld_");
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && !isDeviceSyncBearer) {
     const origin = c.req.header("Origin");
     const allowed = new Set([c.env.APP_ORIGIN, new URL(c.req.url).origin]);
     if (!origin || !allowed.has(origin))
@@ -181,6 +185,9 @@ app.post("/api/auth/:action", async (c) => {
       c.env.DB.prepare(
         "DELETE FROM api_tokens WHERE user_id=? AND EXISTS (SELECT 1 FROM users WHERE id=? AND salt=?)",
       ).bind(row.id, row.id, salt),
+      c.env.DB.prepare(
+        "UPDATE paired_devices SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM users WHERE id=? AND salt=?)",
+      ).bind(new Date().toISOString(), row.id, row.id, salt),
     ]);
     if (!results[0].meta.changes)
       return c.json({ error: "Email or recovery key is incorrect." }, 401);
@@ -258,6 +265,7 @@ app.post("/api/local/check", async (c) => {
     .parse(await c.req.json());
   return c.json(await checkSources(c.env.DB, c.env.FEED_SECRET, user_id));
 });
+app.route("/api/device-sync", deviceSyncRoutes);
 app.use("/api/*", async (c, next) => {
   const bearer = c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1];
   if (bearer) {
@@ -307,6 +315,7 @@ app.route("/api/study", mockExams);
 app.route("/api/graph", knowledgeGraph);
 app.route("/api/tutor", exerciseTutor);
 app.route("/api/connectors", universityConnectors);
+app.route("/api/devices", deviceManagement);
 app.route("/api/library/mapped", mappedOriginal);
 app.route("/api/assistant/external", assistantExternal);
 app.get("/api/me", async (c) =>
