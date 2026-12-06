@@ -1,6 +1,6 @@
 # UniLens
 
-Formerly **htwr-gobbler**. Existing accounts, app origins and record exports work with the UniLens name. The [local release checkpoint](docs/RELEASE_READINESS.md) records validated environments, update steps and remaining checks. See the [product goal](GOAL.md) and [roadmap](PLANS.md) for scope and progress. Development follows the [agent guide](AGENTS.md) and [orchestration protocol](docs/ORCHESTRATOR.md).
+Formerly **htwr-gobbler**. Existing accounts, app origins and record exports work with the UniLens name. The [local release checkpoint](docs/RELEASE_READINESS.md) records validated environments, update steps and remaining checks. See the [product goal](GOAL.md) and [roadmap](PLANS.md) for scope and progress. Development follows the shared [agent guide](AGENTS.md), [multi-provider orchestration protocol](docs/ORCHESTRATOR.md) and [current handoff](HANDOFF.md).
 
 A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Cloudflare Worker, D1 SQLite, and a read-only MCP server. **Working development MVP; university-wide monitoring is not complete.**
 
@@ -8,7 +8,7 @@ A calmer academic workspace for RWTH students. React + TypeScript PWA, Hono/Clou
 
 ## Roadmap to a published desktop app
 
-Phase I (M0–M9) is a validated local-development MVP. Phase II targets graphical Windows/Linux installers, automated native setup and upgrades, optional AI model management, scalable AI-assisted learning and a public-release candidate. See the [M10–M28 roadmap](PLANS.md#phase-ii--desktop-product-and-public-release-approved-2026-12-06). Installers and public distribution are **planned, not yet available**; the instructions below remain the supported developer setup.
+Phase I (M0–M9) is a validated local-development MVP. Phase II targets graphical Windows/Linux installers, automated native setup and upgrades, optional AI model management, scalable AI-assisted learning and a public-release candidate. See the [M10–M28 roadmap](PLANS.md#phase-ii--desktop-product-and-public-release-approved-2026-12-06). Local desktop candidate builds exist for Linux (AppImage/DEB) and Windows (portable cross-build), but clean-system acceptance, signing, production updater and public distribution remain pending. See [HANDOFF.md](HANDOFF.md) and [desktop architecture](docs/DESKTOP_ARCHITECTURE.md) for current evidence; the instructions below are for developer setup, not an end-user installer.
 
 ## Run locally
 
