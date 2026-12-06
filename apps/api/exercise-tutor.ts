@@ -5,8 +5,9 @@ import { OllamaCloudStatusError } from "../../packages/core/local-ollama";
 import { normalizeSearch } from "../../packages/core/search";
 import { guideExercise } from "./exercise-guidance";
 import { listLibraryTextSources, readLibraryTextSources, type LibraryTextSource } from "./library-text-sources";
+import { tutorConversations, type TutorEnv } from "./tutor-conversations";
 
-type Environment = { Bindings: { DB: D1Database; LOCAL_AI_MODEL?: string }; Variables: { user: string } };
+type Environment = TutorEnv;
 const maxEvidence = 6;
 const maxMatchBytes = 6_000_000;
 const excerptLength = 720;
@@ -106,6 +107,7 @@ export async function matchExerciseEvidence(
 }
 
 export const exerciseTutor = new Hono<Environment>();
+exerciseTutor.route("/conversations", tutorConversations);
 
 function ownsCourse(db: D1Database, user: string, course: string) {
   return db.prepare("SELECT id FROM courses WHERE id=? AND user_id=?").bind(course, user).first();

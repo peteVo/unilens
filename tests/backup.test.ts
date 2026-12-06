@@ -188,7 +188,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const withoutTm = await createBackup(file, preTranslationMemory, secrets, new Date("2026-09-30"));
     expect(withoutTm.counts).not.toHaveProperty("translation_glossary");
     expect(withoutTm.counts).not.toHaveProperty("translation_memory");
-    for (const migration of migrations.filter((name) => name >= "0023_"))
+    for (const migration of migrations.filter((name) => name >= "0023_" && name < "0024_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preTranslationMemory, fs.readdirSync(preTranslationMemory)[0]))).toEqual(withoutTm);
     db.prepare(
@@ -199,6 +199,21 @@ test("online backups restore data and feed credentials, reject corruption and re
       `INSERT INTO translation_memory(user_id,course_id,source_language,target_language,unit_hash,source_text,target_text,uncertain,updated_at)
        VALUES ('u','c','de','en',?,'Methodenüberblick','Methods overview',0,'2026-10-17')`,
     ).run("b".repeat(64));
+    const preTutor = path.join(root, "pre-tutor-backups");
+    const withoutTutor = await createBackup(file, preTutor, secrets, new Date("2026-09-30"));
+    expect(withoutTutor.counts).not.toHaveProperty("tutor_conversations");
+    expect(withoutTutor.counts).not.toHaveProperty("tutor_messages");
+    for (const migration of migrations.filter((name) => name >= "0024_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preTutor, fs.readdirSync(preTutor)[0]))).toEqual(withoutTutor);
+    db.prepare(
+      `INSERT INTO tutor_conversations(id,user_id,course_id,title,language,created_at,updated_at)
+       VALUES ('t1','u','c','TCP flow control','en','2026-10-17','2026-10-17')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO tutor_messages(id,conversation_id,user_id,role,mode,content,citations,supported,has_image,provider,created_at)
+       VALUES ('tm1','t1','u','student','hint','How does TCP ACK work?','[]',1,0,'local','2026-10-17')`,
+    ).run();
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
@@ -237,6 +252,8 @@ test("online backups restore data and feed credentials, reject corruption and re
       retrieval_embeddings: 1,
       translation_glossary: 1,
       translation_memory: 1,
+      tutor_conversations: 1,
+      tutor_messages: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,

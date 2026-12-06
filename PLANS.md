@@ -19,7 +19,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M17 | Implementation complete, real-model evaluation pending — synthetic benchmark passed |
 | M18 | Implementation complete, verification pending — Studio backend, Anki TSV, adaptive review & EN/DE/VI UI done; E2E & real-model eval open |
 | M19 | Implementation complete, verification pending — resumable batch translation, glossary/TM & EN/DE/VI UI done; real-model & visual export review open |
-| M20–M28 | Pending; M20 personal tutor next, following dependencies below |
+| M20 | In progress — persistent tutor conversations, progressive hints/feedback, PNG input, export/delete & cloud consent backend done; EN/DE/VI UI & real-model eval next |
+| M21–M28 | Pending; follow dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -121,7 +122,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 | Phase | Status | Next |
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
-| B — M16–M22 | in_progress | M16–M19 core implementation complete (synthetic-verified); M20–M22 next. Alpha/real-AI verification continues to gate Beta acceptance. |
+| B — M16–M22 | in_progress | M16–M19 core complete and M20 persistent tutor backend verified; M20 UI controls then M21–M22 next. Alpha/real-AI verification continues to gate Beta acceptance. |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
@@ -279,3 +280,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Behavior.** Provides a collapsible "Whole document & glossary" panel displaying ready/scanned/failed page progress and translation-memory counts, bounded resumable/cancellable batch translation loops that refresh the active page view on progress, and module-scoped glossary term add/list/delete.
 - **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts tests/document-translation.test.ts` passed 3/3 (literal translation key check passed for `PdfDocumentTranslation.tsx`), `tsc --noEmit` and `vite build` passed. Real-model translation quality and visual export fidelity review remain open.
 - **Next.** Implement M20 (persistent personal AI tutor conversations with delete/export, progressive hints, adaptive explanations and exact citations).
+
+### 2026-12-06 · M20 persistent personal AI tutor backend
+
+- **Base.** Parent commit `289b656` on `master`. Added additive migration `migrations/0024_tutor_conversations.sql` (`tutor_conversations` and `tutor_messages` with `ON DELETE CASCADE` from `users`/`courses`/`tutor_conversations`), core schemas and Markdown export formatter (`packages/core/tutor.ts`), and conversation routes mounted under `/api/tutor/conversations` (`apps/api/tutor-conversations.ts`, `apps/api/exercise-tutor.ts`), registered in `scripts/backup.ts` `additiveTables`.
+- **Behavior & safety.** Supports module-scoped persistent conversations (50/user, 60 messages/conversation), M17 hybrid retrieval across both indexed PDFs and saved materials, progressive modes (`hint`, `next_hint`, `explain`, `worked`, `feedback`), validated local-only handwritten/diagram PNG input via `isBoundedPng` (never persisted in SQLite, routed to `LOCAL_AI_VISION_MODEL`), exact deduplicated verbatim citation verification rejecting citation ranges/marker-only prose, explicit abstention when evidence is missing, anti-injection framing and explicit no-grading/no-submission boundaries, JSON/Markdown download exports with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and HMAC ticket-bound explicit cloud consent (`external-preview`/`external-turn`) sharing `assistant_external_attempts` daily quotas.
+- **Checks.** On ThinkPad Linux: full `vitest run` passed 202 tests with 1 Windows-only skip (32/32 files, including 3 new `tests/tutor-conversations.test.ts` suites); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/tutor-conversations.test.ts` passed 68/68; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) surfaced external-provider 503 error mapping, 250-char PDF name citations, restored non-UUID course IDs, grouped/range citation validation, monotonic timestamps, concurrent-delete 404 and ticket expiry re-check — all fixed and re-verified. UI controls and real-model tutor evaluation remain open.
+- **Next.** Wire localized EN/DE/VI Tutor Conversations UI in `apps/web/src/Assistant.tsx`, then implement M21 (intelligent exam preparation).

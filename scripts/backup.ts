@@ -26,6 +26,8 @@ const additiveTables = [
   "retrieval_embeddings",
   "translation_glossary",
   "translation_memory",
+  "tutor_conversations",
+  "tutor_messages",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [
