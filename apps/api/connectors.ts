@@ -1,0 +1,359 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import {
+  assertReadOnlyMoodleFunction,
+  connectorCoverageStatus,
+  connectorCreateInput,
+  connectorLimit,
+  supportedInstitutions,
+  validateConnectorUrl,
+  type ConnectorKind,
+  type MoodleScope,
+} from "../../packages/core/connectors";
+import { parseCalendar } from "../../packages/core/index";
+import { readBoundedText } from "../../packages/core/ndjson";
+import { crypt } from "./security";
+
+export type ConnectorFetch = (input: string, init: RequestInit) => Promise<Response>;
+
+export type ConnectorsEnv = {
+  Bindings: {
+    DB: D1Database;
+    FEED_SECRET: string;
+    ENABLE_LIVE_CONNECTORS?: string;
+    CONNECTOR_FETCH?: ConnectorFetch;
+  };
+  Variables: { user: string };
+};
+
+const uuidInput = z.string().uuid();
+const maxConnectorResponseBytes = 2 * 1024 * 1024;
+
+type ConnectorRow = {
+  id: string;
+  user_id: string;
+  institution_id: string;
+  kind: ConnectorKind;
+  label: string;
+  endpoint_enc: string | null;
+  scopes: string;
+  consent_given_at: string;
+  revoked_at: string | null;
+  last_sync_at: string | null;
+  last_status: "never_checked" | "ok" | "partial" | "error" | "revoked";
+  last_note: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type StoredSecretPayload =
+  | { kind: "ics_calendar"; endpoint_url: string }
+  | { kind: "local_folder"; local_path_label: string }
+  | { kind: "moodle_api"; endpoint_url: string; api_token: string };
+
+function parseScopes(raw: string): string[] {
+  try {
+    return z.array(z.string()).parse(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function presentConnector(row: ConnectorRow) {
+  const scopes = parseScopes(row.scopes);
+  return {
+    id: row.id,
+    institution_id: row.institution_id,
+    kind: row.kind,
+    label: row.label,
+    scopes,
+    has_credentials: row.endpoint_enc !== null,
+    consent_given_at: row.consent_given_at,
+    revoked_at: row.revoked_at,
+    last_sync_at: row.last_sync_at,
+    last_status: row.last_status,
+    last_note: row.last_note,
+    coverage: connectorCoverageStatus(row.kind, scopes, row.last_sync_at, row.revoked_at),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+class ConnectorSafeError extends Error {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+async function fetchBoundedText(
+  fetcher: ConnectorFetch,
+  url: string,
+  init: RequestInit,
+  signal: AbortSignal,
+) {
+  const response = await fetcher(url, { ...init, redirect: "manual", signal });
+  if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new ConnectorSafeError("Redirects are blocked for university connectors.");
+  }
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new ConnectorSafeError(`Connector upstream returned HTTP ${response.status}.`);
+  }
+  let body = "";
+  await readBoundedText(response, maxConnectorResponseBytes, signal, (chunk) => { body += chunk; });
+  return body;
+}
+
+export const universityConnectors = new Hono<ConnectorsEnv>();
+
+universityConnectors.get("/institutions", (c) =>
+  c.json({
+    institutions: supportedInstitutions,
+    authorization_gate:
+      "Live university access is disabled by default and requires explicit owner authorization (ENABLE_LIVE_CONNECTORS=1) and user consent. UniLens never bypasses SSO, scrapes private portals, or submits coursework.",
+  }),
+);
+
+universityConnectors.get("/", async (c) => {
+  const user = c.get("user");
+  const { results } = await c.env.DB.prepare(
+    `SELECT id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
+            last_sync_at,last_status,last_note,created_at,updated_at
+     FROM university_connectors WHERE user_id=?
+     ORDER BY created_at DESC, id DESC LIMIT ?`,
+  ).bind(user, connectorLimit).all<ConnectorRow>();
+  return c.json({ connectors: results.map(presentConnector) });
+});
+
+universityConnectors.post("/", async (c) => {
+  const input = connectorCreateInput.parse(await c.req.json());
+  if (!c.env.FEED_SECRET || c.env.FEED_SECRET.length < 32) {
+    return c.json({ error: "Configure FEED_SECRET on the server first." }, 503);
+  }
+  const user = c.get("user");
+  const db = c.env.DB;
+
+  let secretPayload: StoredSecretPayload;
+  if (input.kind === "local_folder") {
+    secretPayload = { kind: "local_folder", local_path_label: input.local_path_label! };
+  } else if (input.kind === "ics_calendar") {
+    const cleanUrl = validateConnectorUrl(input.endpoint_url!, input.institution_id, input.kind);
+    secretPayload = { kind: "ics_calendar", endpoint_url: cleanUrl };
+  } else {
+    const cleanUrl = validateConnectorUrl(input.endpoint_url!, input.institution_id, input.kind);
+    secretPayload = { kind: "moodle_api", endpoint_url: cleanUrl, api_token: input.api_token! };
+  }
+
+  const encrypted = await crypt(JSON.stringify(secretPayload), c.env.FEED_SECRET);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const scopes = input.kind === "moodle_api" ? [...new Set(input.scopes)] : [];
+  const row = await db.prepare(
+    `INSERT INTO university_connectors
+      (id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,last_sync_at,last_status,last_note,created_at,updated_at)
+     SELECT ?1,?2,?3,?4,?5,?6,?7,?8,NULL,NULL,'never_checked','',?8,?8
+     WHERE (SELECT COUNT(*) FROM university_connectors WHERE user_id=?2) < ?9
+     RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
+               last_sync_at,last_status,last_note,created_at,updated_at`,
+  ).bind(
+    id, user, input.institution_id, input.kind, input.label, encrypted,
+    JSON.stringify(scopes), now, connectorLimit,
+  ).first<ConnectorRow>();
+
+  if (!row) {
+    return c.json({ error: "Connector limit reached. Delete an unused connector first." }, 409);
+  }
+  return c.json(presentConnector(row), 201);
+});
+
+universityConnectors.post("/:id/revoke", async (c) => {
+  const id = uuidInput.parse(c.req.param("id"));
+  const user = c.get("user");
+  const now = new Date().toISOString();
+  // Immediately wipe encrypted credentials while preserving previously imported academic items.
+  const updated = await c.env.DB.prepare(
+    `UPDATE university_connectors
+     SET endpoint_enc=NULL, revoked_at=COALESCE(revoked_at, ?1), last_status='revoked',
+         last_note='Credentials wiped on user revocation. Previously imported academic records remain intact.',
+         updated_at=?1
+     WHERE id=?2 AND user_id=?3
+     RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
+               last_sync_at,last_status,last_note,created_at,updated_at`,
+  ).bind(now, id, user).first<ConnectorRow>();
+  if (!updated) return c.json({ error: "Connector not found." }, 404);
+  return c.json(presentConnector(updated));
+});
+
+universityConnectors.delete("/:id", async (c) => {
+  const id = uuidInput.parse(c.req.param("id"));
+  const user = c.get("user");
+  const removed = await c.env.DB.prepare("DELETE FROM university_connectors WHERE id=? AND user_id=?")
+    .bind(id, user).run();
+  if (!removed.meta.changes) return c.json({ error: "Connector not found." }, 404);
+  return c.json({ ok: true });
+});
+
+universityConnectors.post("/:id/sync", async (c) => {
+  const id = uuidInput.parse(c.req.param("id"));
+  const user = c.get("user");
+  const db = c.env.DB;
+  const row = await db.prepare(
+    `SELECT id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
+            last_sync_at,last_status,last_note,created_at,updated_at
+     FROM university_connectors WHERE id=? AND user_id=?`,
+  ).bind(id, user).first<ConnectorRow>();
+  if (!row) return c.json({ error: "Connector not found." }, 404);
+  if (row.revoked_at || !row.endpoint_enc) {
+    return c.json({ error: "This connector has been revoked. Create a new consented connector to reconnect." }, 409);
+  }
+  if (row.kind === "local_folder") {
+    return c.json({
+      connector: presentConnector(row),
+      summary: {
+        kind: "local_folder",
+        read_only: true,
+        note: "Local folders are indexed locally through the desktop library or local runner.",
+      },
+    });
+  }
+
+  // Enforce explicit authorization gate before any network call unless using a synthetic test fetcher.
+  const fetcher: ConnectorFetch | null = c.env.CONNECTOR_FETCH ??
+    (c.env.ENABLE_LIVE_CONNECTORS === "1" ? ((u, init) => fetch(u, init)) : null);
+  if (!fetcher) {
+    return c.json({
+      error: "Live university connector sync is disabled by policy until explicitly authorized by the owner.",
+    }, 503);
+  }
+
+  if (!c.env.FEED_SECRET || c.env.FEED_SECRET.length < 32) {
+    return c.json({ error: "Configure FEED_SECRET on the server first." }, 503);
+  }
+  let secret: StoredSecretPayload;
+  try {
+    secret = JSON.parse(await crypt(row.endpoint_enc, c.env.FEED_SECRET, true)) as StoredSecretPayload;
+  } catch {
+    return c.json({ error: "Stored connector credentials could not be decrypted." }, 500);
+  }
+
+  const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(20_000)]);
+  const now = new Date().toISOString();
+
+  try {
+    if (row.kind === "ics_calendar" && secret.kind === "ics_calendar") {
+      const cleanUrl = validateConnectorUrl(secret.endpoint_url, row.institution_id, "ics_calendar");
+      const text = await fetchBoundedText(fetcher, cleanUrl, { method: "GET" }, signal);
+      const events = parseCalendar(text);
+      const updated = await db.prepare(
+        `UPDATE university_connectors
+         SET last_sync_at=?1, last_status='partial',
+             last_note=?2, updated_at=?1
+         WHERE id=?3 AND user_id=?4 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
+         RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
+                   last_sync_at,last_status,last_note,created_at,updated_at`,
+      ).bind(
+        now,
+        `Calendar coverage only (${events.length} events read). PDFs, announcements and submissions are not checked.`,
+        id,
+        user,
+      ).first<ConnectorRow>();
+      if (!updated) {
+        return c.json({ error: "This connector was revoked while syncing." }, 409);
+      }
+      return c.json({
+        connector: presentConnector(updated),
+        summary: {
+          kind: "ics_calendar",
+          read_only: true,
+          events_found: events.length,
+          partial: true,
+        },
+      });
+    }
+
+    if (row.kind === "moodle_api" && secret.kind === "moodle_api") {
+      const cleanUrl = validateConnectorUrl(secret.endpoint_url, row.institution_id, "moodle_api");
+      const scopes = parseScopes(row.scopes).map(assertReadOnlyMoodleFunction);
+      const counts: Partial<Record<MoodleScope, number>> = {};
+      let failedScopes = 0;
+
+      for (const wsfunction of scopes) {
+        const body = new URLSearchParams({
+          wstoken: secret.api_token,
+          wsfunction,
+          moodlewsrestformat: "json",
+        });
+        try {
+          const text = await fetchBoundedText(
+            fetcher,
+            cleanUrl,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: body.toString(),
+            },
+            signal,
+          );
+          const payload = JSON.parse(text) as Record<string, unknown> | unknown[];
+          if (!Array.isArray(payload) && typeof payload?.exception === "string") {
+            failedScopes++;
+            continue;
+          }
+          if (wsfunction === "core_webservice_get_site_info") {
+            counts[wsfunction] = 1;
+          } else if (Array.isArray(payload)) {
+            counts[wsfunction] = payload.length;
+          } else if (Array.isArray(payload?.events)) {
+            counts[wsfunction] = payload.events.length;
+          } else if (Array.isArray(payload?.courses)) {
+            counts[wsfunction] = payload.courses.length;
+          } else {
+            counts[wsfunction] = 0;
+          }
+        } catch {
+          failedScopes++;
+        }
+      }
+
+      const status = failedScopes === scopes.length ? "error" : "partial";
+      const note = failedScopes > 0
+        ? `Read-only Moodle API sync completed with ${failedScopes} failed scope(s). Submissions, registration and grades are never accessed.`
+        : "Read-only Moodle API sync completed. Submissions, registration and grades remain outside connector scope.";
+      const updated = await db.prepare(
+        `UPDATE university_connectors
+         SET last_sync_at=?1, last_status=?2, last_note=?3, updated_at=?1
+         WHERE id=?4 AND user_id=?5 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
+         RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
+                   last_sync_at,last_status,last_note,created_at,updated_at`,
+      ).bind(now, status, note, id, user).first<ConnectorRow>();
+      if (!updated) {
+        return c.json({ error: "This connector was revoked while syncing." }, 409);
+      }
+
+      return c.json({
+        connector: presentConnector(updated),
+        summary: {
+          kind: "moodle_api",
+          read_only: true,
+          scopes_checked: scopes,
+          failed_scopes: failedScopes,
+          counts,
+          partial: true,
+        },
+      });
+    }
+
+    return c.json({ error: "Unsupported connector configuration." }, 400);
+  } catch (error) {
+    // Never echo raw fetch/network exception strings that could include credential-bearing URLs.
+    const note = error instanceof ConnectorSafeError
+      ? error.message
+      : "Connector sync failed before valid data could be read.";
+    await db.prepare(
+      `UPDATE university_connectors SET last_status='error', last_note=?1, updated_at=?2
+       WHERE id=?3 AND user_id=?4 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL`,
+    ).bind(note, now, id, user).run();
+    return c.json({ error: note }, 502);
+  }
+});

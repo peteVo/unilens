@@ -1,0 +1,259 @@
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { Hono } from "hono";
+import {
+  assertReadOnlyMoodleFunction,
+  connectorCoverageStatus,
+  validateConnectorUrl,
+} from "../packages/core/connectors";
+import { universityConnectors, type ConnectorFetch } from "../apps/api/connectors";
+import { app as fullApp } from "../apps/api/index";
+import { hash } from "../apps/api/security";
+import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
+
+const migrationsDir = path.resolve("migrations");
+const userA = "11111111-1111-4111-8111-111111111111";
+const userB = "22222222-2222-4222-8222-222222222222";
+const feedSecret = "synthetic-connector-feed-secret-0123456789abcdef";
+
+function openTestDb() {
+  return openD1Database(":memory:", { migrationsDir }) as unknown as D1Database & { close(): void };
+}
+
+function createConnectorApp(
+  db: D1Database,
+  options: { user?: string; fetcher?: ConnectorFetch; enableLive?: string } = {},
+) {
+  const app = new Hono();
+  app.use("/api/connectors/*", async (c, next) => {
+    (c as unknown as { set: (k: string, v: string) => void }).set("user", options.user ?? userA);
+    await next();
+  });
+  app.route("/api/connectors", universityConnectors);
+  return {
+    fetch: (p: string, init?: RequestInit) =>
+      app.fetch(new Request(`http://localhost${p}`, init), {
+        DB: db,
+        FEED_SECRET: feedSecret,
+        ENABLE_LIVE_CONNECTORS: options.enableLive,
+        CONNECTOR_FETCH: options.fetcher,
+      } as never),
+  };
+}
+
+async function seedUsers(db: D1Database) {
+  await db.batch([
+    db.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES (?,?,?,?,?)")
+      .bind(userA, "a@example.test", "h", "s", "2026-10-01T00:00:00Z"),
+    db.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES (?,?,?,?,?)")
+      .bind(userB, "b@example.test", "h", "s", "2026-10-01T00:00:00Z"),
+  ]);
+}
+
+describe("M23 university integration framework", () => {
+  it("enforces HTTPS, SSRF host blocking, institution allowlists and read-only Moodle function allowlist", () => {
+    expect(validateConnectorUrl("https://moodle.rwth-aachen.de/webservice/rest/server.php", "rwth-aachen", "moodle_api"))
+      .toBe("https://moodle.rwth-aachen.de/webservice/rest/server.php");
+    expect(() => validateConnectorUrl("https://evil.example.com/webservice/rest/server.php", "rwth-aachen", "moodle_api"))
+      .toThrow(/approved institution domain/);
+    expect(() => validateConnectorUrl("http://moodle.example.edu/cal.ics", "generic-ics", "ics_calendar"))
+      .toThrow(/HTTPS/);
+    expect(() => validateConnectorUrl("https://127.0.0.1/cal.ics", "generic-ics", "ics_calendar"))
+      .toThrow(/Private, loopback/);
+    expect(() => validateConnectorUrl("https://169.254.169.254/latest/meta-data", "generic-ics", "ics_calendar"))
+      .toThrow(/Private, loopback/);
+    expect(() => validateConnectorUrl("https://internal.local/cal.ics", "generic-ics", "ics_calendar"))
+      .toThrow(/Private, loopback/);
+    expect(() => validateConnectorUrl("https://localhost./cal.ics", "generic-ics", "ics_calendar"))
+      .toThrow(/Private, loopback/);
+    expect(() => validateConnectorUrl("https://foo.local./cal.ics", "generic-ics", "ics_calendar"))
+      .toThrow(/Private, loopback/);
+    expect(() => validateConnectorUrl("https://[::ffff:127.0.0.1]/cal.ics", "generic-ics", "ics_calendar"))
+      .toThrow(/Private, loopback/);
+    expect(() => validateConnectorUrl("https://moodle.example.edu/webservice/rest/server.php?wstoken=leak", "generic-moodle-api", "moodle_api"))
+      .toThrow(/embed tokens/);
+
+    expect(assertReadOnlyMoodleFunction("core_calendar_get_calendar_events")).toBe("core_calendar_get_calendar_events");
+    expect(() => assertReadOnlyMoodleFunction("mod_assign_save_submission")).toThrow(/Disallowed/);
+    expect(() => assertReadOnlyMoodleFunction("enrol_self_enrol_user")).toThrow(/Disallowed/);
+
+    const staleCov = connectorCoverageStatus("ics_calendar", [], "2026-01-01T00:00:00Z", null, Date.parse("2026-01-03T00:00:00Z"));
+    expect(staleCov.stale).toBe(true);
+    expect(staleCov.read_only).toBe(true);
+    expect(staleCov.not_covered).toContain("submissions");
+  });
+
+  it("encrypts credentials, enforces live authorization gate, runs synthetic Moodle/ICS sync, wipes secrets on revoke and isolates tenants", async () => {
+    const db = openTestDb();
+    try {
+      await seedUsers(db);
+      const tokenValue = "synthetic-moodle-token-9876543210";
+      const seenBodies: string[] = [];
+      const syntheticFetcher: ConnectorFetch = async (url, init) => {
+        if (url.includes("calendar.ics")) {
+          return new Response(
+            [
+              "BEGIN:VCALENDAR",
+              "VERSION:2.0",
+              "BEGIN:VEVENT",
+              "UID:evt-1@example.edu",
+              "SUMMARY:Algorithms Assignment 1 due",
+              "DTSTART:20261110T100000Z",
+              "END:VEVENT",
+              "END:VCALENDAR",
+            ].join("\r\n"),
+            { status: 200 },
+          );
+        }
+        const bodyStr = String(init.body ?? "");
+        seenBodies.push(bodyStr);
+        const params = new URLSearchParams(bodyStr);
+        const fn = params.get("wsfunction");
+        if (fn === "core_webservice_get_site_info") {
+          return new Response(JSON.stringify({ sitename: "Synthetic Moodle" }), { status: 200 });
+        }
+        if (fn === "core_calendar_get_calendar_events") {
+          return new Response(JSON.stringify({ events: [{ id: 1, name: "Midterm" }] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ exception: "accessexception" }), { status: 200 });
+      };
+
+      // Default app without CONNECTOR_FETCH or ENABLE_LIVE_CONNECTORS blocks live sync with 503
+      const gatedApi = createConnectorApp(db);
+      const instRes = await gatedApi.fetch("/api/connectors/institutions");
+      expect(instRes.status).toBe(200);
+      const instData = (await instRes.json()) as { institutions: { id: string }[]; authorization_gate: string };
+      expect(instData.institutions.some((i) => i.id === "rwth-aachen")).toBe(true);
+      expect(instData.authorization_gate).toContain("never bypasses SSO");
+
+      // Create consented Moodle API connector
+      const createdRes = await gatedApi.fetch("/api/connectors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institution_id: "generic-moodle-api",
+          kind: "moodle_api",
+          label: "Synthetic University Moodle",
+          endpoint_url: "https://moodle.example.edu/webservice/rest/server.php",
+          api_token: tokenValue,
+          scopes: ["core_webservice_get_site_info", "core_calendar_get_calendar_events"],
+          consent: true,
+        }),
+      });
+      expect(createdRes.status).toBe(201);
+      const created = (await createdRes.json()) as {
+        id: string;
+        has_credentials: boolean;
+        coverage: { stale: boolean; read_only: boolean; covered: string[] };
+      };
+      expect(created.has_credentials).toBe(true);
+      expect(created.coverage.stale).toBe(true);
+      expect(created.coverage.read_only).toBe(true);
+      expect(JSON.stringify(created)).not.toContain(tokenValue);
+
+      // Verify SQLite stores encrypted ciphertext, never plaintext token
+      const rawDbRow = await db.prepare("SELECT endpoint_enc FROM university_connectors WHERE id=?")
+        .bind(created.id).first<{ endpoint_enc: string }>();
+      expect(rawDbRow!.endpoint_enc).not.toContain(tokenValue);
+      expect(rawDbRow!.endpoint_enc).not.toContain("moodle.example.edu");
+
+      // Live sync blocked 503 when unauthorized
+      expect((await gatedApi.fetch(`/api/connectors/${created.id}/sync`, { method: "POST" })).status).toBe(503);
+
+      // Synthetic connector sync succeeds cleanly using POST body (not URL query) and marks partial coverage
+      const synthApi = createConnectorApp(db, { fetcher: syntheticFetcher });
+      const syncRes = await synthApi.fetch(`/api/connectors/${created.id}/sync`, { method: "POST" });
+      expect(syncRes.status).toBe(200);
+      const synced = (await syncRes.json()) as {
+        connector: { last_status: string; coverage: { stale: boolean } };
+        summary: { read_only: boolean; failed_scopes: number; counts: Record<string, number> };
+      };
+      expect(synced.connector.last_status).toBe("partial");
+      expect(synced.connector.coverage.stale).toBe(false);
+      expect(synced.summary.read_only).toBe(true);
+      expect(synced.summary.failed_scopes).toBe(0);
+      expect(synced.summary.counts.core_calendar_get_calendar_events).toBe(1);
+      expect(seenBodies).toHaveLength(2);
+
+      // Generic ICS calendar connector sync
+      const icsCreated = (await (await synthApi.fetch("/api/connectors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institution_id: "generic-ics",
+          kind: "ics_calendar",
+          label: "Department ICS",
+          endpoint_url: "https://uni.example.edu/calendar.ics",
+          consent: true,
+        }),
+      })).json()) as { id: string };
+      const icsSync = (await (await synthApi.fetch(`/api/connectors/${icsCreated.id}/sync`, { method: "POST" })).json()) as {
+        summary: { events_found: number; partial: boolean };
+      };
+      expect(icsSync.summary.events_found).toBe(1);
+      expect(icsSync.summary.partial).toBe(true);
+
+      // Cross-tenant isolation
+      const apiB = createConnectorApp(db, { user: userB, fetcher: syntheticFetcher });
+      expect((await apiB.fetch(`/api/connectors/${created.id}/revoke`, { method: "POST" })).status).toBe(404);
+      expect((await apiB.fetch(`/api/connectors/${created.id}/sync`, { method: "POST" })).status).toBe(404);
+
+      // Revoke immediately wipes endpoint_enc and blocks future syncs
+      const revRes = await synthApi.fetch(`/api/connectors/${created.id}/revoke`, { method: "POST" });
+      expect(revRes.status).toBe(200);
+      const revoked = (await revRes.json()) as { has_credentials: boolean; last_status: string; coverage: { revoked: boolean; stale: boolean } };
+      expect(revoked.has_credentials).toBe(false);
+      expect(revoked.last_status).toBe("revoked");
+      expect(revoked.coverage.revoked).toBe(true);
+      expect(revoked.coverage.stale).toBe(true);
+      const wipedRow = await db.prepare("SELECT endpoint_enc FROM university_connectors WHERE id=?")
+        .bind(created.id).first<{ endpoint_enc: string | null }>();
+      expect(wipedRow!.endpoint_enc).toBeNull();
+      expect((await synthApi.fetch(`/api/connectors/${created.id}/sync`, { method: "POST" })).status).toBe(409);
+
+      // Redirect blocking & sanitized error messages (never leaking credential URLs into last_note or 502)
+      const redirectApi = createConnectorApp(db, {
+        fetcher: async () => new Response(null, { status: 302, headers: { Location: "http://127.0.0.1/secret" } }),
+      });
+      const redirRes = await redirectApi.fetch(`/api/connectors/${icsCreated.id}/sync`, { method: "POST" });
+      expect(redirRes.status).toBe(502);
+
+      const secretLeakApi = createConnectorApp(db, {
+        fetcher: async () => {
+          throw new Error("ECONNREFUSED https://uni.example.edu/calendar.ics?authtoken=TOPSECRET123");
+        },
+      });
+      const leakRes = await secretLeakApi.fetch(`/api/connectors/${icsCreated.id}/sync`, { method: "POST" });
+      expect(leakRes.status).toBe(502);
+      const leakText = await leakRes.text();
+      expect(leakText).not.toContain("TOPSECRET123");
+      const storedNote = await db.prepare("SELECT last_note FROM university_connectors WHERE id=?")
+        .bind(icsCreated.id).first<{ last_note: string }>();
+      expect(storedNote!.last_note).not.toContain("TOPSECRET123");
+
+      // Delete connector
+      expect((await synthApi.fetch(`/api/connectors/${icsCreated.id}`, { method: "DELETE" })).status).toBe(200);
+      expect((await synthApi.fetch(`/api/connectors/${icsCreated.id}`, { method: "DELETE" })).status).toBe(404);
+
+      // Read-only MCP Bearer tokens are blocked (403) from /api/connectors in the full app
+      const mcpToken = "unilens-mcp-synthetic-readonly-token";
+      await db.prepare(
+        "INSERT INTO api_tokens(token_hash,user_id,expires_at) VALUES (?,?,'2099-01-01')",
+      ).bind(await hash(mcpToken), userA).run();
+      const mcpRes = await fullApp.fetch(
+        new Request("http://localhost/api/connectors", {
+          headers: { Authorization: `Bearer ${mcpToken}` },
+        }),
+        {
+          DB: db,
+          APP_ORIGIN: "http://localhost",
+          SESSION_SECRET: "synthetic-session-secret-0123456789abcdef",
+          FEED_SECRET: feedSecret,
+        } as never,
+      );
+      expect(mcpRes.status).toBe(403);
+    } finally {
+      db.close();
+    }
+  });
+});

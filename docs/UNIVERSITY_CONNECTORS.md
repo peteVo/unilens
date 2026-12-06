@@ -1,0 +1,31 @@
+# UniLens — University Integration Framework (M23)
+
+UniLens treats university data integration as **read-only, consent-gated, transparent, and revocable**.
+
+## Supported Connector Types
+
+1. **Generic & Institution HTTPS Calendar Feeds (`ics_calendar`)**
+   - Strict HTTPS on port 443 only; blocks HTTP, embedded URL credentials, loopback/private/link-local hosts, raw IP literals, and HTTP redirects.
+   - Institution allowlists (e.g., `rwth-aachen` -> `moodle.rwth-aachen.de`) prevent misdirected credentials.
+   - Always reports `partial` coverage: calendar feeds cover published events only, not course PDFs, announcements, submissions, or grades.
+
+2. **Local Read-Only Course Folders (`local_folder`)**
+   - Maps local course folders read-only via the desktop library or local runner without modifying user files or sending network requests.
+
+3. **Approved Moodle Web Services REST API (`moodle_api`)**
+   - Targets only `/webservice/rest/server.php` over HTTPS using `POST` body parameters (never putting `wstoken` in query strings or logs).
+   - **Strict read-only function allowlist**:
+     - `core_webservice_get_site_info`
+     - `core_enrol_get_users_courses`
+     - `core_calendar_get_calendar_events`
+     - `mod_assign_get_assignments`
+   - Any write, coursework submission, exam registration, or unapproved function is rejected by `assertReadOnlyMoodleFunction`.
+
+## Security, Privacy & Authorization Gate
+
+- **No SSO bypass or portal scraping:** UniLens never automates institutional login forms, stores university passwords, or scrapes HTML portals.
+- **Explicit user consent:** Creating any connector requires `consent: true` with explicit read-only scopes recorded in `university_connectors.consent_given_at`.
+- **Encrypted at rest, never re-displayed:** Connector URLs and personal API tokens are encrypted with AES-GCM using `FEED_SECRET` (`endpoint_enc`) and are never returned by `GET /api/connectors`.
+- **Immediate revocation:** `POST /api/connectors/:id/revoke` wipes `endpoint_enc = NULL`, sets `revoked_at` and `last_status = 'revoked'`, and blocks further syncs while keeping previously imported academic records intact.
+- **Owner live-access gate:** Network sync is disabled by default (`503`) unless the owner explicitly authorizes live university connectivity (`ENABLE_LIVE_CONNECTORS=1`). Automated tests run strictly against synthetic in-memory fetch fixtures (`CONNECTOR_FETCH`).
+- **Stale & partial coverage notices:** Every connector reports `coverage.covered`, `coverage.not_covered`, and `coverage.stale` (>24h since `last_sync_at`, never checked, or revoked).

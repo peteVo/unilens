@@ -5,6 +5,7 @@ import os from "node:os";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { crypt } from "../apps/api/security";
+import { validateConnectorUrl, type ConnectorKind } from "../packages/core/connectors";
 import { validateFeed } from "../packages/core/index";
 import { libraryPartBytes } from "../packages/core/library";
 import { desktopFilesDirName, managedSha256Pattern } from "../apps/desktop/managed-files";
@@ -28,6 +29,7 @@ const additiveTables = [
   "translation_memory",
   "tutor_conversations",
   "tutor_messages",
+  "university_connectors",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [
@@ -220,6 +222,28 @@ export async function verifyBackup(directory: string) {
         validateFeed(
           await crypt(String(row.feed_cipher), secrets.FEED_SECRET, true),
         );
+      }
+      if (hasTable(db, "university_connectors")) {
+        for (const row of db
+          .prepare("SELECT kind,institution_id,endpoint_enc FROM university_connectors WHERE endpoint_enc IS NOT NULL")
+          .all()) {
+          const decoded = JSON.parse(
+            await crypt(String(row.endpoint_enc), secrets.FEED_SECRET, true),
+          ) as { kind?: string; endpoint_url?: string; api_token?: string; local_path_label?: string };
+          assert.equal(decoded.kind, row.kind, "Connector secret kind mismatch in backup");
+          if (decoded.kind === "local_folder") {
+            assert(typeof decoded.local_path_label === "string" && decoded.local_path_label.length > 0);
+          } else {
+            validateConnectorUrl(
+              String(decoded.endpoint_url ?? ""),
+              String(row.institution_id),
+              decoded.kind as ConnectorKind,
+            );
+            if (decoded.kind === "moodle_api") {
+              assert(typeof decoded.api_token === "string" && decoded.api_token.length >= 8);
+            }
+          }
+        }
       }
       return manifest;
     } finally {

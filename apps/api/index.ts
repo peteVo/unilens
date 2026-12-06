@@ -26,6 +26,7 @@ import { studyMasteryRoutes } from "./study-mastery";
 import { mockExams } from "./mock-exams";
 import { knowledgeGraph } from "./knowledge-graph";
 import { exerciseTutor } from "./exercise-tutor";
+import { universityConnectors } from "./connectors";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes, type LibraryFileStore } from "../../packages/core/library";
@@ -305,6 +306,7 @@ app.route("/api/study", studyMasteryRoutes);
 app.route("/api/study", mockExams);
 app.route("/api/graph", knowledgeGraph);
 app.route("/api/tutor", exerciseTutor);
+app.route("/api/connectors", universityConnectors);
 app.route("/api/library/mapped", mappedOriginal);
 app.route("/api/assistant/external", assistantExternal);
 app.get("/api/me", async (c) =>

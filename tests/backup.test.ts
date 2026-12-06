@@ -203,7 +203,7 @@ test("online backups restore data and feed credentials, reject corruption and re
     const withoutTutor = await createBackup(file, preTutor, secrets, new Date("2026-09-30"));
     expect(withoutTutor.counts).not.toHaveProperty("tutor_conversations");
     expect(withoutTutor.counts).not.toHaveProperty("tutor_messages");
-    for (const migration of migrations.filter((name) => name >= "0024_"))
+    for (const migration of migrations.filter((name) => name >= "0024_" && name < "0025_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preTutor, fs.readdirSync(preTutor)[0]))).toEqual(withoutTutor);
     db.prepare(
@@ -214,6 +214,20 @@ test("online backups restore data and feed credentials, reject corruption and re
       `INSERT INTO tutor_messages(id,conversation_id,user_id,role,mode,content,citations,supported,has_image,provider,created_at)
        VALUES ('tm1','t1','u','student','hint','How does TCP ACK work?','[]',1,0,'local','2026-10-17')`,
     ).run();
+    const preConnectors = path.join(root, "pre-connectors-backups");
+    const withoutConnectors = await createBackup(file, preConnectors, secrets, new Date("2026-09-30"));
+    expect(withoutConnectors.counts).not.toHaveProperty("university_connectors");
+    for (const migration of migrations.filter((name) => name >= "0025_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preConnectors, fs.readdirSync(preConnectors)[0]))).toEqual(withoutConnectors);
+    const connectorCipher = await crypt(
+      JSON.stringify({ kind: "ics_calendar", endpoint_url: "https://uni.example.edu/cal.ics" }),
+      secrets.FEED_SECRET,
+    );
+    db.prepare(
+      `INSERT INTO university_connectors(id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,last_status,last_note,created_at,updated_at)
+       VALUES ('uc1','u','generic-ics','ics_calendar','Department ICS',?,'[]','2026-10-17','never_checked','','2026-10-17','2026-10-17')`,
+    ).run(connectorCipher);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
@@ -254,6 +268,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       translation_memory: 1,
       tutor_conversations: 1,
       tutor_messages: 1,
+      university_connectors: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,
