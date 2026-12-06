@@ -1,66 +1,84 @@
-# UniLens — Codex orchestration protocol
+# UniLens — universal orchestration protocol
 
-This document is the contract for **Codex** sessions. Sessions run under ZCode follow the separate model and delegation policy in [ZCODE_ORCHESTRATION.md](ZCODE_ORCHESTRATION.md); milestones, gates, resource limits and ledger rules are shared.
+One development protocol, multiple coding environments. [AGENTS.md](../AGENTS.md) is the common contract, [GOAL.md](../GOAL.md) the product goal, [PLANS.md](../PLANS.md) the roadmap/evidence, and [HANDOFF.md](../HANDOFF.md) the compact live checkpoint. This is a behavioral contract, not an executable scheduler or guarantee of automatic quota recovery.
 
-Primary development machine: ThinkPad X13 running Omarchy (Arch Linux). This document is a workflow contract, not an executable orchestration system. Use actual available Codex features and permissions; do not invent agent tools, flags, background guarantees or model access.
+## Select the active runtime policy
+
+Identify the **coding harness** (Codex, ZCode, Antigravity), not merely the model/vendor name. Verify the actual runtime settings, available models and supported tool schemas. Owner-approved policies below apply only within their matching harness and do not authorize invoking another provider or changing its configuration. If identity is ambiguous, ask only when essential; otherwise use the current lead sequentially without delegation. Never silently fall back to an unauthorized model.
+
+| Environment | Lead / planner | Routine delegated work | Optional escalation |
+|---|---|---|---|
+| Codex | Owner-selected lead | GPT-6 Luna Max only | None outside Luna |
+| ZCode | GLM-5.4 High | GLM-5.3-Flash, at most High | None outside Flash |
+| Antigravity | Gemini 4 Neon High | Native Gemini 4 Hydrogen executor (Medium if available); additional custom Flash-tier workers | Bounded Claude review / difficult slice, only when verified and included in quota |
+
+All delegated roles count toward a global cap of two additional active workers (including reviews and descendants). Native Antigravity planner/executor pairing is not an extra custom worker. Nested delegation is disabled by default; if specifically approved, all restrictions and the global cap still apply. In any harness, unavailable/incorrect/unverifiable delegation means sequential work, not an expensive fallback. If an active worker violates policy, preserve its work, stop it promptly and do not rely on unverified results. Never expose private runtime transcripts, account identifiers or secrets in Git.
+
+### Codex — hard Luna gate
+
+- Every explicit `spawn_agent` at any depth must select `model: "gpt-6-luna"` and `reasoning_effort: "max"`, including implementation, planning, exploration, testing, reviewer, replacement and resumed agents. No GPT-6 Sol, GPT-6.2 Sol, non-Luna, inherited or unspecified workers, even for short tasks. Lead retains owner-selected model.
+- Preserve `.codex/config.toml` subagent-only defaults. Validate project trust and accepted CLI configuration, then explicitly select the model on each spawn. Check effective runtime metadata where available; if identity cannot be established, stop that delegation and work sequentially. Never guess aliases or use Sol as a fallback.
+- Do not use the other harness policies as exceptions to the Codex gate.
+
+### ZCode — hard GLM-5.3-Flash gate
+
+- Lead GLM-5.4 High. **All** subagents must be exactly GLM-5.3-Flash at Low, Medium if offered, or High; never above High. GLM-5.3 and GLM-5.3-Flash are distinct. Owner authorized Flash after registry evidence showed it was available on the Start Plan and the non-Flash variant was not. This supersedes the earlier prohibition of Flash.
+- No GLM-5.4, non-Flash GLM-5.3, GPT, Claude, inherited/unspecified models, dynamic workflows bypassing limits or automatic fallback for delegated work.
+- Check provider model list and pin exact model/effort in supported user/project `.zcode/agents/*.md` definitions or verified native settings. Example only: `model: <verified-provider-id>/GLM-5.3-Flash`, `thoughtLevel: high`; use the actual registry ID, not a guessed alias. Medium only if offered. Do not commit account/plan-specific identifiers or credentials; use user-scoped definitions in that case.
+- Verify effective settings, pass the gate to assignments and use sequential fallback if unavailable. Do not modify .codex/config.toml or invoke Codex.
+- Historical ZCode policy and takeover note are retained at [ZCODE_ORCHESTRATION.md](ZCODE_ORCHESTRATION.md) as a pointer/history, not a second active contract.
+
+### Antigravity — Gemini by default, Claude sparingly
+
+- Preferred native Orchestrator configuration: Gemini 4 Neon High planner and Gemini 4 Hydrogen executor at Medium when offered (otherwise economical supported Hydrogen level). Owner selects/checks these under Settings → Models → Orchestrator Settings. Verify active configuration and plan; do not assume every setting is available.
+- Routine extra workers use only the checked-in custom agents in `.agents/agents/` with explicit `model: flash`, supported tools and sandbox. No inherited, unspecified, Pro-tier, Neon or Carbon additional workers. Avoid Boost, Swarm, Teamwork, dynamic workflows and built-in agents whose model cannot be verified; do not guess exact model IDs or thinking levels from a tier.
+- **Optional Anthropic escalation, owner-authorized 2026-12-06, only inside Antigravity:** use Claude for unusually difficult architecture decisions, migration/IPC/security review, stubborn debugging, or a release-blocking risk after normal Gemini work identifies a concrete need. Prefer a single bounded read-only review or a small targeted fix. If the installed model selector offers them within the subscription, Claude Opus 5.5 may be explicitly selected as a temporary planner or review lead; Claude Sonnet 5.5 may be explicitly selected as a temporary executor/reviewer. Use the actual offered names/levels; never fabricate a model or claim a custom `pro` tier pins Claude. The native planner/executor settings or a separately scoped local conversation are the supported selection route; if automatic explicit selection is not exposed, record an optional owner handoff and continue Gemini work.
+- **Quota discipline:** default Gemini handles routine implementation, exploration, tests, docs and integration. At most one bounded Claude escalation per milestone unless owner approves another; only use remaining included quota, never buy credits or enable overages. Do not run Claude continuously, make it a permanent executor, spawn Claude descendants, or require Claude to pass a gate. Record the concrete question, model, observed identity where available, result and reason. Return to default Gemini afterward. If Claude is unavailable/exhausted or would require paid usage, continue with authorized Gemini or record the unresolved independent review gate. No fallback to a paid/external API. This exception is not available in Codex/ZCode.
+- The model tier in custom-agent YAML is not proof of exact model or effort. Check runtime where possible; use no additional workers if their Flash tier cannot be established. Browser/visual testing is welcome only through authorized local synthetic workflows, never access private accounts or use an unverified extra model. Keep sandbox enabled and overages off.
+- Native configuration references: [models](https://antigravity.google/docs/models/), [custom subagents](https://antigravity.google/docs/subagents/), [customization discovery](https://antigravity.google/docs/customization-discovery/). Version/plan differences must be checked locally. Claude optional escalation is a development policy, not an Anthropic integration in the UniLens product.
 
 ## Start and resume
 
-Lead reads AGENTS.md, GOAL.md, PLANS.md, README.md, relevant docs and code. Inspect git status --short, git branch --show-current, git remote -v, current commits, PRs if authorized/available, node/pnpm versions, disk/RAM/CPU and existing test ports. Do not print credential-bearing remote URLs or secret values. If dirty, preserve changes and use a separate authorized branch/worktree or stop conflicting edits. Establish baseline with the pinned dependencies and an isolated synthetic test environment; record pre-existing failures. No live university access or provider calls needed.
-
-The lead retains the user-selected model and owns final acceptance. **Every subagent must be GPT-6 Luna only. Never spawn any Sol agent (including GPT-6.2 Sol), any other non-Luna model, or a default/unspecified agent.** The rule covers all roles, independent reviewers, auxiliary tasks and descendants. Existing Luna Max reasoning is retained.
-
-Before each spawn, use explicit `model: "gpt-6-luna"` and `reasoning_effort: "max"` in the supported tool schema. The checked-in `.codex/config.toml` sets subagent-only defaults under `[agents]`; confirm these are accepted by the installed CLI/project trust and preserve the lead model. Explicit arguments remain required. Do not guess unsupported aliases, omit the model, or switch to Sol if quota, configuration or a spawn fails. Execute sequentially if no verified Luna delegation is possible. Inspect effective runtime metadata when available; stop a wrong-model or unverifiable agent promptly, preserve its work, and recover only unfinished tasks locally or with verified Luna. Inherit the rule in all assignment packets. No nested spawn without lead approval and identical model enforcement.
+Lead reads AGENTS.md, GOAL.md, HANDOFF.md and relevant PLANS.md sections, then README/relevant docs and source. Inspect git status --short, branch, upstream, recent commits, worktrees, PRs if authorized/available, versions, resources and test ports. Do not print credential-bearing remotes. Stop other writers/auto-resumers before editing the same checkout; preserve dirty work and use isolated authorized worktrees or stop conflicting changes. Compare implementation checkpoint to Git; avoid repeated full audits. Use pinned dependencies and isolated synthetic state. Verify targeted baseline; record pre-existing failures. No live university access or real provider calls required for routine implementation.
 
 ## Roles and ownership
 
 | Role | Responsibility |
 |---|---|
-| Lead/orchestrator | Scope, dependencies, contracts, task ownership, branch/worktree setup, review, integration, ledger, final gates. |
-| Desktop engineer (Luna) | Electron spike, sandboxed IPC, packaged native runtime, lifecycle, tray and notifications. |
-| Backend/storage engineer (Luna) | Hono runtime parity, native SQLite, file storage, migration, indexing, recovery. |
-| AI engineer (Luna) | Model manager, inference, retrieval, provenance, OCR/translation and real-model evaluation. |
-| Learning engineer (Luna) | Study generation, tutor, spaced repetition, exams and concepts. |
-| UI/UX engineer (Luna) | First-run, document UX, accessibility, localization, responsive desktop/mobile. |
-| Release engineer (Luna) | Windows/Linux packaging, CI, signed updates, documentation and release candidates. |
-| QA/security reviewer (Luna) | Independent regression, threat model, installed-app and migration review. Prefer read-only review until assigned fixes. |
+| Lead | Scope, dependencies, contracts, task ownership, review, integration, ledger/handoff, final gates |
+| Desktop engineer | Native shell, sandboxed IPC, runtime, lifecycle, tray and notifications |
+| Backend/storage engineer | Runtime parity, SQLite, managed files, migration, indexing, recovery |
+| AI engineer | Model manager, retrieval, provenance, OCR/translation and evaluation |
+| Learning engineer | Study generation, tutor, spaced repetition, exams and concepts |
+| UI/UX engineer | Onboarding, document UX, accessibility, localization and responsive layouts |
+| Release engineer | Windows/Linux packaging, CI, signing/update trust, release candidates and docs |
+| QA/security reviewer | Independent scoped regression, threat model, installed-app and migration review |
 
-Roles are capabilities, not simultaneous processes. Start with at most two implementation workers plus lead on the ThinkPad; reduce to one if resources or tool limits require it. Serialize builds, browsers, package installs and real model/OCR workloads. No local large model download, Docker, sudo or remote desktop connection by default. Use mocks and fixture-backed adapters for routine tests. Optional desktop GPU serving is a separately approved later task, never expose a model endpoint publicly without authentication/network review.
+Roles are capabilities, not simultaneous processes. Choose the active provider's authorized workers for any role. Reduce concurrency on the ThinkPad; serialize builds, browsers, dependency installs and real model/OCR. No large downloads, Docker, sudo or remote GPU connections by default. Never expose a model endpoint without reviewed authentication and network boundaries.
 
 ## Delegation packet
 
-Each task must state:
-- milestone ID and desired outcome; relevant existing files and contracts;
-- isolated branch/worktree and exclusive write scope; read-only paths;
-- dependencies, acceptance tests, explicit exclusions and risk boundaries;
-- commands and time/resource budget suitable for this machine;
-- return contract: commit SHA, changed files, tests actually run/results, remaining issues, migration/compatibility concerns, recommended next steps.
+Each assignment specifies milestone, desired outcome, relevant files/contracts, isolated worktree/branch and exclusive write scope, dependencies, acceptance tests, exclusions and risk boundaries, resource/command limits, and authorized model. Workers return commit SHA or scoped diff, changed files, actual commands/results, skipped checks, risks and next steps. Reviewers default to read-only. Lead alone writes PLANS.md/HANDOFF.md and integrates. No nested spawn by default, no independent push/deploy/credential use or destructive Git. Record requested/observed model and effort where supported, task and commit without personal runtime data.
 
-Subagents do not spawn additional agents without lead approval. Do not edit PLANS.md or shared integration files concurrently; send ledger updates to lead. Do not merge, push, change remotes, deploy or use credentials unless specifically authorized. No destructive git operations; do not overwrite existing state.
+## Execution loop and release priorities
 
-## Phase II execution priorities
+1. Pick smallest safe unfinished slice using HANDOFF.md and PLANS.md dependencies. Preserve M0–M9 and current Phase II implementation; do not restart M10. Resolve shared contracts before parallel work; serialize schema, lockfiles and integration paths.
+2. Delegate only verified independent work or execute sequentially. Implement actual changes and targeted regression tests. If an agent fails, recover work and retry a bounded fix once; record persistent blocker and continue unrelated safe tasks.
+3. Review changes against contracts and security, migration, provenance and privacy. Independent review is required for high-risk changes as applicable; if unavailable, distinguish lead self-review and leave the required independent gate open rather than fabricating it.
+4. Integrate reviewed slices non-destructively, run targeted then shared gates at integration boundaries. Fix or revert only own changes; never weaken tests. Keep web and desktop builds passing.
+5. Update HANDOFF.md (implementation checkpoint/next action/status/blockers) and PLANS.md (actual evidence and status) before moving on. Make local commits; identify code checkpoint or parent rather than attempting to embed a commit's own hash inside it. Only lead writes shared ledger files. Do not require chat history for resumption. Archive completed phase logs with links and preserve evidence.
+6. Continue the next safe slice. At interruption record exact worktree/branch/commits, uncommitted changes, test results, outstanding gates and next task. Verify Git on provider handover. Do not promise unsupervised quota recovery.
 
-Read the M10–M28 gates in PLANS.md. Start with the architecture spike, native backend/storage contracts and real installed-app smoke. Do not parallelize incompatible migrations, package/lockfile modifications or desktop IPC contracts. Keep existing web/CI workflows passing. Follow release train: Desktop Alpha M10–M15, Public Beta M16–M22, Stable M23–M28. Public distribution is a separate owner-approved gate; prepare candidate builds and document exact evidence without unauthorized publication.
+Follow Alpha M10–M15, Beta M16–M22, Stable M23–M28. A partially verified dependency may expose a stable contract for independent work but cannot satisfy an unresolved release gate. Prioritize installable binaries, native storage/migration and user onboarding; no publication until authorized. Reuse verified workers and tests, provide focused context, avoid broad repeated audits, serialize heavy work, and do not consume premium models just because a worker fails.
 
-Minimize credit consumption: at most two active implementation workers on the ThinkPad; use reviewers sequentially when possible, reuse verified Luna agents for closely related tasks, pass focused context and explicit acceptance tests, avoid repeated broad audits and unnecessary duplicate test runs. Never substitute Sol to accelerate work. Serialize package builds/browser/OCR jobs and checkpoint before usage interruption. Record model/effort requested, observed identity where available, and task/commit in the ledger without private session data.
+## Local setup and verification
 
-## Execution loop
+Node.js 24 and pnpm 11.25.0, frozen install; read actual scripts before running. Isolated synthetic web state with distinct generated secrets only if absent; pnpm db:migrate, pnpm build, pnpm test, relevant PLAYWRIGHT_CHANNEL=chromium pnpm test:e2e. For packaged app follow docs/DESKTOP_ARCHITECTURE.md and apps/desktop/package.json; verify installed application independently of web/dev tests. Do not overwrite .dev.vars or .wrangler, use personal profiles or claim physical Windows from Linux. Record actual counts and evidence. Test real AI quality, actual clean-system installs, signed update trust, rollback and physical devices as separate acceptance gates.
 
-1. Lead picks smallest unblocked slice from PLANS.md, writes task packet, resolves contracts and creates isolated branches/worktrees when permitted. Independent tasks only; serialize schema/lockfile/common components.
-2. Delegate or execute; require tests and clean task commits. If an agent fails, inspect logs, retry a bounded fix or reassign once; record persistent blockers and continue unrelated safe slices.
-3. Review changed files and tests against contracts. Require independent review for tenant auth, migrations, secrets, AI egress, backup/restore and persistent identifier changes.
-4. Integrate one reviewed slice at a time using non-destructive Git operations, run targeted then shared gates; if integration fails isolate regression and fix or revert only own changes. Never hide failures by weakening tests.
-5. Update PLANS.md ledger and relevant docs before selecting next task. Preserve reproducibility, local setup, EN/DE/VI, and existing behavior. Do not advance a dependent milestone until acceptance is met or scope explicitly revised.
-6. At a stop condition record exact branch/commits/worktree locations, results, outstanding risks and the next task. Resume by validating repository state and ledger.
+## Stop and authorization gates
 
-## Local setup / test guidance
+Defer on quota, resource exhaustion, conflicting user edits, unavailable credentials, security risks, destructive migration or approval-gated actions; continue independent safe tasks. No circumventing permissions, force push, remote changes, billing, overages, store/signing expenses, publication, deployment, live university access or private uploads without specific owner authorization. No automatic external-provider fallback. Separate implementation complete from verification pending, blocked and passed.
 
-Use Node.js 24 and pnpm 11.25.0 as pinned. From an isolated clean checkout use pnpm install --frozen-lockfile, create .dev.vars from example only if absent (distinct random secrets, never commit), pnpm db:migrate, pnpm build, pnpm test. Use pnpm exec playwright install chromium if needed, then PLAYWRIGHT_CHANNEL=chromium pnpm test:e2e. Check documented port overrides and isolate local Wrangler data from personal state. Start app with pnpm dev (loopback) or documented finished-build runner. Read actual package scripts before using commands. Do not assume Windows runner works on Linux; document and test equivalent Linux path rather than replacing Windows support.
+## Universal start/resume prompt
 
-## Stop and permission gates
-
-Stop or defer if rate/usage limits, exhausted memory/disk, conflicting user changes, unavailable credentials, security issues, destructive migration, external network/service cost, or an approval-gated action blocks work. Continue independent safe tasks where possible. No circumventing sandbox/permissions or claiming unattended continuation. No actual deployments, paid services, university account interactions or uploads of private documents without specific user approval. Do not force push, auto-merge PRs or change repository settings without explicit authorization. Report real failures and evidence, not optimistic status.
-
-## Suggested Phase II lead prompt
-
-Read AGENTS.md, GOAL.md, PLANS.md and docs/ORCHESTRATOR.md. Develop UniLens on my ThinkPad running Omarchy. Start M10 and autonomously implement the approved M10–M28 desktop release roadmap in tested, reviewable slices. Preserve completed M0–M9 and all existing data and functionality. Produce installable Windows/Linux release candidates with GUI setup and optional AI; no end-user terminal or developer tooling. **All subagents and descendants MUST be GPT-6 Luna only, explicitly model gpt-6-luna with existing max reasoning. NEVER spawn Sol or any other model. If Luna is unavailable, work sequentially.** At most two implementation workers, bounded resource use and independent review. Implement, test, integrate, commit locally and update PLANS.md; continue the next unblocked milestone. Do not publish, deploy, incur costs, push, access live university systems, transfer private data or change remotes without specific authorization. Stop at verified completion or no safe runnable work; preserve a resumable checkpoint.
+Read AGENTS.md, GOAL.md, HANDOFF.md and relevant PLANS.md sections plus docs/ORCHESTRATOR.md. Identify the active coding environment and strictly follow its authorized model, delegation, resource and security policy. Recover current progress from Git and HANDOFF.md; preserve existing work and continue the first safe unfinished slice of M10–M28, without restarting completed milestones. Implement, test, review, integrate and commit locally, update HANDOFF.md and PLANS.md after each slice and continue until all achievable gates pass or no safe work remains. Record pending external evidence honestly. No unauthorized spending, pushes, publication, deployment or private-data access. Start implementation now.
