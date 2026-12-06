@@ -86,6 +86,29 @@ try {
   await expect(page.getByText("Workspace storage limit saved.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
   await expect(page.getByText("Local backup verified.", { exact: true })).toBeVisible();
+  await app.evaluate(() => {
+    const request = globalThis.fetch;
+    globalThis.fetch = (input, options) => {
+      if (input === "http://127.0.0.1:11434/api/status") return Promise.resolve(Response.json({ cloud: { disabled: true } }));
+      if (input === "http://127.0.0.1:11434/api/tags") return Promise.resolve(Response.json({ models: [{
+        name: "qwen2.5:1.5b", size: 986061892,
+        digest: "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+      }] }));
+      return request(input, options);
+    };
+  });
+  await page.getByRole("button", { name: "Check installed models", exact: true }).click();
+  if (os.totalmem() >= 4 * 1024 ** 3) {
+    await page.getByRole("button", { name: "Use qwen2.5:1.5b", exact: true }).click();
+    await expect(page.getByText("Local AI enabled.", { exact: true })).toBeVisible();
+    const readiness = () => page.evaluate(async () => (await fetch("/api/assistant/status")).json());
+    assert.deepEqual(await readiness(), { ready: true, model: "qwen2.5:1.5b" });
+    await page.getByRole("button", { name: "Turn off local AI", exact: true }).click();
+    await expect(page.getByText("Local AI disabled.", { exact: true })).toBeVisible();
+    assert.deepEqual(await readiness(), { ready: false });
+  } else {
+    await expect(page.getByText("This computer has too little RAM for this model.").first()).toBeVisible();
+  }
   await app.close();
   app = await launch();
   const reopened = await app.firstWindow();

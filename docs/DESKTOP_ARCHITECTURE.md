@@ -41,6 +41,10 @@ The app lock selects one instance per profile. A second launch restores the exis
 
 The desktop writes a verified backup after an account exists and then daily while the app runs. The local monitoring panel shows the last successful backup and reports failures. Failed backups retain the previous success and retry after an hour. Desktop calendar refresh currently runs on explicit request. Desktop reminders use Chromium's native notification path, and the web PWA retains its service worker. Physical notification delivery and restart deduplication are still verification work.
 
+## Optional local models
+
+Settings can check an installed Ollama daemon at `127.0.0.1:11434`. UniLens requires cloud features to be disabled and compares the reported size and full manifest digest for each supported model with the reviewed registry values. Qwen2.5 1.5B is the smaller CPU-only option, and Qwen3 4B Instruct is the larger option. Both model pages identify the Apache 2.0 license. Users explicitly select a verified model or keep AI off. The academic workspace and backups work without Ollama. [Ollama inventory API](https://docs.ollama.com/api/tags) · [Qwen2.5 1.5B](https://ollama.com/library/qwen2.5:1.5b) · [Qwen3 4B Instruct](https://ollama.com/library/qwen3:4b-instruct)
+
 ## Developer checks
 
 Use Node 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile` installs the workspace. `pnpm --filter @unilens/desktop test` runs native SQLite and gateway checks. `pnpm --filter @unilens/desktop package:linux` builds local AppImage and DEB artifacts. `pnpm --filter @unilens/desktop package:win` builds the Windows installer on a Windows build machine. Run `node apps/desktop/smoke.mjs <path-to-packaged-executable>` in a graphical session. The smoke creates a temporary profile, imports a synthetic PDF and enables Chromium sandboxing. CI evidence and actual installed-system acceptance are tracked separately in [PLANS.md](../PLANS.md).

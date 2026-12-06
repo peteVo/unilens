@@ -9,12 +9,13 @@ const gibibyte = 1024 ** 3;
 export function readDesktopPreferences(profile, locale) {
   const file = path.join(profile, "desktop-preferences.json");
   const requested = locale.split("-")[0];
-  const defaults = { language: languages.has(requested) ? requested : "en", storageGiB: 2 };
+  const defaults = { language: languages.has(requested) ? requested : "en", storageGiB: 2, localModel: null };
   try {
     const stored = JSON.parse(readFileSync(file, "utf8"));
     return {
       language: languages.has(stored?.language) ? stored.language : defaults.language,
       storageGiB: quotaGiB.has(stored?.storageGiB) ? stored.storageGiB : defaults.storageGiB,
+      localModel: typeof stored?.localModel === "string" && stored.localModel.length <= 100 ? stored.localModel : null,
     };
   } catch (error) {
     if (error.code === "ENOENT" || error instanceof SyntaxError) return defaults;
@@ -34,10 +35,11 @@ function writeDesktopPreferences(profile, prefs) {
 }
 
 export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
-  importedDirectory, migrationsDir, preferences, importLegacyWorkspace }) {
+  importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel }) {
   let importing;
   let imported = false;
   let prefs = preferences;
+  let modelRequest = 0;
   const hasAccount = async () => Boolean(await db.prepare("SELECT 1 FROM users LIMIT 1").first());
   function ownFrame(event) {
     return !window.isDestroyed() && event.sender === window.webContents &&
@@ -90,6 +92,17 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
       return true;
     },
     "desktop:backup": () => backups.check(true),
+    "desktop:model-status": () => inspectDesktopModels(),
+    "desktop:model-select": async (value) => {
+      const request = ++modelRequest;
+      if (value !== null && !(await verifyDesktopModel(value))) return false;
+      if (request !== modelRequest) return false;
+      const next = { ...prefs, localModel: value };
+      writeDesktopPreferences(profile, next);
+      prefs = next;
+      setModel(value);
+      return true;
+    },
     "desktop:import": () => {
       if (importing) return "busy";
       importing = importBackup().finally(() => { importing = undefined; });

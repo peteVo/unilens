@@ -99,7 +99,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 
 | Phase | Status | Next |
 |---|---|---|
-| A — M10–M15 | in_progress | M10–M13 have local Linux implementation evidence. Windows execution gates remain open. Next add the optional M14 local model manager. |
+| A — M10–M15 | in_progress | M10–M13 have local Linux implementation evidence. M14 installed-model selection verified with fixtures. Continue model transfers and desktop candidates. |
 | B — M16–M22 | pending | After Alpha gates / agreed dependencies |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
@@ -328,3 +328,9 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Linux checks.** Five native tests, four focused locale and storage tests, strict build and the packaged Electron smoke passed. The smoke used fresh profiles, changed the UI to German and back, created an account without AI, indexed a synthetic PDF, changed the quota, backed up from Settings, then imported the backup through a stubbed native picker. After a controlled quit and launch it signed in and read the original PDF from the restored workspace. Windows, actual OS picker interaction and the Restart button on a clean installed binary remain verification work.
 - **Web regression.** All eight Chromium scenarios for multilingual workflows, recovery and responsive workspace behavior passed in the isolated web profile.
 - **Next.** M14 detects a verified local Ollama instance and offers bounded, explicitly selected local models. The desktop continues to start and work offline with AI disabled.
+
+### 2026-12-06 · M14 verified installed model selection
+
+- **Base.** M13 graphical setup was integrated as `1899b2c`. The localized desktop model manager checks an installed Ollama daemon over fixed loopback, requires cloud-disabled status, and verifies the reviewed full manifest digests and sizes. It exposes Qwen2.5 1.5B and Qwen3 4B Instruct with their sizes, license and memory floors. Explicit selection enables the existing Hono Assistant, and the workspace starts with AI off by default.
+- **Evidence.** Four focused model and locale tests passed. Strict build and the packaged Linux smoke passed. The smoke used mocked Ollama in the packaged process to check selection, Assistant readiness and disable, with no model weights downloaded or inference run. Only the two public registry manifests were read for digest and size evidence.
+- **Next.** Implement the approved download lifecycle, protected optional cloud credentials and guided runtime setup. Real model and Linux/Windows runtime onboarding remain open. Continue independent local packaging reliability work without releasing any artifacts publicly.

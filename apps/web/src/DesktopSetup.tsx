@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Preferences } from "../../../packages/core/index";
+import type { DesktopModelStatus } from "../../desktop/local-models";
 import { useText } from "./text";
 
 type Language = Preferences["language"];
-export type DesktopProfile = { firstRun: boolean; language: Language; storageGiB: number };
+export type DesktopProfile = { firstRun: boolean; language: Language; storageGiB: number; localModel: string | null };
 type ImportResult = "busy" | "cancelled" | "failed" | "occupied" | "ready";
 
 declare global {
@@ -16,6 +17,8 @@ declare global {
       backUp(): Promise<boolean>;
       importBackup(): Promise<ImportResult>;
       restartAfterImport(): Promise<boolean>;
+      modelStatus(): Promise<DesktopModelStatus>;
+      selectModel(name: string | null): Promise<boolean>;
     };
   }
 }

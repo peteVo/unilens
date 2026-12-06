@@ -68,7 +68,8 @@ function createTray(window) {
 
 async function start() {
   const profile = app.getPath("userData");
-  const { default: api, createBackup, desktopDatabaseName, desktopSecretsName, importLegacyWorkspace, parseDesktopSecrets } = await import("./build/api.mjs");
+  const { default: api, createBackup, desktopDatabaseName, desktopSecretsName, importLegacyWorkspace,
+    inspectDesktopModels, parseDesktopSecrets, verifyDesktopModel } = await import("./build/api.mjs");
   const importedDirectory = path.join(profile, "imported-workspace");
   const defaultDirectory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
   const directory = existsSync(path.join(importedDirectory, desktopDatabaseName)) ? importedDirectory : defaultDirectory;
@@ -77,12 +78,24 @@ async function start() {
   const secrets = localSecrets(path.join(directory, desktopSecretsName), database, parseDesktopSecrets);
   const preferences = readDesktopPreferences(profile, app.getLocale());
   const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: preferences.storageGiB * 1024 ** 3 });
+  const bindings = { ...secrets, DB: db };
+  let configuredModel = preferences.localModel;
+  const setModel = (model) => {
+    configuredModel = model;
+    bindings.LOCAL_AI_MODEL = model ?? undefined;
+  };
+  if (configuredModel) {
+    const saved = configuredModel;
+    void verifyDesktopModel(saved).then((verified) => {
+      if (verified && configuredModel === saved) setModel(saved);
+    });
+  }
   const backups = startDesktopBackups({ db, database, directory: path.join(profile, "backups"), secrets, createBackup });
   const accessKey = randomBytes(32).toString("base64url");
   let server;
   try {
     server = await startDesktopServer({
-      api, appDir: distDir, bindings: { ...secrets, DB: db }, accessKey, getLocalStatus: backups.status,
+      api, appDir: distDir, bindings, accessKey, getLocalStatus: backups.status,
     });
   } catch (error) {
     await backups.stop();
@@ -119,7 +132,7 @@ async function start() {
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
   const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
-    importedDirectory, migrationsDir, preferences, importLegacyWorkspace });
+    importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel });
   const tray = createTray(window);
   let shuttingDown = false;
   let drained = false;

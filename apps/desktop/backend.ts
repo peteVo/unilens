@@ -1,5 +1,6 @@
 export { default } from "../api/index";
 export { createBackup } from "../../scripts/backup";
+export { inspectDesktopModels, verifyDesktopModel } from "./local-models";
 export {
   desktopDatabaseName,
   desktopSecretsName,
