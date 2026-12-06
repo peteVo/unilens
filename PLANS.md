@@ -24,7 +24,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M22 | Implementation complete, verification pending — source-linked suggestions, review/accept/merge/reject EN/DE/VI UI, cross-module opt-in & scale check done; real-model accuracy eval open |
 | M23 | Implementation complete, verification pending — institution catalog, SSRF/read-only Moodle API validation, encrypted revocation & synthetic tests done; live-university gate open |
 | M24 | Implementation complete, verification pending — default-off private cross-device profile, per-device tokens/revocation, quiet-hours dedupe & synthetic tests done; physical phone-desktop check open |
-| M25–M28 | Pending; M25 performance/UX/accessibility next, following dependencies below |
+| M25 | Implementation complete, verification pending — lazy loading & code splitting (-68.4% entry JS), a11y/narrow-layout polish & Linux benchmark report done; Windows/assistive-tech checks open |
+| M26–M28 | Pending; M26 security/privacy/reliability hardening next, following dependencies below |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -127,7 +128,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
 | B — M16–M22 | verification_pending | M16–M22 core implementation complete and synthetic-verified on Linux. Real-AI quality benchmarks, visual export fidelity and Alpha platform checks continue to gate Beta acceptance. |
-| C — M23–M28 | in_progress | M23–M24 verified on synthetic fixtures; M25–M27 performance/security hardening and release docs next; external hardware/signing/phone/publication gates remain pending. |
+| C — M23–M28 | in_progress | M23–M25 verified on Linux synthetic fixtures; M26 security/reliability hardening and M27 release docs next; external hardware/signing/phone/publication gates remain pending. |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
 
@@ -333,3 +334,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Behavior & safety.** Local desktop remains authoritative and cross-device sync is off by default (`503` unless `PRIVATE_SYNC_ENABLED=1`). Rejects `0.0.0.0`, invalid IPv4 octets, non-HTTPS remote origins and non-private CIDRs even when disabled; issues 256-bit `uld_...` tokens shown once (`Cache-Control: no-store`) and stores only SHA-256 hashes; revokes individual devices, all devices, and paired devices on account recovery; supports normalized `?since=` reconnect cursors, Berlin quiet-hours deferral (falling back to `defaultPreferences` 22:00–07:00), and bounded 500-key `device_sync_acks` deduplication (`403` for `read_only` tokens on `/ack`, `403` for MCP Bearer tokens on `/api/devices`).
 - **Checks.** On ThinkPad Linux: full `vitest run` passed 214 tests with 1 Windows-only skip (36/36 files); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/cross-device.test.ts` passed 67/67; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` and `esbuild apps/desktop/backend.ts` passed. Independent static review by `unilens-reviewer` (Flash) caught `?now=` expiry bypass, Bearer `/device-sync/ack` Origin blocking, strict IPv4 octet/disabled-profile validation, sub-second `?since=` normalization, `read_only` `/ack` `403` and default quiet-hours fallback — all fixed and re-verified. Physical phone-to-desktop TLS verification remains explicitly open.
 - **Next.** Implement M25 (performance, lazy-loading/code-splitting, accessibility and benchmark against M10 budgets).
+
+### 2026-12-07 · M25 performance, lazy loading, accessibility and benchmark report
+
+- **Base.** Parent commit `a288bd6` on `master`. Converted secondary views (`Library`, `Assistant`, `Study`, `Exams`, `Graph`, `Restore`) in `apps/web/src/main.tsx` to `React.lazy` + accessible `<Suspense>` with localized EN/DE/VI loading status (`apps/web/src/locales.json`), added Rollup `manualChunks` (`vendor-react`, `vendor-zod`, `vendor-ical`, `vendor-icons`, `vendor-pdf`) in `vite.config.ts`, refined `:focus-visible` and narrow-screen (`≤600px`) stacking in `apps/web/src/styles.css`, and published [docs/PERFORMANCE_BENCHMARKS.md](docs/PERFORMANCE_BENCHMARKS.md).
+- **Results.** Initial `index-*.js` entry bundle dropped from 836.12 kB (246.40 kB gzip) to 264.28 kB (79.80 kB gzip) (-68.4% raw / -67.6% gzip) with zero Vite >500 kB chunk warnings. Heavy `vendor-pdf` (436.44 kB) and secondary feature chunks now load strictly on demand.
+- **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts` passed 2/2 (all 19 TSX views validated for EN/DE/VI), `tsc --noEmit` and `vite build` passed. Physical Windows 11 benchmarks, 5-run cold-launch medians and assistive-technology audits remain open.
+- **Next.** Implement M26 (security, privacy and reliability hardening: threat model, fault-injection regression tests and dependency/license inventory).

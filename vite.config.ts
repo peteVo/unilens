@@ -19,6 +19,21 @@ export default defineConfig({
   root: "apps/web",
   publicDir: "public",
   optimizeDeps: { include: ["pdfjs-dist"] },
-  build: { outDir: "../../dist", emptyOutDir: true },
+  build: {
+    outDir: "../../dist",
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("pdfjs-dist")) return "vendor-pdf";
+          if (id.includes("lucide-react")) return "vendor-icons";
+          if (id.includes("ical.js")) return "vendor-ical";
+          if (id.includes("/zod/")) return "vendor-zod";
+          if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/scheduler/")) return "vendor-react";
+        },
+      },
+    },
+  },
   server: { proxy: { "/api": "http://127.0.0.1:8787" } },
 });

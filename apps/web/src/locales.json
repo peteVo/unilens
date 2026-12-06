@@ -4357,5 +4357,9 @@
   "Reject": {
     "de": "Verwerfen",
     "vi": "Từ chối"
+  },
+  "Loading view…": {
+    "de": "Ansicht wird geladen…",
+    "vi": "Đang tải chế độ xem…"
   }
 }

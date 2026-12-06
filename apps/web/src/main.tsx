@@ -1,5 +1,5 @@
 import { LanguageContext, translate, useText, useLocale } from "./text";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { createRoot } from "react-dom/client";
 import {
@@ -56,18 +56,20 @@ import { Actions } from "./Actions";
 import { SearchResults } from "./SearchResults";
 import { ReminderSettings } from "./ReminderSettings";
 import { useReminders } from "./reminders";
-import { Restore } from "./Restore";
 import { MaterialDates } from "./MaterialDates";
-import { Assistant } from "./Assistant";
 import { DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { DesktopModels } from "./DesktopModels";
 import { DesktopCloud } from "./DesktopCloud";
-import { Library, type LibraryCitation } from "./Library";
-import { Study } from "./Study";
-import { Exams } from "./Exams";
-import { Graph } from "./Graph";
+import type { LibraryCitation } from "./Library";
 import type { StudyDraft } from "./StudyEditor";
 import "./styles.css";
+
+const Restore = lazy(() => import("./Restore").then((m) => ({ default: m.Restore })));
+const Assistant = lazy(() => import("./Assistant").then((m) => ({ default: m.Assistant })));
+const Library = lazy(() => import("./Library").then((m) => ({ default: m.Library })));
+const Study = lazy(() => import("./Study").then((m) => ({ default: m.Study })));
+const Exams = lazy(() => import("./Exams").then((m) => ({ default: m.Exams })));
+const Graph = lazy(() => import("./Graph").then((m) => ({ default: m.Graph })));
 
 async function api<T = Record<string, any>>(
   path: string,
@@ -1476,43 +1478,53 @@ function App() {
                   </>
                 )}
                 {page === "library" && email && (
-                  <Library
-                    key={JSON.stringify([email, libraryModule, libraryCitation])}
-                    courses={data.courses}
-                    initialCourse={libraryModule}
-                    citation={libraryCitation}
-                  />
+                  <Suspense fallback={<p role="status">{tx("Loading view…")}</p>}>
+                    <Library
+                      key={JSON.stringify([email, libraryModule, libraryCitation])}
+                      courses={data.courses}
+                      initialCourse={libraryModule}
+                      citation={libraryCitation}
+                    />
+                  </Suspense>
                 )}
                 {page === "assistant" && (
-                  <Assistant
-                    courses={data.courses}
-                    items={data.items}
-                    signedIn={!!email}
-                    language={prefs.language}
-                    request={api}
-                    review={(d) => reviewDocument(d, d)}
-                    showSources={() => setPage("sources")}
-                    openCitation={openLibraryCitation}
-                    openStudy={(draft) => {
-                      setStudyDraft({ ...draft, owner: email });
-                      setPage("study");
-                      requestAnimationFrame(() => document.getElementById("main")?.focus());
-                    }}
-                  />
+                  <Suspense fallback={<p role="status">{tx("Loading view…")}</p>}>
+                    <Assistant
+                      courses={data.courses}
+                      items={data.items}
+                      signedIn={!!email}
+                      language={prefs.language}
+                      request={api}
+                      review={(d) => reviewDocument(d, d)}
+                      showSources={() => setPage("sources")}
+                      openCitation={openLibraryCitation}
+                      openStudy={(draft) => {
+                        setStudyDraft({ ...draft, owner: email });
+                        setPage("study");
+                        requestAnimationFrame(() => document.getElementById("main")?.focus());
+                      }}
+                    />
+                  </Suspense>
                 )}
                 {page === "study" && email && (
-                  <Study key={email} courses={data.courses}
-                    draft={studyDraft?.owner === email ? studyDraft : undefined}
-                    openCitation={openLibraryCitation} openPractice={() => {
-                      setStudyDraft(undefined);
-                      setPage("assistant");
-                    }} />
+                  <Suspense fallback={<p role="status">{tx("Loading view…")}</p>}>
+                    <Study key={email} courses={data.courses}
+                      draft={studyDraft?.owner === email ? studyDraft : undefined}
+                      openCitation={openLibraryCitation} openPractice={() => {
+                        setStudyDraft(undefined);
+                        setPage("assistant");
+                      }} />
+                  </Suspense>
                 )}
                 {page === "exams" && email && (
-                  <Exams key={email} courses={data.courses} openCitation={openLibraryCitation} />
+                  <Suspense fallback={<p role="status">{tx("Loading view…")}</p>}>
+                    <Exams key={email} courses={data.courses} openCitation={openLibraryCitation} />
+                  </Suspense>
                 )}
                 {page === "graph" && email && (
-                  <Graph key={email} courses={data.courses} openCitation={openLibraryCitation} />
+                  <Suspense fallback={<p role="status">{tx("Loading view…")}</p>}>
+                    <Graph key={email} courses={data.courses} openCitation={openLibraryCitation} />
+                  </Suspense>
                 )}
                 {page === "settings" && (
                   <div className="settings-layout">
@@ -1683,27 +1695,29 @@ function App() {
                         {tx("Export my records")}
                       </button>
                       {!isDemo && (
-                        <Restore
-                          busy={busy}
-                          restore={async (data) => {
-                            setBusy(true);
-                            try {
-                              const result = await api<{
-                                added: {
-                                  items: number;
-                                  courses: number;
-                                  actions: number;
-                                  sources: number;
-                                };
-                                skipped: number;
-                              }>("/restore", "POST", data);
-                              await load();
-                              return result;
-                            } finally {
-                              setBusy(false);
-                            }
-                          }}
-                        />
+                        <Suspense fallback={<p role="status">{tx("Loading view…")}</p>}>
+                          <Restore
+                            busy={busy}
+                            restore={async (data) => {
+                              setBusy(true);
+                              try {
+                                const result = await api<{
+                                  added: {
+                                    items: number;
+                                    courses: number;
+                                    actions: number;
+                                    sources: number;
+                                  };
+                                  skipped: number;
+                                }>("/restore", "POST", data);
+                                await load();
+                                return result;
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          />
+                        </Suspense>
                       )}
                     </section>
                   </div>

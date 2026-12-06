@@ -2042,6 +2042,11 @@ textarea {
   cursor: pointer;
   font-weight: 600;
 }
+.library-document-translation > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .library-document-translation-body {
   display: grid;
   gap: 12px;
@@ -2570,8 +2575,15 @@ textarea {
     align-items: flex-start;
   }
   .exam-list .field-row button,
-  .mock-question .field-row button {
+  .mock-question .field-row button,
+  .exam-draft-card .field-row button {
     flex: 1 1 auto;
+  }
+  .tutor-new-form,
+  .tutor-session-bar,
+  .library-glossary-form {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 .graph-layout {
