@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { startDesktopBackups } from "./background.mjs";
 import { createCourseCredentials } from "./cloud-key.mjs";
+import { createDesktopRuntime } from "./ollama-runtime.mjs";
 import { fileURLToPath } from "node:url";
 import { openD1Database } from "./d1-adapter.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
@@ -179,6 +181,48 @@ test("cloud credentials refuse the Linux fallback, persist only mock ciphertext 
     assert.deepEqual(await readdir(profile), []);
   } finally {
     await credentials.stop();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+test("the runtime launcher leaves existing services alone and owns only the restricted child it starts", async () => {
+  const profile = await mkdtemp(path.join(os.tmpdir(), "unilens-runtime-check-"));
+  let free = false;
+  let starts = 0;
+  let exits = 0;
+  const mockChild = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null });
+  mockChild.kill = () => {
+    exits++;
+    mockChild.signalCode = "SIGTERM";
+    mockChild.emit("exit", null, "SIGTERM");
+  };
+  const executable = path.join(profile, "fixture-ollama");
+  const runtime = createDesktopRuntime(profile, {
+    verifyLocal: async () => {},
+    findExecutable: async () => executable,
+    probePort: async () => free,
+    spawnChild(command, args, options) {
+      starts++;
+      assert.equal(command, executable);
+      assert.deepEqual(args, ["serve"]);
+      assert.equal(options.shell, false);
+      assert.equal(options.env.OLLAMA_HOST, "127.0.0.1:11434");
+      assert.equal(options.env.OLLAMA_NO_CLOUD, "1");
+      assert.equal(options.env.OLLAMA_MODELS, path.join(profile, "models"));
+      assert.equal(options.env.OLLAMA_NUM_PARALLEL, "1");
+      return mockChild;
+    },
+  });
+  try {
+    assert.equal(await runtime.start(), "already-running");
+    assert.equal(starts, 0);
+    free = true;
+    assert.deepEqual(await Promise.all([runtime.start(), runtime.start()]), ["started", "started"]);
+    assert.equal(starts, 1);
+    await runtime.stop();
+    assert.equal(exits, 1);
+  } finally {
+    await runtime.stop();
     await rm(profile, { recursive: true, force: true });
   }
 });

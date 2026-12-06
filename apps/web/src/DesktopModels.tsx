@@ -48,6 +48,21 @@ export function DesktopModels({ profile, onProfile }: {
       setBusy(false);
     }
   };
+  const startRuntime = async () => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await bridge.startLocalRuntime();
+      setInventory(await bridge.modelStatus());
+      if (result === "not-installed") setNotice("Ollama was not found in a supported installation folder.");
+      if (result === "already-running") setNotice("A local service is already listening on the Ollama port.");
+      if (result === "failed") setNotice("Local Ollama could not start.");
+    } catch {
+      setNotice("Local Ollama could not start.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const select = async (name: string | null) => {
     setBusy(true);
     setNotice("");
@@ -103,6 +118,12 @@ export function DesktopModels({ profile, onProfile }: {
       <div className="form-actions">
         <button type="button" className="secondary" disabled={busy} onClick={() => void checkModels()}>{tx("Check installed models")}</button>
         {profile.localModel && <button type="button" className="secondary" disabled={busy} onClick={() => void select(null)}>{tx("Turn off local AI")}</button>}
+        {inventory?.localRuntimeReady === false && <>
+          <button type="button" className="secondary" disabled={busy} onClick={() => void startRuntime()}>{tx("Start installed Ollama")}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => {
+            void bridge.openOllamaSetup().catch(() => setNotice("The Ollama setup page could not be opened."));
+          }}>{tx("Open official Ollama setup")}</button>
+        </>}
       </div>
       {inventory && (inventory.localRuntimeReady ? (
         <>

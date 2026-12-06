@@ -18,4 +18,6 @@ contextBridge.exposeInMainWorld("uniLensDesktop", Object.freeze({
   cloudStatus: () => ipcRenderer.invoke("desktop:cloud-status"),
   saveCloudKey: (key) => ipcRenderer.invoke("desktop:cloud-save", key),
   clearCloudKey: () => ipcRenderer.invoke("desktop:cloud-clear"),
+  startLocalRuntime: () => ipcRenderer.invoke("desktop:runtime-start"),
+  openOllamaSetup: () => ipcRenderer.invoke("desktop:runtime-setup"),
 }));

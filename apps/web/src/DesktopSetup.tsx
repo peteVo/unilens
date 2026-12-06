@@ -27,6 +27,8 @@ declare global {
       cloudStatus(): Promise<DesktopCloudStatus>;
       saveCloudKey(key: string): Promise<boolean>;
       clearCloudKey(): Promise<boolean>;
+      startLocalRuntime(): Promise<"started" | "already-running" | "not-installed" | "failed">;
+      openOllamaSetup(): Promise<void>;
     };
   }
 }

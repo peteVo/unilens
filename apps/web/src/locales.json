@@ -2337,6 +2337,12 @@
   "The OpenAI API key could not be stored.": {"de": "Der OpenAI-API-Schlüssel konnte nicht gespeichert werden.", "vi": "Không thể lưu khóa API OpenAI."},
   "OpenAI API key removed from this app.": {"de": "OpenAI-API-Schlüssel aus dieser App entfernt.", "vi": "Đã xóa khóa API OpenAI khỏi ứng dụng này."},
   "The stored OpenAI API key could not be removed.": {"de": "Der gespeicherte OpenAI-API-Schlüssel konnte nicht entfernt werden.", "vi": "Không thể xóa khóa API OpenAI đã lưu."},
+  "Start installed Ollama": {"de": "Installiertes Ollama starten", "vi": "Khởi động Ollama đã cài đặt"},
+  "Open official Ollama setup": {"de": "Offizielle Ollama-Einrichtung öffnen", "vi": "Mở trang thiết lập Ollama chính thức"},
+  "Ollama was not found in a supported installation folder.": {"de": "Ollama wurde in keinem unterstützten Installationsordner gefunden.", "vi": "Không tìm thấy Ollama trong thư mục cài đặt được hỗ trợ."},
+  "A local service is already listening on the Ollama port.": {"de": "Auf dem Ollama-Port ist bereits ein lokaler Dienst aktiv.", "vi": "Đã có dịch vụ cục bộ hoạt động trên cổng Ollama."},
+  "Local Ollama could not start.": {"de": "Lokales Ollama konnte nicht gestartet werden.", "vi": "Không thể khởi động Ollama cục bộ."},
+  "The Ollama setup page could not be opened.": {"de": "Die Ollama-Einrichtungsseite konnte nicht geöffnet werden.", "vi": "Không thể mở trang thiết lập Ollama."},
   "Automatic backups run while UniLens is open. Use Check now to refresh a connected calendar.": {
     "de": "Solange UniLens geöffnet ist, werden automatische Sicherungen erstellt. Aktualisiere einen verbundenen Kalender mit Jetzt prüfen.",
     "vi": "UniLens tự động sao lưu khi ứng dụng đang mở. Chọn Kiểm tra ngay để cập nhật lịch đã kết nối."

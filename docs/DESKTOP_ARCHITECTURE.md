@@ -47,6 +47,8 @@ Settings can check an installed Ollama daemon at `127.0.0.1:11434`. UniLens requ
 
 Downloads begin from the labeled model button. UniLens checks the workspace volume for the advertised size plus 1 GiB of headroom, verifies the registry manifest and limits progress to the reviewed layers. Ollama owns the partial files and its configured model volume. Retrying a cancelled transfer reissues the same pull. Removal requires confirmation and is available after the model is deselected. [Ollama pull API](https://docs.ollama.com/api/pull)
 
+When a daemon is unavailable, the desktop can launch Ollama from a supported installation path on explicit request. This process binds to loopback, uses profile-local model storage and sets a one-model, one-request limit. The app verifies the cloud-disabled status before reporting readiness and stops only the process it started. The official setup page is available from the same panel. Clean systems still need an Ollama installation for optional AI. [Ollama setup](https://ollama.com/download)
+
 ## Optional cloud key
 
 Desktop Settings can store an OpenAI API key for course answers using the OS-backed Electron key store. On Linux the control requires a supported secret service or KWallet. The encrypted credential stays in the desktop profile, outside workspace backups. UniLens displays the selected GPT-4.1 mini provider and keeps the existing exact-excerpt review and send approval for every question. Saving the credential involves no provider request. [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) · [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-4.1-mini)

@@ -36,7 +36,7 @@ function writeDesktopPreferences(profile, prefs) {
 
 export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
   importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
-  credentials }) {
+  credentials, runtime, openOllamaSetup }) {
   let importing;
   let imported = false;
   let prefs = preferences;
@@ -101,6 +101,8 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     "desktop:cloud-status": () => credentials.status(),
     "desktop:cloud-save": (key) => credentials.save(key),
     "desktop:cloud-clear": () => credentials.clear(),
+    "desktop:runtime-start": () => runtime.start(),
+    "desktop:runtime-setup": () => openOllamaSetup(),
     "desktop:model-select": async (value) => {
       const request = ++modelRequest;
       if (value !== null && !(await verifyDesktopModel(value))) return false;

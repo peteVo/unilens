@@ -2,11 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, Tray } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from "electron";
 import { startDesktopBackups } from "./background.mjs";
 import { createCourseCredentials } from "./cloud-key.mjs";
 import { openD1Database } from "./d1-adapter.mjs";
 import { readDesktopPreferences, registerDesktopControls } from "./desktop-controls.mjs";
+import { createDesktopRuntime } from "./ollama-runtime.mjs";
 import { desktopAccessHeader, startDesktopServer } from "./server.mjs";
 
 if (process.platform !== "win32") process.umask(process.umask() | 0o077);
@@ -70,7 +71,7 @@ function createTray(window) {
 async function start() {
   const profile = app.getPath("userData");
   const { default: api, createBackup, createDesktopModelTransfers, desktopDatabaseName, desktopSecretsName, importLegacyWorkspace,
-    inspectDesktopModels, parseDesktopSecrets, verifyDesktopModel } = await import("./build/api.mjs");
+    inspectDesktopModels, parseDesktopSecrets, requireLocalOllama, verifyDesktopModel } = await import("./build/api.mjs");
   const importedDirectory = path.join(profile, "imported-workspace");
   const defaultDirectory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
   const directory = existsSync(path.join(importedDirectory, desktopDatabaseName)) ? importedDirectory : defaultDirectory;
@@ -79,6 +80,7 @@ async function start() {
   const secrets = localSecrets(path.join(directory, desktopSecretsName), database, parseDesktopSecrets);
   const preferences = readDesktopPreferences(profile, app.getLocale());
   const modelTransfers = createDesktopModelTransfers(profile);
+  const runtime = createDesktopRuntime(profile, { verifyLocal: requireLocalOllama });
   const db = openD1Database(database, { migrationsDir, maxDatabaseBytes: preferences.storageGiB * 1024 ** 3 });
   const bindings = { ...secrets, DB: db };
   const credentials = createCourseCredentials({ profile, safeStorage, bindings });
@@ -136,7 +138,7 @@ async function start() {
   window.webContents.on("will-redirect", restrictNavigation);
   const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, backups, profile,
     importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
-    credentials });
+    credentials, runtime, openOllamaSetup: () => shell.openExternal("https://ollama.com/download") });
   const tray = createTray(window);
   let shuttingDown = false;
   let drained = false;
@@ -146,7 +148,7 @@ async function start() {
     if (shuttingDown) return;
     shuttingDown = true;
     tray?.destroy();
-    void Promise.allSettled([closeControls(), backups.stop(), server.close(), modelTransfers.stop(), credentials.stop()]).then(() => {
+    void Promise.allSettled([closeControls(), backups.stop(), server.close(), modelTransfers.stop(), credentials.stop(), runtime.stop()]).then(() => {
       try {
         db.close();
       } catch {

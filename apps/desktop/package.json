@@ -34,6 +34,7 @@
       "background.mjs",
       "cloud-key.mjs",
       "desktop-controls.mjs",
+      "ollama-runtime.mjs",
       "preload.cjs",
       "server.mjs",
       "build/api.mjs",
