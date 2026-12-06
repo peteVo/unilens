@@ -20,6 +20,8 @@ function migrate(db, directory) {
   transaction(db, () => {
     db.exec("CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)");
     const applied = new Set(db.prepare("SELECT name FROM d1_migrations").all().map(({ name }) => name));
+    if (files.slice(0, applied.size).some((file) => !applied.has(file)) || applied.size > files.length)
+      throw new Error("This workspace has an unsupported migration history");
     const record = db.prepare("INSERT INTO d1_migrations (name, applied_at) VALUES (?, ?)");
     for (const file of files) {
       if (applied.has(file)) continue;
@@ -44,16 +46,23 @@ export function openD1Database(file, { migrationsDir } = {}) {
     db.close();
     throw error;
   }
+  return { ...createD1Adapter(db), close: () => db.close() };
+}
 
+export function createD1Adapter(db) {
   const executeStatement = new WeakMap();
+  const statistics = db.prepare("SELECT changes() AS changes, total_changes() AS total, last_insert_rowid() AS last_row_id");
   function prepare(sql, values = []) {
     function execute() {
       const compiled = db.prepare(sql);
       if (compiled.columns().length) {
+        const { total: before } = statistics.get();
+        const results = compiled.all(...values);
+        const { changes, total, last_row_id } = statistics.get();
         return {
-          results: compiled.all(...values),
+          results,
           success: true,
-          meta: { changes: 0, last_row_id: 0 },
+          meta: { changes: total === before ? 0 : changes, last_row_id },
         };
       }
       const { changes, lastInsertRowid } = compiled.run(...values);
@@ -86,6 +95,5 @@ export function openD1Database(file, { migrationsDir } = {}) {
         return execute();
       }));
     },
-    close: () => db.close(),
   };
 }

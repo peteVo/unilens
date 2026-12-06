@@ -25,6 +25,10 @@ Use Electron to package UniLens's existing React and PDF.js build, the Hono API,
 
 The smoke used Electron 45.6.1 and its bundled Node 24.23.0. It verified the sandbox configuration, HTTP 403 for a direct unauthenticated loopback call, graphical local signup, original PDF rendering and indexing, and session and PDF availability after restart. Times include Playwright control overhead. The ThinkPad ran each extracted package with a fresh synthetic profile. AppImage mounting needs FUSE and DEB installation needs a Debian-based environment. Treat these values as a spike sample and measure a full distribution on clean Windows and representative Linux environments before release.
 
+## Native workspace and legacy import
+
+New desktop profiles keep SQLite and the matching session and feed secrets together in an app-data workspace directory. The native API regression uses the same Hono route fixtures as the web API. The legacy importer takes a completed full-backup directory with the database, manifest and matching secrets. It stages bounded copies under the same app-data parent, checks the schema against the recorded migration history, verifies the backup, applies newer migrations and commits the directory with one rename. Only an unused desktop workspace can be selected. The original backup remains available to the matching old app for rollback. The shared per-PDF and per-account PDF limits continue to apply. GUI import and storage controls are tracked in M11 and M13.
+
 ## Developer checks
 
 Use Node 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile` installs the workspace. `pnpm --filter @unilens/desktop test` runs native SQLite and gateway checks. `pnpm --filter @unilens/desktop package:linux` builds local AppImage and DEB artifacts. `pnpm --filter @unilens/desktop package:win` builds the Windows installer on a Windows build machine. Run `node apps/desktop/smoke.mjs <path-to-packaged-executable>` in a graphical session. The smoke creates a temporary profile, imports a synthetic PDF and enables Chromium sandboxing. CI evidence and actual installed-system acceptance are tracked separately in [PLANS.md](../PLANS.md).

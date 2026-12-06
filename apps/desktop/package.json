@@ -8,7 +8,7 @@
   "type": "module",
   "main": "main.mjs",
   "scripts": {
-    "bundle:api": "esbuild ../api/index.ts --bundle --platform=node --format=esm --outfile=build/api.mjs --log-level=warning",
+    "bundle:api": "esbuild backend.ts --bundle --platform=node --format=esm --outfile=build/api.mjs --log-level=warning",
     "build": "pnpm -w build && pnpm bundle:api",
     "test": "node --test native.test.mjs",
     "start": "electron .",

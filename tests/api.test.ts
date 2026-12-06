@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 import { decodeJwt } from "jose";
 import { app } from "../apps/api/index";
+import { createD1Adapter } from "../apps/desktop/d1-adapter.mjs";
 import { syncFeed, checkSources } from "../apps/api/sync";
 import { crypt, hash } from "../apps/api/security";
 import { berlinDay } from "../packages/core/index";
@@ -58,6 +59,10 @@ beforeEach(() => {
     .filter((f) => f.endsWith(".sql"))
     .sort())
     sqlite.exec(readFileSync("migrations/" + file, "utf8"));
+  if (process.env.UNILENS_NATIVE_SQLITE_TEST === "1") {
+    db = createD1Adapter(sqlite) as D1Database;
+    return;
+  }
   const prepare = (sql: string) => {
     let args: unknown[] = [];
     const stmt = {

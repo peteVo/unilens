@@ -99,7 +99,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 
 | Phase | Status | Next |
 |---|---|---|
-| A — M10–M15 | in_progress | M10 Linux spike verified. Windows runtime verification is pending. Start the platform-neutral M11 SQLite parity and legacy backup import work. |
+| A — M10–M15 | in_progress | M10 Linux and Windows cross-package evidence recorded. M11 native API and legacy import verified. Continue remaining storage configuration and the M12 shell lifecycle. |
 | B — M16–M22 | pending | After Alpha gates / agreed dependencies |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
@@ -301,3 +301,11 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 - **Implemented.** The Electron renderer uses the real OS-assigned loopback port and an origin-bound private gateway key. The bundled Node SQLite adapter returns `RETURNING` rows, preserves the API shape used by the spike and rolls back migrations and batches. The packaged app automatically creates a separate desktop profile with SQLite and persistent keys. [Desktop architecture and budgets](docs/DESKTOP_ARCHITECTURE.md)
 - **Verified on the ThinkPad.** Pinned frozen offline install, strict web build and API bundling passed. `pnpm --filter @unilens/desktop test` passed all three native SQLite and gateway checks. Built an unsigned AppImage (157,120,277 bytes) and DEB (124,922,068 bytes) with publishing disabled. Both extracted payloads passed the real Electron smoke with sandboxing, signup, original PDF rendering and text indexing, and reopening the same synthetic workspace after restart.
 - **Verification pending.** Windows execution, clean installed Linux runs and repeated cold-start budgets remain open. M11 can begin on the shared SQLite contract and verified legacy backup import while platform evidence is pending. Preserve the existing web adapter and exercise the native path against the same API fixtures.
+
+### 2026-12-06 · M11 native SQLite and backup import
+
+- **Base.** M10 `7d87e43` is integrated into local `master`. The follow-up `electron-builder --win dir --x64 --publish never --config.win.signAndEditExecutable=false` produced a local PE32+ x86-64 `UniLens.exe` and its bundled resources from Linux. This is cross-build evidence. Windows execution and a native Windows installer remain open.
+- **Native contract.** `UNILENS_NATIVE_SQLITE_TEST=1 pnpm exec vitest run tests/api.test.ts` passed all 65 unchanged API assertions against the desktop adapter. The ordinary regression entry point retains its existing database test adapter. Native SQL tests exercise batch rollback, migrations and the loopback transport.
+- **Legacy recovery.** The private backend import accepts a completed backup into an unused workspace with bounded input and verifies its recorded schema, original fingerprints and matching secrets. It upgrades a separate copy before committing the new workspace directory. An actual synthetic Wrangler backup at 0019 imported at 0020. Repository tests also preserve the original PDF bytes, exact Study citation, relation ID, language preference and encrypted calendar data. The original backup stays intact and a second import refuses to replace the first.
+- **Checks.** `pnpm test` passed 183 with one Windows-only skip. The targeted backup and import run passed three tests, the native runner passed three tests, and `pnpm --filter @unilens/desktop build` passed strict TypeScript and bundling. A rebuilt Linux package passed the real Electron smoke with the new workspace layout.
+- **Next.** M11 remains in progress for configurable managed-storage quotas and final native parity acceptance. The stable native API and storage contract allow work on M12 session shutdown, verified background backups and bounded desktop integration. M13 connects the explicit backup-import service to the graphical first-run flow.

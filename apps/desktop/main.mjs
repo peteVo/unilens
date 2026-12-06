@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -20,15 +20,11 @@ if (alternateProfile && path.isAbsolute(alternateProfile)) {
   app.setPath("userData", alternateProfile);
 }
 
-function localSecrets(profile) {
-  const file = path.join(profile, "local-secrets.json");
+function localSecrets(file, database, parse) {
   try {
-    const { SESSION_SECRET, FEED_SECRET } = JSON.parse(readFileSync(file, "utf8"));
-    if (![SESSION_SECRET, FEED_SECRET].every((secret) => typeof secret === "string" && secret.length >= 32)
-        || SESSION_SECRET === FEED_SECRET) throw new Error("The local secrets file is invalid.");
-    return { SESSION_SECRET, FEED_SECRET };
+    return parse(JSON.parse(readFileSync(file, "utf8")));
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    if (error.code !== "ENOENT" || existsSync(database)) throw error;
     const secrets = { SESSION_SECRET: randomBytes(32).toString("base64url"), FEED_SECRET: randomBytes(32).toString("base64url") };
     writeFileSync(file, JSON.stringify(secrets), { flag: "wx", mode: 0o600 });
     return secrets;
@@ -37,10 +33,12 @@ function localSecrets(profile) {
 
 async function start() {
   const profile = app.getPath("userData");
-  mkdirSync(profile, { recursive: true, mode: 0o700 });
-  const secrets = localSecrets(profile);
-  const api = (await import("./build/api.mjs")).default;
-  const db = openD1Database(path.join(profile, "unilens.db"), { migrationsDir });
+  const { default: api, desktopDatabaseName, desktopSecretsName, parseDesktopSecrets } = await import("./build/api.mjs");
+  const directory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const database = path.join(directory, desktopDatabaseName);
+  const secrets = localSecrets(path.join(directory, desktopSecretsName), database, parseDesktopSecrets);
+  const db = openD1Database(database, { migrationsDir });
   const accessKey = randomBytes(32).toString("base64url");
   let server;
   try {
