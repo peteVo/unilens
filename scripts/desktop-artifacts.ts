@@ -1,0 +1,114 @@
+import { createHash, createPublicKey, verify } from "node:crypto";
+import { constants } from "node:fs";
+import { open, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { z } from "zod";
+
+const targets = ["linux-appimage-x64", "linux-deb-x64", "windows-nsis-x64", "windows-portable-x64"] as const;
+type Target = (typeof targets)[number];
+const windowsTarget = z.enum(["windows-nsis-x64", "windows-portable-x64"]);
+const versionInput = z.string().regex(/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/);
+const byteLimit = 1024 ** 3;
+const metadataLimit = 64 * 1024;
+const asset = z.strictObject({
+  target: z.enum(targets),
+  filename: z.string().min(1).max(100),
+  bytes: z.number().safe().min(1).max(byteLimit),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+const release = z.strictObject({
+  application: z.literal("org.unilens.desktop"),
+  version: versionInput,
+  commit: z.string().regex(/^[0-9a-f]{40}$/),
+  artifacts: z.array(asset).min(1).max(targets.length),
+});
+
+type DesktopRelease = z.infer<typeof release>;
+
+function artifactName(target: Target, version: string) {
+  switch (target) {
+    case "linux-appimage-x64": return `UniLens-${version}.AppImage`;
+    case "linux-deb-x64": return `unilens-desktop_${version}_amd64.deb`;
+    case "windows-nsis-x64": return `UniLens-${version}-windows-x64-setup.exe`;
+    case "windows-portable-x64": return `UniLens-${version}-windows-x64-portable.exe`;
+  }
+}
+
+async function measureArtifact(file: string, expected?: number) {
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const entry = await handle.stat();
+    if (!entry.isFile() || entry.size < 1 || entry.size > byteLimit || (expected !== undefined && entry.size !== expected))
+      throw new Error("Installer size is outside the verified range");
+    const hash = createHash("sha256");
+    let read = 0;
+    for await (const chunk of handle.createReadStream({ autoClose: false, end: entry.size })) {
+      read += chunk.length;
+      if (read > entry.size) throw new Error("Installer changed while it was read");
+      hash.update(chunk);
+    }
+    if (read !== entry.size) throw new Error("Installer changed while it was read");
+    return { bytes: entry.size, sha256: hash.digest("hex") };
+  } finally {
+    await handle.close();
+  }
+}
+
+function newerVersion(candidate: string, current: string) {
+  const left = candidate.split(".").map(Number);
+  const right = versionInput.parse(current).split(".").map(Number);
+  const difference = left.findIndex((value, index) => value !== right[index]);
+  return difference !== -1 && left[difference] > right[difference];
+}
+
+export async function verifyDesktopInstaller({ metadata, signature, publicKey, target, file, currentVersion }: {
+  metadata: Buffer;
+  signature: Buffer;
+  publicKey: string;
+  target: Target;
+  file: string;
+  currentVersion: string;
+}) {
+  if (metadata.length > metadataLimit || signature.length !== 64)
+    throw new Error("Update metadata or signature size is invalid");
+  const trusted = createPublicKey(publicKey);
+  if (trusted.asymmetricKeyType !== "ed25519" || !verify(null, metadata, trusted, signature))
+    throw new Error("Update metadata signature is invalid");
+  const parsed = release.parse(JSON.parse(metadata.toString("utf8")));
+  if (!newerVersion(parsed.version, currentVersion)) throw new Error("The update version is not newer");
+  const seen = new Set<Target>();
+  for (const artifact of parsed.artifacts) {
+    if (seen.has(artifact.target) || artifact.filename !== artifactName(artifact.target, parsed.version))
+      throw new Error("Update artifact metadata is inconsistent");
+    seen.add(artifact.target);
+  }
+  const selected = parsed.artifacts.find((artifact) => artifact.target === target);
+  if (!selected || path.basename(file) !== selected.filename) throw new Error("No matching installer for this target");
+  const actual = await measureArtifact(file, selected.bytes);
+  if (actual.sha256 !== selected.sha256) throw new Error("Installer SHA-256 does not match the signed release");
+  return { version: parsed.version, commit: parsed.commit, artifact: selected };
+}
+
+export async function recordDesktopCandidates(directory: string, version: string, commit: string, windows: z.infer<typeof windowsTarget>) {
+  versionInput.parse(version);
+  const selected: Target[] = ["linux-appimage-x64", "linux-deb-x64", windows];
+  const artifacts = await Promise.all(selected.map(async (target) => {
+    const filename = artifactName(target, version);
+    return { target, filename, ...await measureArtifact(path.join(directory, filename)) };
+  }));
+  const metadata: DesktopRelease = release.parse({ application: "org.unilens.desktop", version, commit, artifacts });
+  await writeFile(path.join(directory, "desktop-candidate.json"), JSON.stringify(metadata, null, 2) + "\n");
+  await writeFile(path.join(directory, "SHA256SUMS"), artifacts.map(({ filename, sha256 }) => `${sha256}  ${filename}\n`).join(""));
+  return metadata;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const desktop = fileURLToPath(new URL("../apps/desktop/", import.meta.url));
+  const directory = path.resolve(process.argv[2] ?? path.join(desktop, "release"));
+  const commit = process.argv[3];
+  const windows = windowsTarget.parse(process.argv[4]);
+  const { version } = JSON.parse(await readFile(path.join(desktop, "package.json"), "utf8"));
+  await recordDesktopCandidates(directory, version, commit, windows);
+  console.log("Recorded unsigned desktop candidate checksums.");
+}

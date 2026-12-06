@@ -99,8 +99,8 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 
 | Phase | Status | Next |
 |---|---|---|
-| A — M10–M15 | in_progress | M10–M13 have local Linux implementation evidence. M14 installed-model selection verified with fixtures. Continue model transfers and desktop candidates. |
-| B — M16–M22 | pending | After Alpha gates / agreed dependencies |
+| A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
+| B — M16–M22 | in_progress | Begin independent M16 library work on the stable native storage contract. Alpha verification continues to gate Beta acceptance. |
 | C — M23–M28 | pending | After platform contracts; independent work may be prepared without unsafe publication |
 
 Milestone rows above begin pending; update individual status and evidence in the durable ledger as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
@@ -349,3 +349,11 @@ Record date, milestone/slice, status (pending/in_progress/blocked/review/passed)
 
 - **Base.** Desktop cloud key controls integrated as `85a14e2`. The app can start Ollama from fixed supported installation paths after a user action, with profile-local model files, a cloud-disabled configuration and bounded concurrency. It waits for the daemon privacy check before reporting readiness. Existing services remain under their original ownership. Setup links open only the fixed official download page.
 - **Checks.** Seven native tests passed, including the mocked launch and owned-child shutdown. Two locale tests, strict build and packaged Linux smoke passed. The ThinkPad smoke used mocked Ollama and registry traffic. Clean hardware runtime installation, real model inference and production key storage remain open. Next build and verify local M15 installer candidates while the physical and signing gates remain pending.
+
+### 2026-12-06 · M15 local desktop candidates
+
+- **Base.** M14 guided runtime startup was integrated as `fb620e2`. M15 configures the Windows per-user NSIS installer and independent portable target, introduces a manually dispatched native package workflow, and provides a candidate manifest, checksums and a signed-metadata verification fixture. The app has no automatic update channel.
+- **Linux evidence.** The AppImage and DEB built with publication disabled. Both extracted x86-64 payloads passed the sandboxed Electron smoke on the ThinkPad using isolated profiles. The tests covered graphical signup, the original PDF and text index, storage settings, backup and restore, and a fixture-backed model download. A separate smoke opened a profile created by `7d87e43` in the latest payload and kept the session and original PDF. Both checkpoint builds use version `0.2.0`; signed version-to-version installer behavior remains open.
+- **Windows evidence.** Linux cross-build produced the portable self-extracting EXE containing the x64 Electron app. Building the NSIS setup stopped when the uninstaller step required Wine. The incomplete setup file was excluded. Windows executable launch, native install/uninstall and the manually dispatched hosted workflow remain unverified.
+- **Checks.** `pnpm test` passed 188 tests with one Windows-only skip. The Ed25519 fixture accepted the authentic manifest and rejected a bad signature, changed payload, wrong target and downgrade. Strict desktop build and packaging passed for the Linux and Windows portable targets. Production keys, operating-system signing, trusted delivery, and installed tests on clean Windows and Linux remain open.
+- **Next.** M16 starts with bounded mapped-folder discovery and safe reads for indexing and exact-original access. Preserve the existing mapped source identifiers and existing uploaded PDF format. Keep M15 and release acceptance open for the outstanding platform and signing evidence.

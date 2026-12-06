@@ -14,7 +14,8 @@
     "start": "electron .",
     "package:dir": "pnpm build && electron-builder --dir --publish never",
     "package:linux": "pnpm build && electron-builder --linux AppImage deb --publish never",
-    "package:win": "pnpm build && electron-builder --win nsis --publish never"
+    "package:win": "pnpm build && electron-builder --win nsis --publish never",
+    "package:win:portable": "pnpm build && electron-builder --win portable --publish never"
   },
   "devDependencies": {
     "electron": "45.6.1",
@@ -70,6 +71,15 @@
       "target": [
         "nsis"
       ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "UniLens-${version}-windows-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "UniLens-${version}-windows-${arch}-portable.${ext}"
     }
   }
 }
