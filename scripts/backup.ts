@@ -23,6 +23,7 @@ const additiveTables = [
   "past_exams",
   "study_relations",
   "workspace_limits",
+  "retrieval_embeddings",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [

@@ -169,9 +169,21 @@ test("online backups restore data and feed credentials, reject corruption and re
     const preLimits = path.join(root, "pre-limits-backups");
     const withoutLimits = await createBackup(file, preLimits, secrets, new Date("2026-09-30"));
     expect(withoutLimits.counts).not.toHaveProperty("workspace_limits");
-    for (const migration of migrations.filter((name) => name >= "0021_"))
+    for (const migration of migrations.filter((name) => name >= "0021_" && name < "0022_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(path.join(preLimits, fs.readdirSync(preLimits)[0]))).toEqual(withoutLimits);
+    const preEmbeddings = path.join(root, "pre-embeddings-backups");
+    const withoutEmbeddings = await createBackup(file, preEmbeddings, secrets, new Date("2026-09-30"));
+    expect(withoutEmbeddings.counts).not.toHaveProperty("retrieval_embeddings");
+    for (const migration of migrations.filter((name) => name >= "0022_"))
+      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+    expect(await verifyBackup(path.join(preEmbeddings, fs.readdirSync(preEmbeddings)[0]))).toEqual(withoutEmbeddings);
+    const embeddingBlob = new Uint8Array(new Float32Array([0.5, -0.5, 0.5, 0.5]).buffer);
+    db.prepare(
+      `INSERT INTO retrieval_embeddings
+        (user_id,course_id,source_kind,source_id,model,chunk_index,page,chunk_hash,chunk_text,ocr,dimensions,vector,updated_at)
+       VALUES ('u','c','material','m','fixture-embed',0,3,?,'TCP uses acknowledgements.',0,4,?,'2026-10-17')`,
+    ).run("a".repeat(64), embeddingBlob);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     for (let day = 1; day <= 8; day++)
       await createBackup(
@@ -207,6 +219,7 @@ test("online backups restore data and feed credentials, reject corruption and re
       past_exams: 1,
       study_relations: 1,
       workspace_limits: 1,
+      retrieval_embeddings: 1,
     });
     const restored = new DatabaseSync(path.join(latest, "workspace.sqlite"), {
       readOnly: true,

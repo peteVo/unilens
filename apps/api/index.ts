@@ -31,7 +31,7 @@ import { berlinInstant } from "../../packages/core/deadlines";
 import { libraryPartBytes, type LibraryFileStore } from "../../packages/core/library";
 import { assistantStreamType } from "../../packages/core/assistant-stream";
 import { courseAnswerFailure, streamCourseAnswer } from "./course-stream";
-import { combineSemanticPassages } from "../../packages/core/semantic-retrieval";
+import { retrieveModulePassages } from "./persistent-retrieval";
 import { embedLocally } from "./semantic-embeddings";
 import { localQueries } from "./local-queries";
 import {
@@ -46,7 +46,6 @@ import {
 import {
   materialInput,
   answerInput,
-  selectPassages,
   type Material,
   type MaterialCandidate,
   availableMaterial,
@@ -997,16 +996,36 @@ app.post("/api/assistant/ask", async (c) => {
     .bind(user, v.course_id)
     .all<Omit<Material, "pages"> & { pages: string }>();
   const materials: Material[] = rows.results.map((r) => ({ ...r, pages: JSON.parse(r.pages) }));
-  let passages = selectPassages(materials, v.question);
   const embeddingModel = c.env.LOCAL_AI_EMBED_MODEL;
+  const lexicalOnly = () =>
+    retrieveModulePassages({
+      db: c.env.DB,
+      user,
+      courseId: v.course_id,
+      materials,
+      question: v.question,
+      signal: c.req.raw.signal,
+    });
+  let passages;
   if (c.env.LOCAL_AI_MODEL && embeddingModel) {
     try {
-      passages = await combineSemanticPassages(materials, v.question, passages,
-        (input) => embedLocally(embeddingModel, input, c.req.raw.signal),
-      );
-    } catch {
+      passages = await retrieveModulePassages({
+        db: c.env.DB,
+        user,
+        courseId: v.course_id,
+        materials,
+        question: v.question,
+        model: embeddingModel,
+        embed: (input) => embedLocally(embeddingModel, input, c.req.raw.signal),
+        signal: c.req.raw.signal,
+      });
+    } catch (error) {
+      if (c.req.raw.signal.aborted) throw error;
       // The lexical results remain usable if optional embedding is unavailable.
+      passages = await lexicalOnly();
     }
+  } else {
+    passages = await lexicalOnly();
   }
   if (!passages.length)
     return c.json({ answer: "", supported: false, citations: [] });
