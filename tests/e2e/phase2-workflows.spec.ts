@@ -1,17 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-async function registerCourse(request: APIRequestContext, baseURL: string, prefix: string, courseName: string) {
+let sharedCookies: Awaited<ReturnType<BrowserContext["cookies"]>> | null = null;
+
+async function registerCourse(page: Page, baseURL: string, courseName: string) {
   const headers = { Origin: new URL(baseURL).origin };
-  const reg = await request.post("/api/auth/register", {
-    headers,
-    data: {
-      email: `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`,
-      password: "a-local-test-password-123",
-    },
-  });
-  expect(reg.ok()).toBe(true);
-  const created = await request.post("/api/courses", {
+  if (!sharedCookies) {
+    const reg = await page.request.post("/api/auth/register", {
+      headers,
+      data: {
+        email: `phase2-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`,
+        password: "a-local-test-password-123",
+      },
+    });
+    expect(reg.ok()).toBe(true);
+    sharedCookies = await page.context().cookies();
+  } else {
+    await page.context().addCookies(sharedCookies);
+  }
+  const created = await page.request.post("/api/courses", {
     headers,
     data: { name: courseName },
   });
@@ -25,7 +32,7 @@ test("Study Studio generates reviewable cited drafts, requires explicit save, an
   baseURL,
 }) => {
   const quote = "An eigenvalue satisfies Av = lambda v.";
-  const { headers, courseId } = await registerCourse(page.request, baseURL!, "study-studio", "Linear Algebra");
+  const { headers, courseId } = await registerCourse(page, baseURL!, "Linear Algebra");
   const savedMat = await page.request.post("/api/materials", {
     headers,
     data: {
@@ -89,6 +96,7 @@ test("Study Studio generates reviewable cited drafts, requires explicit save, an
 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByLabel("Study module").selectOption(courseId);
   const studio = page.getByRole("region", { name: "Study Studio" });
   await expect(studio.getByText("Eigenvalues.txt")).toBeVisible();
 
@@ -105,6 +113,7 @@ test("Study Studio generates reviewable cited drafts, requires explicit save, an
 
   await page.reload();
   await page.getByRole("navigation").getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByLabel("Study module").selectOption(courseId);
   await expect(page.getByRole("heading", { name: "What equation defines an eigenvalue?" })).toBeVisible();
 
   const exportWait = page.waitForResponse((res) => res.url().includes("/api/study/anki/export"));
@@ -124,6 +133,7 @@ test("Study Studio generates reviewable cited drafts, requires explicit save, an
 
   await page.reload();
   await page.getByRole("navigation").getByRole("button", { name: "Study", exact: true }).click();
+  await page.getByLabel("Study module").selectOption(courseId);
   await expect(page.getByRole("heading", { name: "Determinant" })).toBeVisible();
 });
 
@@ -131,10 +141,11 @@ test("Whole-document translation persists glossary terms, preserves 503 error al
   page,
   baseURL,
 }) => {
-  await registerCourse(page.request, baseURL!, "doc-trans", "Translation Studio");
+  const { courseId } = await registerCourse(page, baseURL!, "Translation Studio");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Library", exact: true }).click();
+  await page.getByRole("combobox", { name: "Module", exact: true }).selectOption(courseId);
   await page.getByText("Import PDF", { exact: true }).click();
   await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles("tests/fixtures/translation-export.pdf");
   await page.getByRole("button", { name: "Save PDF", exact: true }).click();
@@ -151,6 +162,7 @@ test("Whole-document translation persists glossary terms, preserves 503 error al
 
   await page.reload();
   await page.getByRole("navigation").getByRole("button", { name: "Library", exact: true }).click();
+  await page.getByRole("combobox", { name: "Module", exact: true }).selectOption(courseId);
   await page.getByRole("button", { name: /translation-export\.pdf/ }).click();
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Show page translation", exact: true }).click();
@@ -194,7 +206,7 @@ test("Personal AI tutor persists sessions, shows grounded citations, exports Mar
   baseURL,
 }) => {
   const quote = "Paging divides virtual memory into fixed-size pages.";
-  const { headers, courseId } = await registerCourse(page.request, baseURL!, "tutor", "Operating Systems");
+  const { headers, courseId } = await registerCourse(page, baseURL!, "Operating Systems");
   const savedMat = await page.request.post("/api/materials", {
     headers,
     data: {
@@ -291,9 +303,10 @@ test("Intelligent exam prep extracts local candidates, saves cited mock drafts, 
   page,
   baseURL,
 }) => {
-  const { courseId } = await registerCourse(page.request, baseURL!, "exam-prep", "Algorithms");
+  const { courseId } = await registerCourse(page, baseURL!, "Algorithms");
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Library", exact: true }).click();
+  await page.getByRole("combobox", { name: "Module", exact: true }).selectOption(courseId);
   await page.getByText("Import PDF", { exact: true }).click();
   await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles("tests/fixtures/exercise.pdf");
   await page.getByRole("button", { name: "Save PDF", exact: true }).click();
@@ -361,6 +374,7 @@ test("Intelligent exam prep extracts local candidates, saves cited mock drafts, 
   );
 
   await page.getByRole("navigation").getByRole("button", { name: "Exams", exact: true }).click();
+  await page.getByLabel("Exam module").selectOption(courseId);
   await expect(page.getByText("No past exams indexed for this module.")).toBeVisible();
   await expect(page.getByLabel("Exam title")).toBeVisible();
   await page.getByLabel("Exam title").fill("Algorithms sitting 2026");
@@ -390,6 +404,7 @@ test("Intelligent exam prep extracts local candidates, saves cited mock drafts, 
 
   await page.reload();
   await page.getByRole("navigation").getByRole("button", { name: "Exams", exact: true }).click();
+  await page.getByLabel("Exam module").selectOption(courseId);
   await expect(page.getByRole("heading", { name: "Algorithms sitting 2026" })).toBeVisible();
   await expect(page.locator(".mock-card-list")).toContainText("Which topic appears in the indexed exam PDF?");
 });
@@ -399,7 +414,7 @@ test("Concept graph suggestions support reject, edit and accept into persisted r
   baseURL,
 }) => {
   const quote = "Graphs support BFS and DFS traversals.";
-  const { headers, courseId } = await registerCourse(page.request, baseURL!, "graph-sug", "Graph Theory");
+  const { headers, courseId } = await registerCourse(page, baseURL!, "Graph Theory");
   const savedMat = await page.request.post("/api/materials", {
     headers,
     data: {
@@ -465,6 +480,7 @@ test("Concept graph suggestions support reject, edit and accept into persisted r
 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Concepts", exact: true }).click();
+  await page.getByLabel("Concept module").selectOption(courseId);
   await page.getByRole("button", { name: "Suggest links locally", exact: true }).click();
   const list = page.locator(".graph-suggestion-list > li");
   await expect(list).toHaveCount(2);
@@ -478,6 +494,7 @@ test("Concept graph suggestions support reject, edit and accept into persisted r
 
   await page.reload();
   await page.getByRole("navigation").getByRole("button", { name: "Concepts", exact: true }).click();
+  await page.getByLabel("Concept module").selectOption(courseId);
   await expect(page.getByRole("table")).toContainText("Graphs");
   await expect(page.getByRole("table")).toContainText("BFS");
 

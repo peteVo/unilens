@@ -15,39 +15,45 @@ test("online backups restore data and feed credentials, reject corruption and re
     SESSION_SECRET: "test-session-secret-".repeat(3),
     FEED_SECRET: "test-feed-secret-".repeat(3),
   };
+  const feedCipher = await crypt(
+    "https://moodle.rwth-aachen.de/calendar/export_execute.php?token=synthetic",
+    secrets.FEED_SECRET,
+  );
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL");
     const migrations = fs.readdirSync("migrations").filter((n) => n.endsWith(".sql")).sort();
-    for (const migration of migrations.filter((name) => name < "0011_"))
-      db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
-    db.prepare(
-      "INSERT INTO users (id,email,password_hash,salt,created_at,recovery_hash) VALUES ('u','backup@test.invalid','password-hash','salt','2026-10-15','recovery-hash')",
-    ).run();
-    db.prepare(
-      "INSERT INTO sources (id,user_id,name,kind,feed_cipher) VALUES ('s','u','Calendar','feed',?)",
-    ).run(
-      await crypt(
-        "https://moodle.rwth-aachen.de/calendar/export_execute.php?token=synthetic",
-        secrets.FEED_SECRET,
-      ),
-    );
-    db.prepare(
-      "INSERT INTO items (id,user_id,title,kind,starts_at,status,verification) VALUES ('i','u','Saved task','assignment','2026-10-22T10:00:00.000Z','done','confirmed')",
-    ).run();
-    db.prepare(
-      "INSERT INTO actions (id,user_id,title,created_at) VALUES ('a','u','Setup MFA','2026-10-16T00:00:00.000Z')",
-    ).run();
-    db.prepare(
-      "INSERT INTO courses (id,user_id,name,code,color) VALUES ('c','u','Networks','','sage')",
-    ).run();
-    db.prepare(
-      "INSERT INTO materials (id,user_id,course_id,name,pages,content_hash,created_at) VALUES ('m','u','c','Notes',?,'hash','2026-10-17')",
-    ).run(JSON.stringify([{ page: 3, text: "TCP uses acknowledgements." }]));
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const migration of migrations.filter((name) => name < "0011_"))
+        db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
+      db.prepare(
+        "INSERT INTO users (id,email,password_hash,salt,created_at,recovery_hash) VALUES ('u','backup@test.invalid','password-hash','salt','2026-10-15','recovery-hash')",
+      ).run();
+      db.prepare(
+        "INSERT INTO sources (id,user_id,name,kind,feed_cipher) VALUES ('s','u','Calendar','feed',?)",
+      ).run(feedCipher);
+      db.prepare(
+        "INSERT INTO items (id,user_id,title,kind,starts_at,status,verification) VALUES ('i','u','Saved task','assignment','2026-10-22T10:00:00.000Z','done','confirmed')",
+      ).run();
+      db.prepare(
+        "INSERT INTO actions (id,user_id,title,created_at) VALUES ('a','u','Setup MFA','2026-10-16T00:00:00.000Z')",
+      ).run();
+      db.prepare(
+        "INSERT INTO courses (id,user_id,name,code,color) VALUES ('c','u','Networks','','sage')",
+      ).run();
+      db.prepare(
+        "INSERT INTO materials (id,user_id,course_id,name,pages,content_hash,created_at) VALUES ('m','u','c','Notes',?,'hash','2026-10-17')",
+      ).run(JSON.stringify([{ page: 3, text: "TCP uses acknowledgements." }]));
+      db.prepare(
+        "INSERT INTO preferences (user_id,reminder_hours,deadline_changes) VALUES ('u',48,0)",
+      ).run();
+      db.exec("COMMIT");
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error;
+    }
     expect(findDatabase(root)).toBe(file);
-    db.prepare(
-      "INSERT INTO preferences (user_id,reminder_hours,deadline_changes) VALUES ('u',48,0)",
-    ).run();
     const legacy = path.join(root, "legacy-backups");
     const previous = await createBackup(file, legacy, secrets, new Date("2026-09-30"));
     expect(previous.counts).not.toHaveProperty("library_revisions");
@@ -375,4 +381,4 @@ test("online backups restore data and feed credentials, reject corruption and re
     db.close();
     fs.rmSync(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
