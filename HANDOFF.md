@@ -1,6 +1,6 @@
 # UniLens — current handoff
 
-Updated: 2026-12-07. Latest verified code commit: `2a54e98bb5ed914522187e40e5108167206d732f` (M29 complete: D001–D005, D007, D014, D015 closed), green on [Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825) (`ubuntu-latest` + `windows-latest`, including `@isolated-auth`). Verify actual Git state before resuming; preserve any newer work.
+Updated: 2026-12-07. Latest verified code commit: `f58cd584c93bba9d88d0d28c581b3eda2138383d` (M30 complete for unsigned CI candidates: D006 closed for CI candidates), green on [Checks #47831863547](https://github.com/peteVo/unilens/actions/runs/47831863547) and [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356). Verify actual Git state before resuming; preserve any newer work.
 
 ## Active goal: Phase III — functional end-user readiness
 
@@ -8,11 +8,12 @@ Owner approved fixing all known reproducible in-scope defects and delivering a g
 
 Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORCHESTRATOR.md), [docs/DEFECTS.md](docs/DEFECTS.md) and relevant Phase III rows in [PLANS.md](PLANS.md). Identify the active harness and verify authorized model configuration.
 
-## Start here: M30 (D006) — Current downloadable desktop candidates
+## Start here: M31 (D011) — Zero-command graphical onboarding and optional AI runtime setup
 
-1. **Completed — M29 (`5ba4f5e`, `6fe8877`, `2a54e98`):** Fixed D001–D005, closed D007 with comprehensive M18–M22 graphical E2E (`tests/e2e/phase2-workflows.spec.ts`), and fixed two real UI/API bugs uncovered by the new E2E tests (`D014` `Graph.tsx:157` `/api/graph/` 404; `D015` `ExamPrep.tsx:141,362` quiz-card `explanation` & written-answer `currentTarget` crash). [Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825) passed completely on both [ubuntu-latest](https://github.com/peteVo/unilens/actions/runs/47828222825/job/146659965836) (3m43s) and [windows-latest](https://github.com/peteVo/unilens/actions/runs/47828222825/job/146659966242) (4m49s), including `pnpm test`, `pnpm build`, 48 non-`@isolated-auth` E2E tests, and `@isolated-auth` signup/recovery.
-2. **Next safe task — M30 (D006):** Update `.github/workflows/desktop-candidates.yml` (and packaging/smoke scripts as needed) to build same-commit Linux AppImage/DEB and Windows NSIS + portable EXE candidates, generate `SHA256SUMS` and candidate manifest, run packaged smoke checks (fresh launch, offline core, restart, backup, import), and upload downloadable CI artifacts (without publishing GitHub Releases or tags). Dispatch the workflow for the current commit and inspect Windows/Linux jobs and artifacts, plus run local Linux packaged Electron smoke on ThinkPad.
-3. **Following tasks:** M31 (zero-command GUI setup & optional AI onboarding/eval, D011), M32 (connectors & private cross-device access, D008–D009), M33 (trusted updates & recovery, D010), M34 (hardening/SBOM/benchmarks, D012), M35 (truthful user docs & final candidate acceptance, D013).
+1. **Completed — M29 (`5ba4f5e`, `6fe8877`, `2a54e98`):** Fixed D001–D005, closed D007 with comprehensive M18–M22 graphical E2E (`tests/e2e/phase2-workflows.spec.ts`), and fixed two real UI/API bugs uncovered by the new E2E tests (`D014` `Graph.tsx:157` `/api/graph/` 404; `D015` `ExamPrep.tsx:141,362` quiz-card `explanation` & written-answer `currentTarget` crash). [Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825) passed completely on both `ubuntu-latest` and `windows-latest`.
+2. **Completed — M30 (`6212ff4`, `f58cd58`):** Added `package:win:all` (`apps/desktop/package.json`), multi-target `recordDesktopCandidateTargets` + `mergeDesktopCandidateManifests` (`scripts/desktop-artifacts.ts`, `tests/desktop-release.test.ts`), and updated `.github/workflows/desktop-candidates.yml` to build all 4 targets, test real `.deb` `apt-get` install/smoke/remove, AppImage extracted smoke with sandbox enabled, Windows NSIS install/smoke/uninstall, and portable PE `MZ` header. [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) passed all 3 jobs (`packages (ubuntu-latest)` 2m21s, `packages (windows-latest)` 6m46s, `manifest` 19s) and uploaded `unilens-windows-x64-candidates`, `unilens-linux-x64-candidates`, and `unilens-candidate-manifest` (`SHA256SUMS`, `desktop-candidate.json`, `smoke-*.json`).
+3. **Next safe task — M31 (D011):** Zero-command graphical onboarding and optional AI runtime setup: inspect current desktop onboarding/Ollama wizard (`apps/desktop/`, `apps/web/`), fix any first-run/restart/picker/keyring/tray/diagnostics gaps, ensure ordinary students can install/launch, pick language, create profile or restore backup, import coursework, and either skip AI or use a guided graphical Ollama setup (hardware-compatible model recommendations, license/disk/memory/network disclosures, progress/cancel/retry/removal, cloud-disabled local verification, and real answer test when runtime available) without terminal commands.
+4. **Following tasks:** M32 (connectors & private cross-device access, D008–D009), M33 (trusted updates & recovery, D010), M34 (hardening/SBOM/benchmarks, D012), M35 (truthful user docs & final candidate acceptance, D013).
 
 ## Progress and next sequence
 
@@ -25,7 +26,8 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORC
 | M25–M27 | Bundle optimization, threat model, fault tests and documentation exist; external audit and current product acceptance pending |
 | M28 | Not passed; earlier acceptance carried forward |
 | M29 | Passed (`5ba4f5e`, `6fe8877`, `2a54e98`): D001–D005, D007, D014, D015 closed; green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
-| M30–M31 | Current package artifacts/install tests, zero-command GUI setup and optional AI |
+| M30 | Passed (unsigned CI candidates, `6212ff4`, `f58cd58`): 4-target Linux/Windows candidates, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified on [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) |
+| M31 | Next — zero-command graphical onboarding and optional AI runtime setup (D011) |
 | M32–M33 | Connector/device integrations, trusted updates and recovery |
 | M34–M35 | Usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
 

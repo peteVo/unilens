@@ -1,18 +1,18 @@
 # UniLens — end-user Quickstart
 
-**Current status (7 December 2026): development beta.** Current public installers are not yet available or fully verified. Earlier candidate binaries are not proof for the latest implementation. See [README](../README.md), [known defects](DEFECTS.md), and [handoff](../HANDOFF.md) for availability and test status. This guide describes the intended graphical experience; the lead updates it as current packages pass testing. Do not follow these instructions as a guarantee that an unavailable package can already be installed.
+**Current status (7 December 2026): development beta with unsigned CI test candidates.** Current unsigned installer candidates (version `0.2.0`, commit `f58cd58`) are available as workflow artifacts in [Desktop candidates run 47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356). These are **not** a signed public stable release. See [README](../README.md), [known defects](DEFECTS.md), and [handoff](../HANDOFF.md) for exact hashes, verification scope, and open Phase III items.
 
 ## 1. Download, install and launch
 
-When a verified package is available, use the actual versioned download and verification information in the [README](../README.md). During development, current candidate links may be provided through [GitHub Actions](https://github.com/peteVo/unilens/actions) after native builds and checks. Candidate artifacts are not stable releases.
+Download the candidate archive and `unilens-candidate-manifest` (`SHA256SUMS` + `desktop-candidate.json`) from [Desktop candidates run 47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) (or the latest verified run listed in [README](../README.md)), and verify the file checksum against `SHA256SUMS`. Candidate artifacts are unsigned test builds, not stable releases.
 
-| System | Graphical installation target |
+| System | Candidate filename & graphical installation target |
 |---|---|
-| Windows x64 | Run the per-user setup EXE from File Explorer; portable EXE is an alternative. |
-| Linux AppImage | Use your file manager's Properties/Permissions to allow execution, then open the AppImage. |
-| Debian / Ubuntu | Open the DEB with the graphical package installer and follow its prompts. |
+| Windows x64 | `UniLens-0.2.0-windows-x64-setup.exe`: run the per-user setup EXE from File Explorer (or use `UniLens-0.2.0-windows-x64-portable.exe`). Note: unsigned build; Windows SmartScreen may prompt. |
+| Linux AppImage | `UniLens-0.2.0.AppImage`: use your file manager's Properties/Permissions to allow execution, then open the AppImage (requires FUSE on the host). |
+| Debian / Ubuntu | `unilens-desktop_0.2.0_amd64.deb`: open the DEB with the graphical package installer and follow its prompts. |
 
-These paths require OS-supported graphical launching/installation and any applicable runtime prerequisites (for example AppImage FUSE). Clean-platform verification and a graphical resolution path for missing prerequisites are Phase III tasks. Do not require terminal commands, developer tools, Git, environment variables or manual database setup. Do not bypass OS security warnings or use unsigned/untrusted updates; candidate signature status must be stated honestly.
+These paths require OS-supported graphical launching/installation and any applicable runtime prerequisites (for example AppImage FUSE). Clean-platform physical verification and guided graphical resolution for missing prerequisites continue in M31/M34. Do not require terminal commands, developer tools, Git, environment variables or manual database setup. Do not bypass OS security warnings for unknown binaries; always verify `SHA256SUMS` from the workflow manifest artifact.
 
 ## 2. First run
 

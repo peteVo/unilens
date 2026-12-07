@@ -29,7 +29,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M27 | Implementation complete, publication gated — Quickstart, Privacy Policy, Release Checklist, Changelog, issue templates & README links done; root LICENSE & publication owner-gated |
 | M28 | Acceptance remains open — local defects and integration gaps reopened in M29–M35; external publication gates tracked separately |
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
-| M30 | In progress — build/test latest installable Linux AppImage/DEB & Windows NSIS/portable EXE candidates and CI artifacts |
+| M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Pending — zero-command graphical onboarding and optional AI runtime setup |
 | M32 | Pending — complete connector-to-workspace and private device access workflows |
 | M33 | Pending — trusted updates, migration and recovery |
@@ -412,3 +412,17 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
   - Stabilized `tests/backup.test.ts` (transaction-batched initial fixture + 15s targeted timeout for 24 SQLite backup/verify cycles on Windows NTFS) and shared 1 synthetic registration across `phase2-workflows.spec.ts` to respect the per-IP `/api/auth/register` rate limit.
 - **Independent review & local verification.** `unilens-reviewer` (`Model: "flash"`) confirmed `Graph.tsx` and `ExamPrep.tsx` fixes and flagged 2 test race/assertion issues + missing reload persistence check in Test 4, all resolved and re-verified (`tests/e2e/phase2-workflows.spec.ts` 5/5 in 16.5s; full non-`@isolated-auth` 48/48 in 1.3m; `vitest run tests/backup.test.ts tests/desktop-storage.test.ts` 6/6 in 3.03s; `vitest run tests/knowledge-graph.test.ts tests/knowledge-graph-suggestions.test.ts tests/exam-prep.test.ts` 10/10).
 - **Next.** Begin M30 (D006): update `.github/workflows/desktop-candidates.yml` to build Windows NSIS + portable EXE and Linux AppImage/DEB candidates with `SHA256SUMS`, manifest, and downloadable CI artifacts, plus run packaged smoke checks.
+
+### 2026-12-07 · M30 — Downloadable Linux & Windows desktop candidates (unsigned CI verification)
+
+- **Commits & CI.** Integrated `6212ff4` (`M30: build all 4 desktop targets, merge candidate manifest and smoke-test Windows NSIS`) and `f58cd58` (`M30: test real DEB apt install and enable Linux CI userns sandbox for AppImage smoke`) to `origin/master`. [Checks #47831863547](https://github.com/peteVo/unilens/actions/runs/47831863547) passed on `f58cd58`, and [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) passed all 3 jobs: `packages (ubuntu-latest)` (2m21s, ID `146672558140`), `packages (windows-latest)` (6m46s, ID `146672558627`), and `manifest` (19s, ID `146676823108`).
+- **Artifacts & hashes (`version: 0.2.0`, `commit: f58cd584c93bba9d88d0d28c581b3eda2138383d`).**
+  - `unilens-linux-x64-candidates` (281,971,918 bytes):
+    - `UniLens-0.2.0.AppImage` (157,128,567 bytes, sha256 `3315ff7bfca94c53eac0c49a476006eeacdcf06f762b363e7a0bc176af2a74cf`; extracted smoke: `startupMs: 457`, `pdfMs: 245`, `workingSetKiB: 588588`, `sandboxDisabled: false`)
+    - `unilens-desktop_0.2.0_amd64.deb` (125,349,984 bytes, sha256 `59a439609e23ad2546a198e765c50f91af44b30cda6d1e46fd90f7fff09493fd`; `apt-get` install/smoke/remove: `startupMs: 1925`, `pdfMs: 359`, `workingSetKiB: 419796`, `sandboxDisabled: false`)
+  - `unilens-windows-x64-candidates` (269,674,267 bytes):
+    - `UniLens-0.2.0-windows-x64-setup.exe` (143,118,863 bytes, sha256 `25ac455a7ab828f619dbf918d3b9b8a0f23b182c16a26810a9885c73a371c619`; NSIS install/smoke/uninstall: `startupMs: 1681`, `pdfMs: 386`, `workingSetKiB: 377296`, `sandboxDisabled: false`)
+    - `UniLens-0.2.0-windows-x64-portable.exe` (126,526,831 bytes, sha256 `3bd2b73ce14e77b6ef7ffca2c2d36dbdd9382bf8d8c27a1799129ec5f15d9a85`; PE `MZ` payload verified)
+  - `unilens-candidate-manifest` (1,793 bytes): merged 4-target `desktop-candidate.json`, `SHA256SUMS`, and `smoke-*.json` evidence.
+- **Scope note.** Closes **D006** for unsigned CI candidates; clean physical Windows/Linux VM & hardware checks and production signing/release publication remain tracked in M28/M33/M34.
+- **Next.** Begin M31 (D011): zero-command graphical onboarding and optional AI runtime setup.
