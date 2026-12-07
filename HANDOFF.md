@@ -1,13 +1,12 @@
 # UniLens — current handoff
 
-Updated: 2026-12-07. Parent commit before this slice is `a288bd6` on `master`. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
+Updated: 2026-12-07. Parent commit before this slice is `574f3ff` on `master`. Verify actual Git state before resuming; this summary is not a substitute for source or tests.
 
 ## Where to resume
 
-- Active milestone: **M26 — security, privacy and reliability hardening** (M25 lazy loading, code splitting, a11y/narrow-layout polish and ThinkPad benchmark documentation complete; M26 threat model, fault-injection regression tests and dependency/license/SBOM review are next).
-- Last integrated slice: M25 performance, UX and accessibility (`apps/web/src/main.tsx`, `vite.config.ts`, `apps/web/src/styles.css`, `apps/web/src/locales.json`, `docs/PERFORMANCE_BENCHMARKS.md`). Lazy-loads `Library`, `Assistant`, `Study`, `Exams`, `Graph` and `Restore` via `React.lazy` + accessible `<Suspense>` and adds vendor manual chunks, cutting the initial `index-*.js` entry bundle from 836.12 kB (246.40 kB gzip) to 264.28 kB (79.80 kB gzip) (-68.4%) with zero Vite >500 kB warnings, adds `:focus-visible` and narrow-layout (`≤600px`) polish, and documents ThinkPad Linux benchmarks against M10 budgets.
-- Next bounded task: **M26** — security, privacy and reliability hardening: write `docs/THREAT_MODEL.md` (IPC, PDF handling, local network, updater trust, secrets, tenant boundaries, AI egress/injection, backups/recovery, and explicit external-audit status), add `tests/fault-injection.test.ts` (corrupt SQLite DB, tampered backup/manifest/managed file, full disk/quota rollback, malformed PDF/PNG rejection, crash/cancel recovery), and generate dependency/license inventory in `docs/THIRD_PARTY_NOTICES.md`.
-- Next after that: **M27** (quickstart, privacy policy, changelog, release checklist/checksums/workflow docs without public publication) and clear M28 release-readiness summary listing exact open external/hardware/signing gates.
+- Active milestone: **M27 — distribution and release documentation** (M26 security threat model, third-party license inventory and fault-injection regression suite verified on Linux; M27 quickstart, privacy policy, changelog, issue templates, distribution channels and release checklist documentation — without public publication or store submission — is next).
+- Last integrated slice: M26 security, privacy and reliability hardening (`docs/THREAT_MODEL.md`, `docs/THIRD_PARTY_NOTICES.md`, `tests/fault-injection.test.ts`). Documents assets, trust boundaries, controls across Electron IPC, PDF/PNG handling, local/cross-device networking, Ed25519 package trust, secrets, tenant isolation, AI egress/injection and backups/recovery (explicitly stating no independent third-party external audit has occurred yet), inventories pinned production/desktop dependency licenses, and exercises corrupt SQLite DBs, tampered managed PDFs, tampered/downgraded Ed25519 release metadata, atomic quota rollbacks, malformed PNGs and AbortSignal cancellation.
+- Next bounded task: **M27** — add user-facing release & distribution documentation (`docs/PRIVACY.md`, `docs/QUICKSTART.md`, `docs/RELEASE_CHECKLIST.md`, `CHANGELOG.md`, `.github/ISSUE_TEMPLATE/` bug/feature templates, and README links), then run a final full verification pass across the entire repository and present a clean checkpoint summary distinguishing completed implementation from open external M28 gates.
 
 ## Progress and evidence
 
@@ -25,10 +24,11 @@ Updated: 2026-12-07. Parent commit before this slice is `a288bd6` on `master`. V
 | M23 | Implementation complete, verification pending: university integration framework (`0025`), institution allowlists, SSRF/redirect/read-only Moodle API validation, AES-GCM encrypted credentials verified in backups, immediate revocation wipe, default-off live-access gate and synthetic connector tests passed on Linux; owner-authorized live-connector verification remains gated. |
 | M24 | Implementation complete, verification pending: authoritative local-desktop cross-device profile (`0026`), default-off `PRIVATE_SYNC_ENABLED` gate, per-device 256-bit hashed tokens with single/all/recovery revocation, reconnect cursors, Berlin quiet-hours deferral, notification deduplication and synthetic tests passed on Linux; physical phone-desktop verification remains gated. |
 | M25 | Implementation complete, verification pending: lazy-loaded views + vendor code-splitting (-68.4% initial JS, zero >500 kB warnings), EN/DE/VI localization across 19 TSX views, keyboard/narrow-layout polish and Linux benchmark report done; Windows/clean-system cold-launch medians and assistive-tech audits remain open. |
-| M26–M28 | Remaining Phase C roadmap; M26 security/reliability hardening next. |
+| M26 | Implementation complete, external audit pending: threat model, pinned third-party license inventory and fault-injection regression tests (corrupt DB, tampered PDF/Ed25519 manifest, quota rollback, malformed PNG, abort cancellation) passed on Linux; independent third-party external security audit remains an open pre-v1.0 gate. |
+| M27–M28 | M27 release/distribution documentation next; M28 clean-system/Windows/signing/real-AI/publication gates remain owner-gated. |
 
 - Latest hosted implementation CI: [Checks #72](https://github.com/peteVo/unilens/actions/runs/47703981771), successful conclusion for `de9b653`.
-- Latest local integration checks (ThinkPad Linux): `vitest run tests/language.test.ts` passed 2/2 (all 19 TSX views), `tsc --noEmit` and `vite build` passed with zero >500 kB chunk warnings (`index-*.js` 264.28 kB / 79.80 kB gzip). Full suite at `a288bd6` passed 214 tests with 1 Windows-only skip (36/36 files) and `node --test apps/desktop/native.test.mjs` passed 8/8.
+- Latest local integration checks (ThinkPad Linux): `vitest run tests/fault-injection.test.ts` passed 3/3 and `tsc --noEmit` passed. Full suite verification runs at M27 integration boundary.
 - Local candidate artifacts were recorded at `apps/desktop/release/phase2-alpha-699fa3c/` on the ThinkPad; ignored by Git, existence on another machine not assumed. M15 evidence includes extracted AppImage/DEB payload smoke and a Windows portable cross-build, not clean installed Windows/Linux acceptance.
 
 ## Outstanding gates

@@ -25,7 +25,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M23 | Implementation complete, verification pending — institution catalog, SSRF/read-only Moodle API validation, encrypted revocation & synthetic tests done; live-university gate open |
 | M24 | Implementation complete, verification pending — default-off private cross-device profile, per-device tokens/revocation, quiet-hours dedupe & synthetic tests done; physical phone-desktop check open |
 | M25 | Implementation complete, verification pending — lazy loading & code splitting (-68.4% entry JS), a11y/narrow-layout polish & Linux benchmark report done; Windows/assistive-tech checks open |
-| M26–M28 | Pending; M26 security/privacy/reliability hardening next, following dependencies below |
+| M26 | Implementation complete, external audit pending — threat model, license inventory & fault-injection suite done; independent external audit open |
+| M27–M28 | Pending; M27 distribution & release docs next; M28 clean-system/signing/publication gates remain external |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -128,7 +129,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
 | B — M16–M22 | verification_pending | M16–M22 core implementation complete and synthetic-verified on Linux. Real-AI quality benchmarks, visual export fidelity and Alpha platform checks continue to gate Beta acceptance. |
-| C — M23–M28 | in_progress | M23–M25 verified on Linux synthetic fixtures; M26 security/reliability hardening and M27 release docs next; external hardware/signing/phone/publication gates remain pending. |
+| C — M23–M28 | in_progress | M23–M26 verified on Linux synthetic fixtures; M27 release/distribution documentation next; external audit/hardware/signing/phone/publication gates remain pending. |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
 
@@ -341,3 +342,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Results.** Initial `index-*.js` entry bundle dropped from 836.12 kB (246.40 kB gzip) to 264.28 kB (79.80 kB gzip) (-68.4% raw / -67.6% gzip) with zero Vite >500 kB chunk warnings. Heavy `vendor-pdf` (436.44 kB) and secondary feature chunks now load strictly on demand.
 - **Checks.** On ThinkPad Linux: `vitest run tests/language.test.ts` passed 2/2 (all 19 TSX views validated for EN/DE/VI), `tsc --noEmit` and `vite build` passed. Physical Windows 11 benchmarks, 5-run cold-launch medians and assistive-technology audits remain open.
 - **Next.** Implement M26 (security, privacy and reliability hardening: threat model, fault-injection regression tests and dependency/license inventory).
+
+### 2026-12-07 · M26 security, privacy and reliability hardening
+
+- **Base.** Parent commit `574f3ff` on `master`. Added [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md), and [tests/fault-injection.test.ts](tests/fault-injection.test.ts).
+- **Coverage & disclosures.** Documents all desktop IPC, PDF/PNG, local/cross-device network, Ed25519 package trust, secret storage, tenant isolation, AI egress/injection and backup/rollback controls, inventories pinned runtime/desktop dependency licenses from `pnpm-lock.yaml`, and exercises corrupt SQLite DBs, tampered managed PDFs, tampered/downgraded Ed25519 release metadata, atomic quota rollbacks, malformed PNGs and AbortSignal cancellation. Explicitly records that an independent third-party external security audit has not yet been performed and remains a pre-v1.0 release gate.
+- **Checks.** On ThinkPad Linux: `vitest run tests/fault-injection.test.ts` passed 3/3 and `tsc --noEmit` passed.
+- **Next.** Implement M27 (distribution and release documentation: quickstart, privacy policy, changelog, issue templates, release checklist and distribution channel guidance without public publication).
