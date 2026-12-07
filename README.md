@@ -99,3 +99,14 @@ Recurring iCalendar events and VTODO task calendars are rejected explicitly; exp
 The manual document-date review supports text PDFs under 10 MB, at most 20 pages and 20,000 characters. Manual Assistant uploads support 200 pages and 500,000 text characters. Connected folders support PDFs up to 50 MB/2,000 original pages, with resumable extraction and bounded material parts. Scanned pages use local `glm-ocr:latest` through Ollama with Windows native rendering or Poppler and util-linux on Linux. Qwen3 remains the question-answering model. OCR text, citations and date suggestions are marked for checking against the original, especially handwriting and formulas. Local parsing recognizes dates like `Abgabe bis zum 20.10.2026 um 16:00 Uhr` and `Anmeldung bis 22. Oktober 2026`. Other formats and relative dates can be missed. Impossible or ambiguous DST times are skipped. Empty results do not prove there are no deadlines. Originals remain in the connected folders. The optional external AI date extractor requires separate operator configuration and explicit consent and may incur provider charges. See [Assistant setup and limits](docs/ASSISTANT.md).
 
 Approved staging is deployed with synthetic test records only. Native CPU measurements exceed the Workers Free allowance, so personal migration and scheduled checks are stopped pending a hosting decision; see [deployment evidence](docs/DEPLOYMENT.md). Authentication includes protected sessions, recovery keys, tenant checks and edge throttling; email ownership verification and a full external security assessment remain release work. Foreground reminders require a confirmed deadline with a known time.
+
+## User & Release Documentation
+
+- [Quickstart Guide](docs/QUICKSTART.md) — installing desktop builds, offline first-run setup, optional Ollama AI, and backups
+- [Privacy Policy](docs/PRIVACY.md) — local-first data guarantees, optional opt-in network features, and deletion/export
+- [Desktop Architecture](docs/DESKTOP_ARCHITECTURE.md) — Electron sandbox, native SQLite, managed PDF storage, and quotas
+- [University Connectors](docs/UNIVERSITY_CONNECTORS.md) — consent-gated read-only calendar, folder, and Moodle Web Services API framework
+- [Cross-Device Access](docs/CROSS_DEVICE_ACCESS.md) — default-off private-network profile, per-device revocation, and quiet-hours dedupe
+- [Performance & Accessibility Benchmarks](docs/PERFORMANCE_BENCHMARKS.md) — ThinkPad Linux measurements against M10 budgets
+- [Threat Model](docs/THREAT_MODEL.md) & [Third-Party Notices](docs/THIRD_PARTY_NOTICES.md) — security controls, fault-injection evidence, and dependency licenses
+- [Release & Distribution Checklist](docs/RELEASE_CHECKLIST.md) & [Changelog](CHANGELOG.md) — reproducible build verification, channels, and open M28 gates

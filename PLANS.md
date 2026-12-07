@@ -26,7 +26,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M24 | Implementation complete, verification pending — default-off private cross-device profile, per-device tokens/revocation, quiet-hours dedupe & synthetic tests done; physical phone-desktop check open |
 | M25 | Implementation complete, verification pending — lazy loading & code splitting (-68.4% entry JS), a11y/narrow-layout polish & Linux benchmark report done; Windows/assistive-tech checks open |
 | M26 | Implementation complete, external audit pending — threat model, license inventory & fault-injection suite done; independent external audit open |
-| M27–M28 | Pending; M27 distribution & release docs next; M28 clean-system/signing/publication gates remain external |
+| M27 | Implementation complete, publication gated — Quickstart, Privacy Policy, Release Checklist, Changelog, issue templates & README links done; root LICENSE & publication owner-gated |
+| M28 | Blocked on external/owner gates — clean Windows 11/Linux installs, signing, real-AI evals, physical hardware/phone checks, external audit & explicit publication approval |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -129,7 +130,7 @@ M0–M9 are a completed **local MVP scope**, not a public release or proof of re
 |---|---|---|
 | A — M10–M15 | verification_pending | Linux desktop implementation and package payloads exercised locally. Windows installation, signed updates, clean-system acceptance and real optional AI onboarding remain open. |
 | B — M16–M22 | verification_pending | M16–M22 core implementation complete and synthetic-verified on Linux. Real-AI quality benchmarks, visual export fidelity and Alpha platform checks continue to gate Beta acceptance. |
-| C — M23–M28 | in_progress | M23–M26 verified on Linux synthetic fixtures; M27 release/distribution documentation next; external audit/hardware/signing/phone/publication gates remain pending. |
+| C — M23–M28 | verification_pending | M23–M27 local implementation, performance/security hardening, fault-injection & release docs verified on Linux synthetic fixtures; M28 clean-OS/hardware/signing/real-AI/external-audit/publication gates remain open. |
 
 Update individual status and evidence in the durable ledger and HANDOFF.md as work is integrated. Preserve all M0–M9 status/history. Blocked is not passed; distinguish implementation_complete, verification_pending, blocked and passed, and never close a release gate just because the user cannot provide hardware/credentials immediately. Keep next safe runnable task explicit.
 
@@ -349,3 +350,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - **Coverage & disclosures.** Documents all desktop IPC, PDF/PNG, local/cross-device network, Ed25519 package trust, secret storage, tenant isolation, AI egress/injection and backup/rollback controls, inventories pinned runtime/desktop dependency licenses from `pnpm-lock.yaml`, and exercises corrupt SQLite DBs, tampered managed PDFs, tampered/downgraded Ed25519 release metadata, atomic quota rollbacks, malformed PNGs and AbortSignal cancellation. Explicitly records that an independent third-party external security audit has not yet been performed and remains a pre-v1.0 release gate.
 - **Checks.** On ThinkPad Linux: `vitest run tests/fault-injection.test.ts` passed 3/3 and `tsc --noEmit` passed.
 - **Next.** Implement M27 (distribution and release documentation: quickstart, privacy policy, changelog, issue templates, release checklist and distribution channel guidance without public publication).
+
+### 2026-12-07 · M27 distribution & release documentation and final local verification
+
+- **Base.** Parent commit `ceae7dc` on `master`. Added [docs/QUICKSTART.md](docs/QUICKSTART.md), [docs/PRIVACY.md](docs/PRIVACY.md), [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md), [CHANGELOG.md](CHANGELOG.md), [.github/ISSUE_TEMPLATE/bug_report.md](.github/ISSUE_TEMPLATE/bug_report.md), [.github/ISSUE_TEMPLATE/feature_request.md](.github/ISSUE_TEMPLATE/feature_request.md), and linked them from [README.md](README.md).
+- **Final local verification (ThinkPad Linux):** full `vitest run` passed 217 tests with 1 Windows-only skip (37/37 files); `UNILENS_NATIVE_SQLITE_TEST=1 vitest run tests/api.test.ts tests/fault-injection.test.ts` passed 68/68; `node --test apps/desktop/native.test.mjs` passed 8/8; `tsc --noEmit`, `vite build` (zero >500 kB chunk warnings, `index-Ag2_Ozdg.js` 264.28 kB / 79.80 kB gzip) and `esbuild apps/desktop/backend.ts` passed.
+- **Next (M28 — Owner-gated).** All achievable local/synthetic M16–M27 milestones are complete on local `master`. M28 release acceptance (root `LICENSE`, clean Windows 11 & Ubuntu/Fedora/Arch installed binaries, native Windows NSIS & Authenticode/Ed25519 signing, real-AI quality evaluations, physical tray/notifications/keyring/phone-desktop checks, independent external security audit, and explicit owner publication authorization) remains open.
