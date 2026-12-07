@@ -1,6 +1,6 @@
 export { default } from "../api/index";
 export { createBackup } from "../../scripts/backup";
-export { createDesktopModelTransfers, inspectDesktopModels, verifyDesktopModel } from "./local-models";
+export { createDesktopModelTransfers, inspectDesktopModels, testDesktopModel, verifyDesktopModel } from "./local-models";
 export { requireLocalOllama } from "../../packages/core/local-ollama";
 export {
   desktopDatabaseName,

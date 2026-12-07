@@ -93,6 +93,8 @@ try {
   await page.getByRole("button", { name: "Index new PDF pages" }).click();
   await expect(page.getByText("Processed PDFs (1). Partial results (0). Failed (0).", { exact: true })).toBeVisible();
   await navigate(page, "Settings");
+  await expect(page.getByRole("heading", { name: "Desktop diagnostics", exact: true })).toBeVisible();
+  await expect(page.getByText(/Sandbox active/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "OpenAI course answers", exact: true })).toBeVisible();
   assert.deepEqual(await page.evaluate(async () => (await fetch("/api/assistant/external/status")).json()), { enabled: false });
   await page.getByRole("region", { name: "Desktop storage" }).getByRole("combobox").selectOption("1");
@@ -115,6 +117,9 @@ try {
           resolve(new Response('{"status":"success"}\n'));
         }, 200));
       }
+      if (input === "http://127.0.0.1:11434/api/chat") {
+        return Promise.resolve(Response.json({ message: { content: "OK" } }));
+      }
       if (input === "http://127.0.0.1:11434/api/tags") return Promise.resolve(Response.json({ models: installed ? [{
         name: "qwen2.5:1.5b", size: 986061892,
         digest: "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
@@ -130,6 +135,8 @@ try {
     }
     await page.getByRole("button", { name: "Use qwen2.5:1.5b", exact: true }).click();
     await expect(page.getByText("Local AI enabled.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Test local AI", exact: true }).click();
+    await expect(page.getByText(/Local AI verified in \d+ ms: OK/)).toBeVisible();
     const readiness = () => page.evaluate(async () => (await fetch("/api/assistant/status")).json());
     assert.deepEqual(await readiness(), { ready: true, model: "qwen2.5:1.5b" });
     await page.getByRole("button", { name: "Turn off local AI", exact: true }).click();

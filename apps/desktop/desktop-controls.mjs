@@ -35,8 +35,8 @@ function writeDesktopPreferences(profile, prefs) {
 }
 
 export function registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, applyDesktopWorkspaceLimits, backups, profile,
-  importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
-  credentials, runtime, openOllamaSetup }) {
+  importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, testDesktopModel, setModel, modelTransfers,
+  credentials, runtime, getDiagnostics, onLanguageChange, openOllamaSetup }) {
   let importing;
   let imported = false;
   let updatingLimit = false;
@@ -73,6 +73,7 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
       const next = { ...prefs, language: value };
       writeDesktopPreferences(profile, next);
       prefs = next;
+      onLanguageChange?.(value);
       return true;
     },
     "desktop:storage-limit": async (value) => {
@@ -118,6 +119,7 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     },
     "desktop:backup": () => backups.check(true),
     "desktop:model-status": () => inspectDesktopModels(),
+    "desktop:model-test": (name) => testDesktopModel ? testDesktopModel(name) : Promise.resolve({ ok: false, reason: "runtime-unavailable" }),
     "desktop:model-transfer": () => modelTransfers.status(),
     "desktop:model-download": (name) => modelTransfers.start(name),
     "desktop:model-cancel": () => modelTransfers.cancel(),
@@ -125,8 +127,15 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     "desktop:cloud-status": () => credentials.status(),
     "desktop:cloud-save": (key) => credentials.save(key),
     "desktop:cloud-clear": () => credentials.clear(),
-    "desktop:runtime-start": () => runtime.start(),
+    "desktop:runtime-start": async () => {
+      const result = await runtime.start();
+      if ((result === "started" || result === "already-running") && prefs.localModel) {
+        if (await verifyDesktopModel(prefs.localModel)) setModel(prefs.localModel);
+      }
+      return result;
+    },
     "desktop:runtime-setup": () => openOllamaSetup(),
+    "desktop:diagnostics": async () => (getDiagnostics ? getDiagnostics(prefs) : null),
     "desktop:model-select": async (value) => {
       const request = ++modelRequest;
       if (value !== null && !(await verifyDesktopModel(value))) return false;
@@ -145,7 +154,12 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     "desktop:restart-import": () => {
       if (!imported) return false;
       setImmediate(() => {
-        app.relaunch();
+        const appImage = process.platform === "linux" ? process.env.APPIMAGE : undefined;
+        if (typeof appImage === "string" && path.isAbsolute(appImage) && existsSync(appImage)) {
+          app.relaunch({ execPath: appImage });
+        } else {
+          app.relaunch();
+        }
         app.quit();
       });
       return true;

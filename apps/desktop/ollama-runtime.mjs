@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { access, mkdir, stat } from "node:fs/promises";
 import { constants } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -9,8 +10,15 @@ const origin = "http://127.0.0.1:11434";
 
 async function findInstalledOllama() {
   const local = process.env.LOCALAPPDATA;
-  const candidates = process.platform === "linux" ? ["/usr/bin/ollama", "/usr/local/bin/ollama"]
-    : process.platform === "win32" && local ? [path.join(local, "Programs", "Ollama", "ollama.exe")] : [];
+  const programFiles = process.env.ProgramFiles;
+  const candidates = process.platform === "linux"
+    ? ["/usr/bin/ollama", "/usr/local/bin/ollama", path.join(homedir(), ".local", "bin", "ollama")]
+    : process.platform === "win32"
+      ? [
+          ...(local ? [path.join(local, "Programs", "Ollama", "ollama.exe")] : []),
+          ...(programFiles ? [path.join(programFiles, "Ollama", "ollama.exe")] : []),
+        ]
+      : [];
   for (const candidate of candidates) {
     try {
       if (!(await stat(candidate)).isFile()) continue;
@@ -81,6 +89,17 @@ export function createDesktopRuntime(profile, { verifyLocal, findExecutable = fi
     return "failed";
   }
   return {
+    async inspect() {
+      try {
+        await verifyLocal(AbortSignal.timeout(1500));
+        return { state: "ready", installed: true };
+      } catch {
+        const portFree = await probePort();
+        const installed = Boolean(await findExecutable());
+        if (!portFree) return { state: "cloud-enabled", installed };
+        return { state: installed ? "stopped" : "not-installed", installed };
+      }
+    },
     start() {
       if (starting) return starting;
       if (stopping) return Promise.resolve("failed");

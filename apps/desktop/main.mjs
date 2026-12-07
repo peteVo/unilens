@@ -1,4 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { statfs } from "node:fs/promises";
+import { totalmem } from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -43,25 +45,32 @@ function showMainWindow() {
   window.focus();
 }
 
-function createTray(window) {
-  const language = app.getLocale().split("-")[0];
+function trayLabelsFor(language) {
   const labels = {
     de: ["UniLens öffnen", "Fenster ausblenden", "UniLens beenden"],
     vi: ["Mở UniLens", "Ẩn cửa sổ", "Thoát UniLens"],
   };
-  const [open, hide, quit] = labels[language] ?? ["Open UniLens", "Hide window", "Quit UniLens"];
+  return labels[language] ?? ["Open UniLens", "Hide window", "Quit UniLens"];
+}
+
+function createTray(window, initialLanguage) {
   let tray;
-  try {
-    tray = new Tray(nativeImage.createFromPath(path.join(distDir, "icon-192.png")).resize({ width: 24 }));
-    tray.setToolTip("UniLens");
+  const setLanguage = (language) => {
+    if (!tray || tray.isDestroyed()) return;
+    const [open, hide, quit] = trayLabelsFor(language);
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: open, click: showMainWindow },
       { label: hide, click: () => { if (!window.isDestroyed()) window.hide(); } },
       { type: "separator" },
       { label: quit, click: () => app.quit() },
     ]));
+  };
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(distDir, "icon-192.png")).resize({ width: 24 }));
+    tray.setToolTip("UniLens");
+    setLanguage(initialLanguage);
     tray.on("click", showMainWindow);
-    return tray;
+    return { tray, setLanguage };
   } catch {
     tray?.destroy();
     return null;
@@ -72,7 +81,7 @@ async function start() {
   const profile = app.getPath("userData");
   const { default: api, applyDesktopWorkspaceLimits, createBackup, createDesktopModelTransfers, createManagedFileStore, databaseSizeOrZero, desktopDatabaseName,
     desktopFilesDirName, desktopSecretsName, importLegacyWorkspace,
-    inspectDesktopModels, parseDesktopSecrets, requireLocalOllama, verifyDesktopModel } = await import("./build/api.mjs");
+    inspectDesktopModels, parseDesktopSecrets, requireLocalOllama, testDesktopModel, verifyDesktopModel } = await import("./build/api.mjs");
   const importedDirectory = path.join(profile, "imported-workspace");
   const defaultDirectory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
   const directory = existsSync(path.join(importedDirectory, desktopDatabaseName)) ? importedDirectory : defaultDirectory;
@@ -158,10 +167,38 @@ async function start() {
   };
   window.webContents.on("will-navigate", restrictNavigation);
   window.webContents.on("will-redirect", restrictNavigation);
+  const trayControl = createTray(window, preferences.language);
+  const getDiagnostics = async (currentPrefs) => {
+    const [cloudStatus, runtimeInfo, freeDisk] = await Promise.all([
+      credentials.status().catch(() => ({ available: false })),
+      runtime.inspect().catch(() => ({ state: "not-installed", installed: false })),
+      statfs(profile).then((s) => Math.round(((s.bavail * s.bsize) / 1024 ** 3) * 10) / 10).catch(() => null),
+    ]);
+    return {
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      packaged: app.isPackaged,
+      sandboxEnabled: !app.commandLine.hasSwitch("no-sandbox"),
+      trayAvailable: Boolean(trayControl),
+      keyringAvailable: Boolean(cloudStatus.available),
+      storageGiB: currentPrefs.storageGiB,
+      managedBytes: managedFiles.totalBytes(),
+      databaseBytes: databaseSizeOrZero(database),
+      freeDiskGiB: freeDisk,
+      memoryGiB: Math.round((totalmem() / 1024 ** 3) * 10) / 10,
+      ollamaState: runtimeInfo.state,
+    };
+  };
   const closeControls = registerDesktopControls({ ipcMain, dialog, app, window, server, db, managedFiles, applyDesktopWorkspaceLimits, backups, profile,
-    importedDirectory, migrationsDir, preferences, importLegacyWorkspace, inspectDesktopModels, verifyDesktopModel, setModel, modelTransfers,
-    credentials, runtime, openOllamaSetup: () => shell.openExternal("https://ollama.com/download") });
-  const tray = createTray(window);
+    importedDirectory, migrationsDir, preferences, importLegacyWorkspace,
+    inspectDesktopModels: async () => inspectDesktopModels(undefined, {
+      storageDirectory: profile,
+      runtimeState: (await runtime.inspect()).state,
+    }),
+    verifyDesktopModel, testDesktopModel, setModel, modelTransfers,
+    credentials, runtime, getDiagnostics,
+    onLanguageChange: (language) => trayControl?.setLanguage(language),
+    openOllamaSetup: () => shell.openExternal("https://ollama.com/download") });
   let shuttingDown = false;
   let drained = false;
   app.on("before-quit", (event) => {
@@ -169,7 +206,7 @@ async function start() {
     event.preventDefault();
     if (shuttingDown) return;
     shuttingDown = true;
-    tray?.destroy();
+    trayControl?.tray?.destroy();
     void Promise.allSettled([closeControls(), backups.stop(), server.close(), modelTransfers.stop(), credentials.stop(), runtime.stop()]).then(() => {
       try {
         db.close();

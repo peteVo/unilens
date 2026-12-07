@@ -1,11 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Preferences } from "../../../packages/core/index";
-import type { DesktopModelStatus, DesktopModelTransfer } from "../../desktop/local-models";
+import type { DesktopModelStatus, DesktopModelTestResult, DesktopModelTransfer, DesktopRuntimeState } from "../../desktop/local-models";
 import type { DesktopCloudStatus } from "./DesktopCloud";
-import { useText } from "./text";
+import { useLocale, useText } from "./text";
 
 type Language = Preferences["language"];
 export type DesktopProfile = { firstRun: boolean; language: Language; storageGiB: number; localModel: string | null };
+export type DesktopDiagnosticsInfo = {
+  appVersion: string;
+  platform: string;
+  packaged: boolean;
+  sandboxEnabled: boolean;
+  trayAvailable: boolean;
+  keyringAvailable: boolean;
+  storageGiB: number;
+  managedBytes: number;
+  databaseBytes: number;
+  freeDiskGiB: number | null;
+  memoryGiB: number;
+  ollamaState: DesktopRuntimeState;
+};
 type ImportResult = "busy" | "cancelled" | "failed" | "occupied" | "ready";
 
 declare global {
@@ -19,6 +33,7 @@ declare global {
       importBackup(): Promise<ImportResult>;
       restartAfterImport(): Promise<boolean>;
       modelStatus(): Promise<DesktopModelStatus>;
+      testModel(name: string): Promise<DesktopModelTestResult>;
       selectModel(name: string | null): Promise<boolean>;
       modelTransfer(): Promise<DesktopModelTransfer | null>;
       downloadModel(name: string): Promise<boolean>;
@@ -29,6 +44,7 @@ declare global {
       clearCloudKey(): Promise<boolean>;
       startLocalRuntime(): Promise<"started" | "already-running" | "not-installed" | "failed">;
       openOllamaSetup(): Promise<void>;
+      diagnostics(): Promise<DesktopDiagnosticsInfo | null>;
     };
   }
 }
@@ -135,6 +151,63 @@ export function DesktopStorage({ profile, onProfile }: {
           .catch(() => setStatus("The local backup could not be verified.")).finally(() => setBusy(false));
       }}>{tx("Back up now")}</button>
       {status && <p role="status">{tx(status)}</p>}
+    </section>
+  );
+}
+
+export function DesktopDiagnostics() {
+  const tx = useText();
+  const formatter = new Intl.NumberFormat(useLocale(), { maximumFractionDigits: 1 });
+  const bridge = window.uniLensDesktop;
+  const [info, setInfo] = useState<DesktopDiagnosticsInfo | null>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const refresh = async () => {
+    if (!bridge) return;
+    setBusy(true);
+    setError("");
+    try {
+      setInfo(await bridge.diagnostics());
+    } catch {
+      setError("Diagnostics unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (!bridge) return;
+    let active = true;
+    void bridge.diagnostics().then((result) => {
+      if (active) setInfo(result);
+    }).catch(() => {
+      if (active) setError("Diagnostics unavailable.");
+    });
+    return () => { active = false; };
+  }, [bridge]);
+  if (!bridge) return null;
+  const usedMB = info ? formatter.format((info.managedBytes + info.databaseBytes) / (1024 * 1024)) : null;
+  const ollamaLabel = info?.ollamaState === "ready"
+    ? "Local AI runtime ready (cloud disabled)"
+    : info?.ollamaState === "stopped"
+      ? "Ollama installed and stopped"
+      : info?.ollamaState === "cloud-enabled"
+        ? "Ollama running with cloud enabled — blocked for privacy"
+        : "Ollama not installed (optional)";
+  return (
+    <section aria-labelledby="desktop-diagnostics-title">
+      <h2 id="desktop-diagnostics-title">{tx("Desktop diagnostics")}</h2>
+      {info && (
+        <ul className="small muted">
+          <li>{tx("Version {0} · {1}", info.appVersion, info.platform)} · {info.sandboxEnabled ? tx("Sandbox active") : <span className="warning-text">{tx("Sandbox disabled. Reinstall a verified UniLens package.")}</span>}</li>
+          {usedMB !== null && <li>{tx("{0} MB used of {1} GiB limit", usedMB, info.storageGiB)}</li>}
+          {info.freeDiskGiB !== null && <li>{tx("{0} GiB free on workspace volume", formatter.format(info.freeDiskGiB))}</li>}
+          <li>{info.keyringAvailable ? tx("OS keyring available") : tx("OS keyring unavailable. Unlock GNOME Keyring or KWallet to store optional cloud keys.")}</li>
+          <li>{info.trayAvailable ? tx("System tray available") : tx("System tray unavailable in this desktop session. Use the main window.")}</li>
+          <li>{tx(ollamaLabel)}</li>
+        </ul>
+      )}
+      <button type="button" className="secondary" disabled={busy} onClick={() => void refresh()}>{tx("Refresh diagnostics")}</button>
+      {error && <p role="status" className="warning-text">{tx(error)}</p>}
     </section>
   );
 }

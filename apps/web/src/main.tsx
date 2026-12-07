@@ -57,7 +57,7 @@ import { SearchResults } from "./SearchResults";
 import { ReminderSettings } from "./ReminderSettings";
 import { useReminders } from "./reminders";
 import { MaterialDates } from "./MaterialDates";
-import { DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
+import { DesktopDiagnostics, DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { DesktopModels } from "./DesktopModels";
 import { DesktopCloud } from "./DesktopCloud";
 import type { LibraryCitation } from "./Library";
@@ -1574,7 +1574,10 @@ function App() {
                           location.hostname,
                         ) && <LocalStatus />}
                       {!isDemo && desktopProfile && (
-                        <DesktopStorage profile={desktopProfile} onProfile={setDesktopProfile} />
+                        <>
+                          <DesktopStorage profile={desktopProfile} onProfile={setDesktopProfile} />
+                          <DesktopDiagnostics />
+                        </>
                       )}
                       <ReminderSettings
                         email={email}

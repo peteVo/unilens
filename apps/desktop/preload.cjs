@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("uniLensDesktop", Object.freeze({
   importBackup: () => ipcRenderer.invoke("desktop:import"),
   restartAfterImport: () => ipcRenderer.invoke("desktop:restart-import"),
   modelStatus: () => ipcRenderer.invoke("desktop:model-status"),
+  testModel: (name) => ipcRenderer.invoke("desktop:model-test", name),
   selectModel: (name) => ipcRenderer.invoke("desktop:model-select", name),
   modelTransfer: () => ipcRenderer.invoke("desktop:model-transfer"),
   downloadModel: (name) => ipcRenderer.invoke("desktop:model-download", name),
@@ -20,4 +21,5 @@ contextBridge.exposeInMainWorld("uniLensDesktop", Object.freeze({
   clearCloudKey: () => ipcRenderer.invoke("desktop:cloud-clear"),
   startLocalRuntime: () => ipcRenderer.invoke("desktop:runtime-start"),
   openOllamaSetup: () => ipcRenderer.invoke("desktop:runtime-setup"),
+  diagnostics: () => ipcRenderer.invoke("desktop:diagnostics"),
 }));

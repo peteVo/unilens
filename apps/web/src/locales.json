@@ -4361,5 +4361,125 @@
   "Loading view…": {
     "de": "Ansicht wird geladen…",
     "vi": "Đang tải chế độ xem…"
+  },
+  "Desktop diagnostics": {
+    "de": "Desktop-Diagnose",
+    "vi": "Chẩn đoán ứng dụng máy tính"
+  },
+  "Refresh diagnostics": {
+    "de": "Diagnose aktualisieren",
+    "vi": "Làm mới chẩn đoán"
+  },
+  "Diagnostics unavailable.": {
+    "de": "Diagnose nicht verfügbar.",
+    "vi": "Không thể tải thông tin chẩn đoán."
+  },
+  "Version {0} · {1}": {
+    "de": "Version {0} · {1}",
+    "vi": "Phiên bản {0} · {1}"
+  },
+  "Sandbox active": {
+    "de": "Sandbox aktiv",
+    "vi": "Sandbox đang bật"
+  },
+  "Sandbox disabled. Reinstall a verified UniLens package.": {
+    "de": "Sandbox deaktiviert. Installiere ein verifiziertes UniLens-Paket neu.",
+    "vi": "Sandbox đang tắt. Hãy cài đặt lại gói UniLens đã xác minh."
+  },
+  "{0} MB used of {1} GiB limit": {
+    "de": "{0} MB von {1} GiB Limit belegt",
+    "vi": "Đã dùng {0} MB trong giới hạn {1} GiB"
+  },
+  "{0} GiB free on workspace volume": {
+    "de": "{0} GiB auf dem Arbeitsbereichs-Laufwerk frei",
+    "vi": "Còn trống {0} GiB trên ổ lưu trữ"
+  },
+  "OS keyring available": {
+    "de": "System-Schlüsselbund verfügbar",
+    "vi": "Kho khóa hệ điều hành khả dụng"
+  },
+  "OS keyring unavailable. Unlock GNOME Keyring or KWallet to store optional cloud keys.": {
+    "de": "System-Schlüsselbund nicht verfügbar. Entsperre GNOME Keyring oder KWallet für optionale Cloud-Schlüssel.",
+    "vi": "Kho khóa hệ điều hành không khả dụng. Hãy mở khóa GNOME Keyring hoặc KWallet để lưu khóa đám mây tùy chọn."
+  },
+  "System tray available": {
+    "de": "System-Tray verfügbar",
+    "vi": "Khay hệ thống khả dụng"
+  },
+  "System tray unavailable in this desktop session. Use the main window.": {
+    "de": "System-Tray in dieser Desktop-Sitzung nicht verfügbar. Nutze das Hauptfenster.",
+    "vi": "Khay hệ thống không khả dụng trong phiên làm việc này. Hãy dùng cửa sổ chính."
+  },
+  "Local AI runtime ready (cloud disabled)": {
+    "de": "Lokale KI-Laufzeit bereit (Cloud deaktiviert)",
+    "vi": "Môi trường AI cục bộ sẵn sàng (đã tắt đám mây)"
+  },
+  "Ollama installed and stopped": {
+    "de": "Ollama installiert und gestoppt",
+    "vi": "Đã cài Ollama và đang dừng"
+  },
+  "Ollama running with cloud enabled — blocked for privacy": {
+    "de": "Ollama läuft mit aktivierter Cloud — aus Datenschutzgründen blockiert",
+    "vi": "Ollama đang chạy với tính năng đám mây — bị chặn để bảo vệ quyền riêng tư"
+  },
+  "Ollama not installed (optional)": {
+    "de": "Ollama nicht installiert (optional)",
+    "vi": "Chưa cài đặt Ollama (tùy chọn)"
+  },
+  "Local AI test failed. Verify Ollama is running with cloud disabled.": {
+    "de": "Test der lokalen KI fehlgeschlagen. Prüfe, ob Ollama ohne Cloud-Funktionen läuft.",
+    "vi": "Kiểm tra AI cục bộ thất bại. Hãy xác minh Ollama đang chạy ở chế độ tắt đám mây."
+  },
+  "Local AI verified in {0} ms: {1}": {
+    "de": "Lokale KI in {0} ms überprüft: {1}",
+    "vi": "AI cục bộ đã xác minh trong {0} ms: {1}"
+  },
+  "Test local AI": {
+    "de": "Lokale KI testen",
+    "vi": "Thử AI cục bộ"
+  },
+  "Testing local AI…": {
+    "de": "Lokale KI wird getestet…",
+    "vi": "Đang thử AI cục bộ…"
+  },
+  "Ollama is not installed. It is optional; your offline workspace works without it.": {
+    "de": "Ollama ist nicht installiert. Es ist optional; dein Offline-Arbeitsbereich funktioniert auch ohne.",
+    "vi": "Chưa cài đặt Ollama. Đây là thành phần tùy chọn; không gian làm việc ngoại tuyến vẫn hoạt động bình thường."
+  },
+  "Ollama is installed locally and stopped. Start it with cloud features disabled.": {
+    "de": "Ollama ist lokal installiert und gestoppt. Starte es ohne Cloud-Funktionen.",
+    "vi": "Ollama đã được cài đặt cục bộ và đang dừng. Hãy khởi động với chế độ tắt đám mây."
+  },
+  "An Ollama service is running with cloud features enabled or unavailable. Stop it and start the local cloud-disabled runtime.": {
+    "de": "Ein Ollama-Dienst läuft mit aktivierten Cloud-Funktionen oder ist nicht erreichbar. Stoppe ihn und starte die lokale Laufzeit ohne Cloud.",
+    "vi": "Một dịch vụ Ollama đang chạy với tính năng đám mây hoặc không phản hồi. Hãy dừng nó và khởi động môi trường cục bộ tắt đám mây."
+  },
+  "Available disk space: {0} GiB": {
+    "de": "Verfügbarer Speicherplatz: {0} GiB",
+    "vi": "Dung lượng trống: {0} GiB"
+  },
+  "Recommended for this computer": {
+    "de": "Für diesen Computer empfohlen",
+    "vi": "Khuyên dùng cho máy tính này"
+  },
+  "Not enough free disk space on the workspace volume.": {
+    "de": "Nicht genügend freier Speicherplatz auf dem Arbeitsbereichs-Laufwerk.",
+    "vi": "Không đủ dung lượng trống trên ổ lưu trữ."
+  },
+  "Retry {0}": {
+    "de": "{0} erneut versuchen",
+    "vi": "Thử lại {0}"
+  },
+  "Download failed due to insufficient disk space on the workspace volume.": {
+    "de": "Download wegen unzureichendem Speicherplatz auf dem Arbeitsbereichs-Laufwerk fehlgeschlagen.",
+    "vi": "Tải xuống thất bại do không đủ dung lượng trống trên ổ lưu trữ."
+  },
+  "The model manifest did not match the reviewed checksum.": {
+    "de": "Das Modell-Manifest stimmt nicht mit der geprüften Prüfsumme überein.",
+    "vi": "Tệp kê khai mô hình không khớp với mã kiểm tra đã duyệt."
+  },
+  "Local Ollama with cloud features disabled is not responding.": {
+    "de": "Lokales Ollama ohne Cloud-Funktionen antwortet nicht.",
+    "vi": "Ollama cục bộ ở chế độ tắt đám mây không phản hồi."
   }
 }

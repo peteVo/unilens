@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, expect, test, vi } from "vitest";
-import { createDesktopModelTransfers, inspectDesktopModels, verifyDesktopModel } from "../apps/desktop/local-models";
+import { createDesktopModelTransfers, inspectDesktopModels, testDesktopModel, verifyDesktopModel } from "../apps/desktop/local-models";
 
 const tag = {
   name: "qwen2.5:1.5b", size: 986061892,
@@ -21,11 +21,21 @@ test("lists only reviewed local models, verifies the full manifest and shows the
     return Response.json({ models: [tag, { ...tag, name: "qwen3:4b-instruct" }, { ...tag, name: "unknown" }] });
   });
   vi.stubGlobal("fetch", fixture);
-  const status = await inspectDesktopModels(6 * 1024 ** 3);
-  expect(status).toMatchObject({ localRuntimeReady: true, memoryGiB: 6, models: [
-    { name: "qwen2.5:1.5b", state: "verified", enoughMemory: true },
-    { name: "qwen3:4b-instruct", state: "unverified", enoughMemory: false },
-  ] });
+  const status = await inspectDesktopModels(6 * 1024 ** 3, {
+    storageDirectory: "synthetic-profile",
+    freeBytes: async () => 10 * 1024 ** 3,
+  });
+  expect(status).toMatchObject({
+    localRuntimeReady: true,
+    runtimeState: "ready",
+    memoryGiB: 6,
+    freeDiskGiB: 10,
+    recommendedModel: "qwen2.5:1.5b",
+    models: [
+      { name: "qwen2.5:1.5b", state: "verified", enoughMemory: true, enoughDisk: true, recommended: true },
+      { name: "qwen3:4b-instruct", state: "unverified", enoughMemory: false, enoughDisk: true, recommended: false },
+    ],
+  });
   expect(fixture).toHaveBeenCalledTimes(2);
 });
 
@@ -95,8 +105,53 @@ test("stops a cancelled transfer and rejects a changed manifest before a retry s
     cancelFixture = false;
     expect(job.start(tag.name)).toBe(true);
     await expect.poll(() => job.status()?.status).toBe("failed");
+    expect(job.status()?.errorCode).toBe("manifest-mismatch");
     expect(pullCalls).toBe(1);
   } finally {
     await job.stop();
   }
+});
+
+test("recommends the largest model fitting RAM, reports disk-space errors, and verifies live local AI replies", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 503 })));
+  const highMem = await inspectDesktopModels(16 * 1024 ** 3, {
+    storageDirectory: "synthetic-profile",
+    runtimeState: "not-installed",
+    freeBytes: async () => 1.5 * 1024 ** 3,
+  });
+  expect(highMem.runtimeState).toBe("not-installed");
+  expect(highMem.recommendedModel).toBe("qwen3:4b-instruct");
+  expect(highMem.models.every((m) => !m.enoughDisk)).toBe(true);
+  const lowMem = await inspectDesktopModels(2 * 1024 ** 3, { runtimeState: "stopped" });
+  expect(lowMem.runtimeState).toBe("stopped");
+  expect(lowMem.recommendedModel).toBeNull();
+
+  // Disk-space transfer failure code.
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    expect(url).toBe(origin + "/api/status");
+    return Response.json({ cloud: { disabled: true } });
+  }));
+  const smallDisk = createDesktopModelTransfers("synthetic-profile", { freeBytes: async () => 500 * 1024 ** 2 });
+  try {
+    expect(smallDisk.start(tag.name)).toBe(true);
+    await expect.poll(() => smallDisk.status()?.status).toBe("failed");
+    expect(smallDisk.status()?.errorCode).toBe("disk-space");
+  } finally {
+    await smallDisk.stop();
+  }
+
+  // testDesktopModel rejects unverified/unknown and succeeds on verified cloud-disabled chat.
+  expect(await testDesktopModel("unknown/model")).toEqual({ ok: false, reason: "unverified" });
+  let chatReply = "OK";
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    expect(init?.redirect).toBe("manual");
+    if (url === origin + "/api/status") return Response.json({ cloud: { disabled: true } });
+    if (url === origin + "/api/tags") return Response.json({ models: [tag] });
+    expect(url).toBe(origin + "/api/chat");
+    return Response.json({ message: { content: chatReply } });
+  }));
+  const okResult = await testDesktopModel(tag.name);
+  expect(okResult).toMatchObject({ ok: true, model: tag.name, sample: "OK" });
+  chatReply = "   ";
+  expect(await testDesktopModel(tag.name)).toEqual({ ok: false, reason: "inference-failed" });
 });

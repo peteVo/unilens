@@ -13,8 +13,18 @@ export function DesktopModels({ profile, onProfile }: {
   const [inventory, setInventory] = useState<DesktopModelStatus>();
   const [transfer, setTransfer] = useState<DesktopModelTransfer | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState("");
+  const [testOutput, setTestOutput] = useState<{ latencyMs: number; sample: string } | null>(null);
   const transferStatus = transfer?.status;
+  useEffect(() => {
+    if (!bridge) return;
+    let active = true;
+    void bridge.modelStatus().then((current) => {
+      if (active) setInventory(current);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [bridge]);
   useEffect(() => {
     if (!bridge) return;
     let active = true;
@@ -107,7 +117,41 @@ export function DesktopModels({ profile, onProfile }: {
       setBusy(false);
     }
   };
+  const testSelectedModel = async () => {
+    if (!profile.localModel) return;
+    setTesting(true);
+    setTestOutput(null);
+    setNotice("Testing local AI…");
+    try {
+      const result = await bridge.testModel(profile.localModel);
+      if (result.ok) {
+        setNotice("");
+        setTestOutput({ latencyMs: result.latencyMs, sample: result.sample });
+      } else {
+        setNotice("Local AI test failed. Verify Ollama is running with cloud disabled.");
+      }
+    } catch {
+      setNotice("Local AI test failed. Verify Ollama is running with cloud disabled.");
+    } finally {
+      setTesting(false);
+    }
+  };
   const transferring = transferStatus === "working";
+  const runtimeState = inventory?.runtimeState;
+  const runtimeMessage = runtimeState === "not-installed"
+    ? "Ollama is not installed. It is optional; your offline workspace works without it."
+    : runtimeState === "cloud-enabled"
+      ? "An Ollama service is running with cloud features enabled or unavailable. Stop it and start the local cloud-disabled runtime."
+      : runtimeState === "stopped"
+        ? "Ollama is installed locally and stopped. Start it with cloud features disabled."
+        : "Start local Ollama with cloud features disabled, then check again.";
+  const transferFailureMessage = transfer?.errorCode === "disk-space"
+    ? "Download failed due to insufficient disk space on the workspace volume."
+    : transfer?.errorCode === "manifest-mismatch"
+      ? "The model manifest did not match the reviewed checksum."
+      : transfer?.errorCode === "runtime-unavailable"
+        ? "Local Ollama with cloud features disabled is not responding."
+        : "The model download could not be verified. Check Ollama and available disk space.";
 
   return (
     <section aria-labelledby="desktop-models-title">
@@ -116,33 +160,49 @@ export function DesktopModels({ profile, onProfile }: {
         ? tx("Selected local model: {0}", profile.localModel)
         : tx("Local AI is off. Your workspace works offline without it.")}</p>
       <div className="form-actions">
-        <button type="button" className="secondary" disabled={busy} onClick={() => void checkModels()}>{tx("Check installed models")}</button>
-        {profile.localModel && <button type="button" className="secondary" disabled={busy} onClick={() => void select(null)}>{tx("Turn off local AI")}</button>}
+        <button type="button" className="secondary" disabled={busy || testing} onClick={() => void checkModels()}>{tx("Check installed models")}</button>
+        {profile.localModel && (
+          <>
+            <button type="button" className="secondary" disabled={busy || testing} onClick={() => void testSelectedModel()}>{tx("Test local AI")}</button>
+            <button type="button" className="secondary" disabled={busy || testing} onClick={() => void select(null)}>{tx("Turn off local AI")}</button>
+          </>
+        )}
         {inventory?.localRuntimeReady === false && <>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void startRuntime()}>{tx("Start installed Ollama")}</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => {
-            void bridge.openOllamaSetup().catch(() => setNotice("The Ollama setup page could not be opened."));
-          }}>{tx("Open official Ollama setup")}</button>
+          {runtimeState !== "not-installed" && (
+            <button type="button" className="secondary" disabled={busy} onClick={() => void startRuntime()}>{tx("Start installed Ollama")}</button>
+          )}
+          {runtimeState !== "stopped" && (
+            <button type="button" className="secondary" disabled={busy} onClick={() => {
+              void bridge.openOllamaSetup().catch(() => setNotice("The Ollama setup page could not be opened."));
+            }}>{tx("Open official Ollama setup")}</button>
+          )}
         </>}
       </div>
       {inventory && (inventory.localRuntimeReady ? (
         <>
           <p>{tx("Installed memory: {0} GiB", formatter.format(inventory.memoryGiB))}</p>
+          {inventory.freeDiskGiB !== null && <p className="small muted">{tx("Available disk space: {0} GiB", formatter.format(inventory.freeDiskGiB))}</p>}
           <p className="small muted">{tx("Downloads contact the Ollama registry and use the space shown for each model.")}</p>
           <ul>
             {inventory.models.map((model) => {
               const state = model.state === "verified" ? "Verified" : model.state === "unverified" ? "Unverified model" : "Model not installed";
+              const isCancelled = transfer?.name === model.name && transfer.status === "cancelled";
+              const isFailed = transfer?.name === model.name && transfer.status === "failed";
               return <li key={model.name}>
-                <strong>{model.name}</strong>
+                <strong>{model.name}</strong>{model.recommended && <> · <span className="small">{tx("Recommended for this computer")}</span></>}
                 <p className="small muted">{tx("{0} GB · {1} · requires {2} GiB RAM", formatter.format(model.bytes / 1e9), model.license, model.minimumRamGiB)}</p>
-                <p className="small">{tx(state)}{!model.enoughMemory && <> · {tx("This computer has too little RAM for this model.")}</>}</p>
+                <p className="small">
+                  {tx(state)}
+                  {!model.enoughMemory && <> · {tx("This computer has too little RAM for this model.")}</>}
+                  {model.state === "missing" && !model.enoughDisk && <> · {tx("Not enough free disk space on the workspace volume.")}</>}
+                </p>
                 <div className="form-actions">
                   {model.state === "verified" && model.enoughMemory && profile.localModel !== model.name && (
                     <button type="button" className="secondary" disabled={busy || transferring} onClick={() => void select(model.name)}>{tx("Use {0}", model.name)}</button>
                   )}
-                  {model.state === "missing" && model.enoughMemory && (
+                  {model.state === "missing" && model.enoughMemory && model.enoughDisk && (
                     <button type="button" className="secondary" disabled={busy || transferring} onClick={() => void download(model.name)}>
-                      {transfer?.name === model.name && transfer.status === "cancelled" ? tx("Resume {0}", model.name) : tx("Download {0}", model.name)}
+                      {isCancelled ? tx("Resume {0}", model.name) : isFailed ? tx("Retry {0}", model.name) : tx("Download {0}", model.name)}
                     </button>
                   )}
                   {model.state === "verified" && profile.localModel !== model.name && (
@@ -153,7 +213,7 @@ export function DesktopModels({ profile, onProfile }: {
             })}
           </ul>
         </>
-      ) : <p role="status">{tx("Start local Ollama with cloud features disabled, then check again.")}</p>)}
+      ) : <p role="status">{tx(runtimeMessage)}</p>)}
       {transfer && transferring && (
         <div>
           <label>
@@ -167,7 +227,8 @@ export function DesktopModels({ profile, onProfile }: {
       )}
       {transferStatus === "complete" && <p role="status">{tx("Model download verified.")}</p>}
       {transferStatus === "cancelled" && <p role="status">{tx("Model download cancelled. You can resume it later.")}</p>}
-      {transferStatus === "failed" && <p role="status">{tx("The model download could not be verified. Check Ollama and available disk space.")}</p>}
+      {transferStatus === "failed" && <p role="status">{tx(transferFailureMessage)}</p>}
+      {testOutput && <p role="status">{tx("Local AI verified in {0} ms: {1}", testOutput.latencyMs, testOutput.sample)}</p>}
       {notice && <p role="status">{tx(notice)}</p>}
     </section>
   );

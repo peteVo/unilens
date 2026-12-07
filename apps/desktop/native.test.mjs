@@ -189,6 +189,7 @@ test("cloud credentials refuse the Linux fallback, persist only mock ciphertext 
 test("the runtime launcher leaves existing services alone and owns only the restricted child it starts", async () => {
   const profile = await mkdtemp(path.join(os.tmpdir(), "unilens-runtime-check-"));
   let free = false;
+  let verifyPasses = false;
   let starts = 0;
   let exits = 0;
   const mockChild = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null });
@@ -199,7 +200,7 @@ test("the runtime launcher leaves existing services alone and owns only the rest
   };
   const executable = path.join(profile, "fixture-ollama");
   const runtime = createDesktopRuntime(profile, {
-    verifyLocal: async () => {},
+    verifyLocal: async () => { if (!verifyPasses) throw new Error("cloud enabled"); },
     findExecutable: async () => executable,
     probePort: async () => free,
     spawnChild(command, args, options) {
@@ -215,11 +216,15 @@ test("the runtime launcher leaves existing services alone and owns only the rest
     },
   });
   try {
+    assert.deepEqual(await runtime.inspect(), { state: "cloud-enabled", installed: true });
     assert.equal(await runtime.start(), "already-running");
     assert.equal(starts, 0);
     free = true;
+    assert.deepEqual(await runtime.inspect(), { state: "stopped", installed: true });
+    verifyPasses = true;
     assert.deepEqual(await Promise.all([runtime.start(), runtime.start()]), ["started", "started"]);
     assert.equal(starts, 1);
+    assert.deepEqual(await runtime.inspect(), { state: "ready", installed: true });
     await runtime.stop();
     assert.equal(exits, 1);
   } finally {
@@ -240,15 +245,21 @@ test("desktop storage-limit control updates limits, preserves concurrent prefs a
   let appliedGiB = 2;
   let failApply = false;
   let onApplyStart;
+  let activeModel = null;
+  const languageUpdates = [];
+  const relaunchCalls = [];
   const close = registerDesktopControls({
     ipcMain: {
       handle: (channel, fn) => handlers.set(channel, fn),
       removeHandler: (channel) => handlers.delete(channel),
     },
-    dialog: {},
-    app: {},
+    dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(profile, "backup")] }) },
+    app: {
+      relaunch: (options) => relaunchCalls.push(options ?? null),
+      quit: () => {},
+    },
     window: { isDestroyed: () => false, webContents },
-    server: { origin },
+    server: { origin, pauseWrites: async () => () => {} },
     db: {
       prepare: () => ({ first: async () => ({ present: 1 }) }),
       setStorageLimit(bytes) { dbLimit = bytes; },
@@ -269,7 +280,13 @@ test("desktop storage-limit control updates limits, preserves concurrent prefs a
     profile,
     importedDirectory: path.join(profile, "imported"),
     migrationsDir,
-    preferences: { language: "en", storageGiB: 2, localModel: null },
+    preferences: { language: "en", storageGiB: 2, localModel: "qwen2.5:1.5b" },
+    verifyDesktopModel: async (name) => name === "qwen2.5:1.5b",
+    setModel: (name) => { activeModel = name; },
+    runtime: { start: async () => "started" },
+    onLanguageChange: (language) => languageUpdates.push(language),
+    getDiagnostics: async (currentPrefs) => ({ storageGiB: currentPrefs.storageGiB, sandboxEnabled: true }),
+    testDesktopModel: async (name) => ({ ok: true, model: name, latencyMs: 12, sample: "OK" }),
   });
   try {
     // Reject invalid quota values cleanly.
@@ -290,7 +307,7 @@ test("desktop storage-limit control updates limits, preserves concurrent prefs a
     assert.equal(appliedGiB, 4);
     assert.equal(managedLimit, 4 * 1024 ** 3);
     assert.equal(dbLimit, 4 * 1024 ** 3 - 512 * 1024 ** 2);
-    assert.deepEqual(readDesktopPreferences(profile, "en"), { language: "de", storageGiB: 4, localModel: null });
+    assert.deepEqual(readDesktopPreferences(profile, "en"), { language: "de", storageGiB: 4, localModel: "qwen2.5:1.5b" });
 
     // Failure during applyDesktopWorkspaceLimits rolls back managedFiles, db, and appliedGiB.
     onApplyStart = undefined;
@@ -299,6 +316,20 @@ test("desktop storage-limit control updates limits, preserves concurrent prefs a
     assert.equal(managedLimit, 4 * 1024 ** 3);
     assert.equal(dbLimit, 4 * 1024 ** 3 - 512 * 1024 ** 2);
     assert.equal(readDesktopPreferences(profile, "en").storageGiB, 4);
+
+    // Diagnostics reflects live storageGiB, language notifies tray callback, and model-test delegates cleanly.
+    assert.deepEqual(languageUpdates, ["de"]);
+    assert.deepEqual(await handlers.get("desktop:diagnostics")(event), { storageGiB: 4, sandboxEnabled: true });
+    assert.deepEqual(await handlers.get("desktop:model-test")(event, "qwen2.5:1.5b"), {
+      ok: true, model: "qwen2.5:1.5b", latencyMs: 12, sample: "OK",
+    });
+    assert.equal(await handlers.get("desktop:restart-import")(event), false);
+    assert.equal(relaunchCalls.length, 0);
+
+    // Delayed Ollama start re-syncs saved localModel binding.
+    assert.equal(activeModel, null);
+    assert.equal(await handlers.get("desktop:runtime-start")(event), "started");
+    assert.equal(activeModel, "qwen2.5:1.5b");
   } finally {
     await close();
     await rm(profile, { recursive: true, force: true });
