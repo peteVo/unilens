@@ -30,11 +30,18 @@ jobs:
           candidate="$PWD/apps/desktop/release"
           version="$(node -p "require('./apps/desktop/package.json').version")"
           scratch="$(mktemp -d)"
-          mkdir "$scratch/appimage" "$scratch/deb"
+          mkdir "$scratch/appimage"
+          sudo apt-get update
+          sudo apt-get install -y "$candidate/unilens-desktop_${version}_amd64.deb"
+          xvfb-run -a node apps/desktop/smoke.mjs "/opt/UniLens/unilens" | tee "$candidate/smoke-linux-deb.json"
+          sudo apt-get remove -y unilens-desktop
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           (cd "$scratch/appimage" && "$candidate/UniLens-$version.AppImage" --appimage-extract >/dev/null)
-          dpkg-deb -x "$candidate/unilens-desktop_${version}_amd64.deb" "$scratch/deb"
+          if [ -f "$scratch/appimage/squashfs-root/chrome-sandbox" ]; then
+            sudo chown root:root "$scratch/appimage/squashfs-root/chrome-sandbox"
+            sudo chmod 4755 "$scratch/appimage/squashfs-root/chrome-sandbox"
+          fi
           xvfb-run -a node apps/desktop/smoke.mjs "$scratch/appimage/squashfs-root/unilens" | tee "$candidate/smoke-linux-appimage.json"
-          xvfb-run -a node apps/desktop/smoke.mjs "$scratch/deb/opt/UniLens/unilens" | tee "$candidate/smoke-linux-deb.json"
           pnpm exec tsx scripts/desktop-artifacts.ts "$candidate" "$GITHUB_SHA" linux-appimage-x64,linux-deb-x64 --manifest desktop-candidate-linux.json --checksums SHA256SUMS-linux
           cat "$candidate/SHA256SUMS-linux"
       - name: Upload Linux candidate installers
