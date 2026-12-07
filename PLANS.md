@@ -28,7 +28,6 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M26 | Implementation complete, external audit pending — threat model, license inventory & fault-injection suite done; independent external audit open |
 | M27 | Implementation complete, publication gated — Quickstart, Privacy Policy, Release Checklist, Changelog, issue templates & README links done; root LICENSE & publication owner-gated |
 | M28 | Acceptance remains open — local defects and integration gaps reopened in M29–M35; external publication gates tracked separately |
-
 | M29 | In progress — known Windows and Ubuntu CI regressions; defect inventory and graphical tests |
 | M30 | Pending — build/test latest installable artifacts and CI downloads |
 | M31 | Pending — zero-command graphical onboarding and optional AI runtime setup |
