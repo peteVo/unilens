@@ -30,7 +30,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M28 | Acceptance remains open — local defects and integration gaps reopened in M29–M35; external publication gates tracked separately |
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
-| M31 | Pending — zero-command graphical onboarding and optional AI runtime setup |
+| M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
 | M32 | Pending — complete connector-to-workspace and private device access workflows |
 | M33 | Pending — trusted updates, migration and recovery |
 | M34 | Pending — usability, real AI evaluation, security and performance |
@@ -426,3 +426,15 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
   - `unilens-candidate-manifest` (1,793 bytes): merged 4-target `desktop-candidate.json`, `SHA256SUMS`, and `smoke-*.json` evidence.
 - **Scope note.** Closes **D006** for unsigned CI candidates; clean physical Windows/Linux VM & hardware checks and production signing/release publication remain tracked in M28/M33/M34.
 - **Next.** Begin M31 (D011): zero-command graphical onboarding and optional AI runtime setup.
+
+### 2026-12-07 · M31 — Zero-command graphical onboarding, diagnostics & optional AI runtime setup
+
+- **Commit & CI.** Integrated `f9ffeb51d1b2fbecbb78119622b2d2a9e2f85a54` (`M31: add desktop diagnostics, tray language sync, AppImage relaunch and local AI self-test`). [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) passed on `ubuntu-latest` (3m23s) and `windows-latest` (4m33s), and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392) passed all 3 jobs: `packages (ubuntu-latest)` (2m10s), `packages (windows-latest)` (6m9s), and `manifest` (16s).
+- **Changes & independent review.** Added `runtime.inspect()` (`apps/desktop/ollama-runtime.mjs`), RAM/disk model recommendations, specific transfer `errorCode`s (`disk-space`, `manifest-mismatch`, `runtime-unavailable`, etc.) and `testDesktopModel` (`apps/desktop/local-models.ts`), `desktop:diagnostics`, tray language sync, `APPIMAGE` relaunch, and `desktop:runtime-start` binding re-sync (`apps/desktop/main.mjs`, `desktop-controls.mjs`, `preload.cjs`), `DesktopDiagnostics` and `DesktopModels` UI with EN/DE/VI translations (`DesktopSetup.tsx`, `DesktopModels.tsx`, `locales.json`), and `smoke.mjs` assertions (`Desktop diagnostics`, `Sandbox active`, `Test local AI`). Independent static review by `unilens-reviewer` (`Model: "flash"`) caught delayed-start `LOCAL_AI_MODEL` binding desync and fragile translated-notice detection — both fixed and re-verified.
+- **Updated candidate hashes (`version: 0.2.0`, `commit: f9ffeb51d1b2fbecbb78119622b2d2a9e2f85a54`).**
+  - `UniLens-0.2.0.AppImage` (`82924d515aa158747ade259d69a6a072f522a394b6d59d30f3359d420502d268`; smoke `startupMs: 419`, `pdfMs: 262`)
+  - `unilens-desktop_0.2.0_amd64.deb` (`0a530614a7cb4ff5d741b03d6a01307e7b88c44040632dc8babf97bf7c17af70`; smoke `startupMs: 919`, `pdfMs: 244`)
+  - `UniLens-0.2.0-windows-x64-setup.exe` (`7d76e5cb95de1f7f3fef904127ba300cf6ad92e9cb2843ac7ab3cfa5050435af`; smoke `startupMs: 1689`, `pdfMs: 374`)
+  - `UniLens-0.2.0-windows-x64-portable.exe` (`72a8474a19009dab6e10b0dc4835f3f5f018b1737ef182c912fd8c96ff2f3432`)
+- **Scope note.** Closes **D011** for GUI onboarding, diagnostics, and mocked self-test; real non-mocked local Ollama inference evaluation remains open in M34 where Ollama is installed.
+- **Next.** Begin M32 (D008–D009): connector-to-workspace import and private cross-device access.

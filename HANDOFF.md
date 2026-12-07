@@ -1,6 +1,6 @@
 # UniLens — current handoff
 
-Updated: 2026-12-07. Latest verified code commit: `f58cd584c93bba9d88d0d28c581b3eda2138383d` (M30 complete for unsigned CI candidates: D006 closed for CI candidates), green on [Checks #47831863547](https://github.com/peteVo/unilens/actions/runs/47831863547) and [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356). Verify actual Git state before resuming; preserve any newer work.
+Updated: 2026-12-07. Latest verified code commit: `f9ffeb51d1b2fbecbb78119622b2d2a9e2f85a54` (M31 complete for GUI onboarding, diagnostics, and mocked self-test), green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392). Verify actual Git state before resuming; preserve any newer work.
 
 ## Active goal: Phase III — functional end-user readiness
 
@@ -8,12 +8,13 @@ Owner approved fixing all known reproducible in-scope defects and delivering a g
 
 Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORCHESTRATOR.md), [docs/DEFECTS.md](docs/DEFECTS.md) and relevant Phase III rows in [PLANS.md](PLANS.md). Identify the active harness and verify authorized model configuration.
 
-## Start here: M31 (D011) — Zero-command graphical onboarding and optional AI runtime setup
+## Start here: M32 (D008–D009) — Connector-to-workspace import & private cross-device access
 
-1. **Completed — M29 (`5ba4f5e`, `6fe8877`, `2a54e98`):** Fixed D001–D005, closed D007 with comprehensive M18–M22 graphical E2E (`tests/e2e/phase2-workflows.spec.ts`), and fixed two real UI/API bugs uncovered by the new E2E tests (`D014` `Graph.tsx:157` `/api/graph/` 404; `D015` `ExamPrep.tsx:141,362` quiz-card `explanation` & written-answer `currentTarget` crash). [Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825) passed completely on both `ubuntu-latest` and `windows-latest`.
-2. **Completed — M30 (`6212ff4`, `f58cd58`):** Added `package:win:all` (`apps/desktop/package.json`), multi-target `recordDesktopCandidateTargets` + `mergeDesktopCandidateManifests` (`scripts/desktop-artifacts.ts`, `tests/desktop-release.test.ts`), and updated `.github/workflows/desktop-candidates.yml` to build all 4 targets, test real `.deb` `apt-get` install/smoke/remove, AppImage extracted smoke with sandbox enabled, Windows NSIS install/smoke/uninstall, and portable PE `MZ` header. [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) passed all 3 jobs (`packages (ubuntu-latest)` 2m21s, `packages (windows-latest)` 6m46s, `manifest` 19s) and uploaded `unilens-windows-x64-candidates`, `unilens-linux-x64-candidates`, and `unilens-candidate-manifest` (`SHA256SUMS`, `desktop-candidate.json`, `smoke-*.json`).
-3. **Next safe task — M31 (D011):** Zero-command graphical onboarding and optional AI runtime setup: inspect current desktop onboarding/Ollama wizard (`apps/desktop/`, `apps/web/`), fix any first-run/restart/picker/keyring/tray/diagnostics gaps, ensure ordinary students can install/launch, pick language, create profile or restore backup, import coursework, and either skip AI or use a guided graphical Ollama setup (hardware-compatible model recommendations, license/disk/memory/network disclosures, progress/cancel/retry/removal, cloud-disabled local verification, and real answer test when runtime available) without terminal commands.
-4. **Following tasks:** M32 (connectors & private cross-device access, D008–D009), M33 (trusted updates & recovery, D010), M34 (hardening/SBOM/benchmarks, D012), M35 (truthful user docs & final candidate acceptance, D013).
+1. **Completed — M29 (`5ba4f5e`, `6fe8877`, `2a54e98`):** Fixed D001–D005, closed D007 with comprehensive M18–M22 graphical E2E (`tests/e2e/phase2-workflows.spec.ts`), and fixed two real UI/API bugs uncovered by the new E2E tests (`D014`, `D015`). [Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825) passed on `ubuntu-latest` and `windows-latest`.
+2. **Completed — M30 (`6212ff4`, `f58cd58`):** Added `package:win:all`, 4-target manifest merging (`scripts/desktop-artifacts.ts`), and real DEB `apt-get` + AppImage userns + Windows NSIS install/smoke/uninstall in `.github/workflows/desktop-candidates.yml`.
+3. **Completed — M31 (`f9ffeb5`):** Added `runtime.inspect()` (`apps/desktop/ollama-runtime.mjs`), RAM/disk model recommendations, transfer `errorCode`s and `testDesktopModel` (`apps/desktop/local-models.ts`), live `desktop:diagnostics`, tray language sync, `APPIMAGE` relaunch, and `desktop:runtime-start` binding re-sync (`apps/desktop/main.mjs`, `desktop-controls.mjs`, `preload.cjs`), `DesktopDiagnostics` and `DesktopModels` UI with EN/DE/VI translations (`DesktopSetup.tsx`, `DesktopModels.tsx`, `locales.json`), and `smoke.mjs` checks. Verified green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392). Real non-mocked local Ollama inference evaluation remains open in M34 where Ollama is installed.
+4. **Next safe task — M32 (D008–D009):** Complete user-visible university connector-to-workspace import/sync/dedup/revocation (with synthetic tests and provenance) and reviewed private cross-device HTTPS/pairing UI & client integration without bypassing internal gateway/auth.
+5. **Following tasks:** M33 (trusted updates & recovery, D010), M34 (hardening/SBOM/benchmarks/real AI eval, D012), M35 (truthful user docs & final candidate acceptance, D013).
 
 ## Progress and next sequence
 
@@ -26,10 +27,10 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORC
 | M25–M27 | Bundle optimization, threat model, fault tests and documentation exist; external audit and current product acceptance pending |
 | M28 | Not passed; earlier acceptance carried forward |
 | M29 | Passed (`5ba4f5e`, `6fe8877`, `2a54e98`): D001–D005, D007, D014, D015 closed; green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
-| M30 | Passed (unsigned CI candidates, `6212ff4`, `f58cd58`): 4-target Linux/Windows candidates, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified on [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) |
-| M31 | Next — zero-command graphical onboarding and optional AI runtime setup (D011) |
-| M32–M33 | Connector/device integrations, trusted updates and recovery |
-| M34–M35 | Usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
+| M30 | Passed (unsigned CI candidates, `6212ff4`, `f58cd58`): 4-target Linux/Windows candidates, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified |
+| M31 | Passed (GUI/diagnostics/mocked self-test, `f9ffeb5`): green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392); live Ollama eval deferred to M34 |
+| M32 | Next — complete connector-to-workspace import and private cross-device pairing/transport (D008–D009) |
+| M33–M35 | Trusted updates/recovery, usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
 
 Prior local report (ThinkPad): 217 passed/1 skip (37 files), native parity 68/68, native desktop 8/8, strict TypeScript/Vite/API bundle passed; those local results do not override the hosted regressions. M15 old ignored artifacts at apps/desktop/release/phase2-alpha-699fa3c/ are not proof for current code. Latest entry JS reported 264.28 kB / 79.80 kB gzip, not full installed size/RAM.
 

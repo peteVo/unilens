@@ -1,10 +1,10 @@
 # UniLens — end-user Quickstart
 
-**Current status (7 December 2026): development beta with unsigned CI test candidates.** Current unsigned installer candidates (version `0.2.0`, commit `f58cd58`) are available as workflow artifacts in [Desktop candidates run 47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356). These are **not** a signed public stable release. See [README](../README.md), [known defects](DEFECTS.md), and [handoff](../HANDOFF.md) for exact hashes, verification scope, and open Phase III items.
+**Current status (7 December 2026): development beta with unsigned CI test candidates.** Current unsigned installer candidates (version `0.2.0`, commit `f9ffeb5`) are available as workflow artifacts in [Desktop candidates run 47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392). These are **not** a signed public stable release. See [README](../README.md), [known defects](DEFECTS.md), and [handoff](../HANDOFF.md) for exact hashes, verification scope, and open Phase III items.
 
 ## 1. Download, install and launch
 
-Download the candidate archive and `unilens-candidate-manifest` (`SHA256SUMS` + `desktop-candidate.json`) from [Desktop candidates run 47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) (or the latest verified run listed in [README](../README.md)), and verify the file checksum against `SHA256SUMS`. Candidate artifacts are unsigned test builds, not stable releases.
+Download the candidate archive and `unilens-candidate-manifest` (`SHA256SUMS` + `desktop-candidate.json`) from [Desktop candidates run 47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392) (or the latest verified run listed in [README](../README.md)), and verify the file checksum against `SHA256SUMS`. Candidate artifacts are unsigned test builds, not stable releases.
 
 | System | Candidate filename & graphical installation target |
 |---|---|

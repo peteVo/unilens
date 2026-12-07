@@ -4,20 +4,20 @@
 
 A local-first academic desktop workspace for organizing course materials, reading and translating PDFs, practicing with flashcards and quizzes, asking source-grounded questions and preparing for exams. RWTH Aachen is the first university integration target, not a restriction on who can use the app.
 
-> **Current status — development beta, unsigned desktop candidates available (7 December 2026).** Commit `f58cd58` passes [Checks CI](https://github.com/peteVo/unilens/actions/runs/47831863547) and [Desktop candidates run 47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) across Linux (`AppImage`, `DEB`) and Windows (`NSIS setup EXE`, `portable EXE`) with `SHA256SUMS` and packaged smoke verification. These are **unsigned CI test candidates**, not a signed public stable release. See [current handoff](HANDOFF.md) and [known defects](docs/DEFECTS.md).
+> **Current status — development beta, unsigned desktop candidates available (7 December 2026).** Commit `f9ffeb5` passes [Checks CI](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates run 47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392) across Linux (`AppImage`, `DEB`) and Windows (`NSIS setup EXE`, `portable EXE`) with `SHA256SUMS` and packaged smoke verification (including Desktop diagnostics and local AI self-test). These are **unsigned CI test candidates**, not a signed public stable release. See [current handoff](HANDOFF.md) and [known defects](docs/DEFECTS.md).
 
 ![Earlier UniLens dashboard with synthetic demo data; not a current release screenshot](docs/assets/dashboard.png)
 
 ## Download and install
 
-**Current unsigned desktop test candidates** (version `0.2.0`, commit `f58cd58`) are published as downloadable workflow artifacts on [Desktop candidates run 47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356) (alongside `unilens-candidate-manifest` containing `SHA256SUMS` and `desktop-candidate.json`):
+**Current unsigned desktop test candidates** (version `0.2.0`, commit `f9ffeb5`) are published as downloadable workflow artifacts on [Desktop candidates run 47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392) (alongside `unilens-candidate-manifest` containing `SHA256SUMS` and `desktop-candidate.json`):
 
 | Platform | Candidate artifact & filename | SHA-256 & CI verification |
 |---|---|---|
-| Windows x64 (Installer) | `unilens-windows-x64-candidates` -> `UniLens-0.2.0-windows-x64-setup.exe` | `25ac455a7ab828f619dbf918d3b9b8a0f23b182c16a26810a9885c73a371c619` · NSIS install/smoke/uninstall verified on `windows-latest` (`startupMs: 1681`) |
-| Windows x64 (Portable) | `unilens-windows-x64-candidates` -> `UniLens-0.2.0-windows-x64-portable.exe` | `3bd2b73ce14e77b6ef7ffca2c2d36dbdd9382bf8d8c27a1799129ec5f15d9a85` · PE `MZ` payload verified on `windows-latest` |
-| Linux x86_64 (AppImage) | `unilens-linux-x64-candidates` -> `UniLens-0.2.0.AppImage` | `3315ff7bfca94c53eac0c49a476006eeacdcf06f762b363e7a0bc176af2a74cf` · Extracted AppImage smoke verified on `ubuntu-latest` (`startupMs: 457`; requires FUSE on Linux hosts) |
-| Linux x86_64 (Debian/Ubuntu) | `unilens-linux-x64-candidates` -> `unilens-desktop_0.2.0_amd64.deb` | `59a439609e23ad2546a198e765c50f91af44b30cda6d1e46fd90f7fff09493fd` · `apt-get` install/smoke/remove verified on `ubuntu-latest` (`startupMs: 1925`) |
+| Windows x64 (Installer) | `unilens-windows-x64-candidates` -> `UniLens-0.2.0-windows-x64-setup.exe` | `7d76e5cb95de1f7f3fef904127ba300cf6ad92e9cb2843ac7ab3cfa5050435af` · NSIS install/smoke/uninstall verified on `windows-latest` (`startupMs: 1689`) |
+| Windows x64 (Portable) | `unilens-windows-x64-candidates` -> `UniLens-0.2.0-windows-x64-portable.exe` | `72a8474a19009dab6e10b0dc4835f3f5f018b1737ef182c912fd8c96ff2f3432` · PE `MZ` payload verified on `windows-latest` |
+| Linux x86_64 (AppImage) | `unilens-linux-x64-candidates` -> `UniLens-0.2.0.AppImage` | `82924d515aa158747ade259d69a6a072f522a394b6d59d30f3359d420502d268` · Extracted AppImage smoke verified on `ubuntu-latest` (`startupMs: 419`; requires FUSE on Linux hosts) |
+| Linux x86_64 (Debian/Ubuntu) | `unilens-linux-x64-candidates` -> `unilens-desktop_0.2.0_amd64.deb` | `0a530614a7cb4ff5d741b03d6a01307e7b88c44040632dc8babf97bf7c17af70` · `apt-get` install/smoke/remove verified on `ubuntu-latest` (`startupMs: 919`) |
 
 > **Important disclaimers:** Candidate binaries are **unsigned** (Windows SmartScreen may warn until Authenticode signing is enabled in a future release). Verify downloaded files against `SHA256SUMS` from `unilens-candidate-manifest` before running. Clean physical-device checks, signed updates, and guided zero-command AI runtime setup remain in progress in Phase III.
 
