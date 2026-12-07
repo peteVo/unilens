@@ -1,8 +1,18 @@
-# UniLens — Release, Packaging & Distribution Checklist (M27 / M28)
+# UniLens — Release, Packaging & Distribution Checklist (M28–M35)
 
 This document defines the repeatable release verification workflow and separates **locally completed engineering work** from **owner-gated external verification and publication steps**.
 
 > **Publication boundary:** Do not publish GitHub Releases, push release tags, upload packages to stores (WinGet, Flathub, AUR), or purchase signing certificates without explicit owner authorization.
+
+## Phase III functional acceptance (active)
+
+- [ ] Resolve all known reproducible defects in [DEFECTS.md](DEFECTS.md); green complete hosted Windows/Linux CI for the exact release-candidate commit, including graphical workflows and isolated-auth tests.
+- [ ] Build and upload current native Windows NSIS/portable and Linux AppImage/DEB candidate artifacts via the desktop-candidates workflow; record artifact links, hashes, exact commit and actual packaged/installed smoke. Do not publish a release.
+- [ ] Verify ordinary student GUI installation/onboarding, offline core, optional guided AI runtime/model setup, all advertised user workflows, update/upgrade, migration and restore. Verify connector-to-workspace and private device access using synthetic services first.
+- [ ] Fix security, reliability, accessibility and performance findings, evaluate AI with real local models when permitted, produce SBOM and independent scoped review evidence. Record external gates separately.
+- [ ] Keep README and QUICKSTART truthful, with current actual links and tested graphical instructions; contributor commands belong in DEVELOPMENT.md. No unsupported public download claim or false acceptance.
+
+The owner authorizes normal Phase III pushes of reviewed/tested slices and included/free GitHub Actions/desktop candidate runs under [AGENTS.md](../AGENTS.md#owner-authorization--phase-iii-remote-verification-2026-12-07). Check remote results and fix failures. This does not authorize public releases, release tags, paid usage, signing expenses or deployment.
 
 ## 1. Reproducible Build & Artifact Verification Workflow
 
@@ -30,7 +40,7 @@ This document defines the repeatable release verification workflow and separates
 | Windows `x64` portable `.exe` | Configured (`package:win:portable`) | Manual replacement | Cross-built on Linux; physical Windows 11 launch pending. |
 | WinGet / Flathub / AUR / RPM | Future / Owner-gated | Native package manager | Do not submit manifests until v1.0 release signing and clean-OS verification pass. |
 
-## 3. Open Pre-Release & M28 Acceptance Gates (Owner Action Required)
+## 3. Remaining external / owner acceptance gates (M28 / M35)
 
 - [ ] **Repository license selection:** Add root `LICENSE` file matching owner's chosen open-source license.
 - [ ] **Clean-OS installer acceptance:** Run actual install, first-run without dev tools, offline academic core, upgrade, uninstall (preserving app data), and backup restore on clean **Windows 11**, **Ubuntu**, **Fedora**, and **Arch Linux** (VM/physical labeled).
