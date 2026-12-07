@@ -2,7 +2,25 @@
 
 Formerly htwr-gobbler. Evolve the existing local-first academic organizer into an affordable, evidence-grounded university workspace for collecting, organizing, understanding, practicing and mastering coursework. RWTH Aachen is the first integration, not a hardcoded product boundary.
 
-## Current objective — Phase II (approved 2026-12-06)
+## Current priority — Phase III: functional end-user readiness (approved 2026-12-07)
+
+**Stop expanding feature scope. Deliver a reliable, usable application, not just implemented endpoints, passing unit tests or a documentation-only release candidate.** The owner wants every known reproducible defect fixed, the existing features integrated into working user journeys, and the README kept truthful and current. M29–M35 in [PLANS.md](PLANS.md#phase-iii--end-user-readiness-and-stabilization) supersede the earlier stop conclusion at M28; M15–M28 acceptance obligations remain open wherever not proven. Resume from [HANDOFF.md](HANDOFF.md), not M10.
+
+The minimum functional product is a downloadable Windows x64 and Linux x86_64 desktop application that ordinary students can install/launch from their OS file manager or package installer, complete graphical onboarding, import a course and its materials, study and recover their data without Node, pnpm, Git, Wrangler, terminal commands, environment files, ports, manual database migration or developer assistance. AI remains optional; if enabled, guided installation/detection of the supported local runtime and model setup must work through the GUI with explicit consent and clear resource requirements. The offline core works with AI and optional network features disabled. No mandatory external account or paid subscription.
+
+### Definition of functional acceptance
+
+- Green complete Windows and Linux CI, native database/desktop checks, and existing plus new end-to-end tests. Reproduce/fix known failures, verify root causes, add regression coverage and rerun. No blanket timeout increases, skipped assertions or mocks standing in for a real UI.
+- From the **same current implementation commit**, build identifiable installer artifacts with hashes and test actual packaged binaries, first launch, account setup, folder import, PDF/search/citations, tasks, AI workflows, settings, backups, restore, restart, upgrade/uninstall and offline behavior. Record platform and evidence; extracted payload, web browser, installed VM and physical hardware results are distinct.
+- Every advertised workflow has an accessible user-visible entry point, coherent loading/error/empty/disabled states, safe cancellation/retry and persisted results where appropriate. Exercise Study Studio, Anki import/export, whole-document translation/export, tutor/history, exam preparation, concepts, connector import and optional device pairing from the UI; do not treat API-only frameworks as finished user features.
+- Complete authorized connector-to-workspace and private device access contracts with synthetic services/devices first, preserving authentication, SSRF, origin/IPC and privacy boundaries. Keep unfinished or unsafe optional features visibly disabled with an explanation, not falsely advertised as working.
+- Real local AI quality evaluated on representative public/licensed fixtures when a suitable runtime is already available or approved; build the reproducible evaluation harness even when weights/hardware are unavailable. Do not equate mock responses or synthetic embeddings with actual AI usefulness. Maintain safe no-AI fallback.
+- Fix all known reproducible in-scope bugs; no unresolved release-blocking security, data loss, crash, broken installation or core workflow defects. Keep a severity-ranked defect ledger and disclose any genuinely external residual gate. Absolute absence of all possible software bugs cannot be proven.
+- README is the user-facing product entry point: current availability/status, real verified download locations when available, GUI instructions, features with evidence and limitations, privacy and support. Keep developer commands in DEVELOPMENT.md. Never add fictional download links or imply a public release, license, signature or platform test that does not exist.
+
+Functional private candidate acceptance is distinct from stable public publication. Production signing keys, license selection, store submissions, paid services, external audit, live university access, private materials and public release still require owner authorization where applicable. These external gates do not justify stopping while local fixes, packaging preparation, synthetic integration, testing, security hardening or documentation remain runnable.
+
+## Original desktop objective — Phase II (approved 2026-12-06)
 
 Publish UniLens as a polished, local-first Windows and Linux desktop application for ordinary university students. Phase I M0–M9 delivered a verified local MVP; it is not the final product. Phase II is defined by [M10–M28 in PLANS.md](PLANS.md#phase-ii--desktop-product-and-public-release-approved-2026-12-06).
 
