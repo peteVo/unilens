@@ -59,7 +59,7 @@ export function openD1Database(file, { migrationsDir, maxDatabaseBytes } = {}) {
   if (file !== ":memory:") mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file);
   try {
-    db.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=2000");
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=2000");
     if (maxDatabaseBytes !== undefined) limitStorage(db, maxDatabaseBytes);
     if (migrationsDir) migrate(db, migrationsDir);
   } catch (error) {

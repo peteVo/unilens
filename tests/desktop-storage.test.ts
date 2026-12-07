@@ -22,36 +22,45 @@ const citation = { document_id: "notes", revision_id: "revision", name: "Proof n
 
 async function legacyFixture(root: string) {
   const file = path.join(root, "fixture.sqlite");
+  const names = (await readdir(migrationsDir)).filter((name) => name.endsWith(".sql") && name < "0020_").sort();
+  const migrations = await Promise.all(names.map((name) => readFile(path.join(migrationsDir, name), "utf8")));
+  const pdf = await readFile("tests/fixtures/exercise.pdf");
+  const digest = createHash("sha256").update(pdf).digest("hex");
+  const feedCipher = await crypt(feed, secrets.FEED_SECRET);
   const db = new DatabaseSync(file);
   try {
-    db.exec('CREATE TABLE "d1_migrations"(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)');
-    const names = (await readdir(migrationsDir)).filter((name) => name.endsWith(".sql") && name < "0020_").sort();
-    for (const name of names) {
-      db.exec(await readFile(path.join(migrationsDir, name), "utf8"));
-      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(name);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec('CREATE TABLE "d1_migrations"(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)');
+      for (let i = 0; i < names.length; i++) {
+        db.exec(migrations[i]);
+        db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(names[i]);
+      }
+      db.exec(`
+        INSERT INTO users (id,email,password_hash,salt,created_at)
+          VALUES ('user','backup@example.test','fixture','fixture','2026-01-01');
+        INSERT INTO courses (id,user_id,name,code,color)
+          VALUES ('course','user','Mathematics','MATH','sage');
+        INSERT INTO preferences (user_id, language) VALUES ('user','vi');
+        INSERT INTO library_documents (id,user_id,course_id,name,created_at)
+          VALUES ('notes','user','course','Proof notes','2026-01-01');
+      `);
+      db.prepare(`INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+        VALUES ('revision','notes','user','course','Proof notes',?,?,1,'2026-01-01','ready')`).run(digest, pdf.length);
+      db.prepare("INSERT INTO library_parts (revision_id,part_index,content) VALUES ('revision',0,?)").run(pdf);
+      db.prepare("INSERT INTO sources (id,user_id,name,kind,feed_cipher) VALUES ('source','user','Calendar','feed',?)")
+        .run(feedCipher);
+      db.prepare(`INSERT INTO study_cards (id,user_id,course_id,source,content,due_day,created_at,updated_at)
+        VALUES ('card','user','course',?,?,'2026-01-01','2026-01-01','2026-01-01')`).run(JSON.stringify(citation), JSON.stringify({
+        kind: "flashcard", topic: "Proofs", prompt: "Which proof?", answer: "The synthetic proof.",
+      }));
+      db.exec(`INSERT INTO study_relations(id,user_id,course_id,from_topic,to_topic,kind,confidence,source_card_id,created_at,updated_at)
+        VALUES ('relation','user','course','Induction','Proofs','prerequisite','high','card','2026-01-01','2026-01-01')`);
+      db.exec("COMMIT");
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error;
     }
-    db.exec(`
-      INSERT INTO users (id,email,password_hash,salt,created_at)
-        VALUES ('user','backup@example.test','fixture','fixture','2026-01-01');
-      INSERT INTO courses (id,user_id,name,code,color)
-        VALUES ('course','user','Mathematics','MATH','sage');
-      INSERT INTO preferences (user_id, language) VALUES ('user','vi');
-      INSERT INTO library_documents (id,user_id,course_id,name,created_at)
-        VALUES ('notes','user','course','Proof notes','2026-01-01');
-    `);
-    const pdf = await readFile("tests/fixtures/exercise.pdf");
-    const digest = createHash("sha256").update(pdf).digest("hex");
-    db.prepare(`INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
-      VALUES ('revision','notes','user','course','Proof notes',?,?,1,'2026-01-01','ready')`).run(digest, pdf.length);
-    db.prepare("INSERT INTO library_parts (revision_id,part_index,content) VALUES ('revision',0,?)").run(pdf);
-    db.prepare("INSERT INTO sources (id,user_id,name,kind,feed_cipher) VALUES ('source','user','Calendar','feed',?)")
-      .run(await crypt(feed, secrets.FEED_SECRET));
-    db.prepare(`INSERT INTO study_cards (id,user_id,course_id,source,content,due_day,created_at,updated_at)
-      VALUES ('card','user','course',?,?,'2026-01-01','2026-01-01','2026-01-01')`).run(JSON.stringify(citation), JSON.stringify({
-      kind: "flashcard", topic: "Proofs", prompt: "Which proof?", answer: "The synthetic proof.",
-    }));
-    db.exec(`INSERT INTO study_relations(id,user_id,course_id,from_topic,to_topic,kind,confidence,source_card_id,created_at,updated_at)
-      VALUES ('relation','user','course','Induction','Proofs','prerequisite','high','card','2026-01-01','2026-01-01')`);
     return { file, pdf };
   } finally {
     db.close();
@@ -416,27 +425,29 @@ test("desktop workspace limits scale past web ceilings across a multi-semester c
     await applyDesktopWorkspaceLimits(db as unknown as D1Database, 2);
     const cookie = await authCookie(db, "student-1", "scale@example.test");
     const courses = ["sem1-alg", "sem1-sys", "sem2-net", "sem2-db", "sem3-ml", "sem3-sec"];
-    for (const courseId of courses) {
-      await db.prepare(
-        "INSERT INTO courses (id,user_id,name,code,color) VALUES (?,?,?,?,'sage')",
-      ).bind(courseId, "student-1", courseId, courseId.toUpperCase()).run();
-    }
     const filler = "Linear algebra proof derivation theorem ".repeat(80);
     // 6 modules x 90 revisions = 540 revisions (> 500 web cap), 324 MB declared PDF bytes (> 100 MB web cap), > 7 MB indexed text (> 5 MB web cap).
     let index = 0;
     for (const courseId of courses) {
+      const statements: D1PreparedStatement[] = [
+        db.prepare(
+          "INSERT INTO courses (id,user_id,name,code,color) VALUES (?,?,?,?,'sage')",
+        ).bind(courseId, "student-1", courseId, courseId.toUpperCase()) as unknown as D1PreparedStatement,
+      ];
       for (let doc = 0; doc < 90; doc++) {
         index++;
         const docId = `doc-${courseId}-${doc}`;
         const revId = `rev-${courseId}-${doc}`;
         const sha256 = createHash("sha256").update(revId).digest("hex");
-        await db.prepare(
-          "INSERT INTO library_documents (id,user_id,course_id,name,created_at) VALUES (?,?,?,?,?)",
-        ).bind(docId, "student-1", courseId, `Lecture ${doc + 1}.pdf`, "2026-12-06").run();
-        await db.prepare(
-          `INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
-           VALUES (?,?,?,?,?,?,600000,10,'2026-12-06','ready')`,
-        ).bind(revId, docId, "student-1", courseId, `Lecture ${doc + 1}.pdf`, sha256).run();
+        statements.push(
+          db.prepare(
+            "INSERT INTO library_documents (id,user_id,course_id,name,created_at) VALUES (?,?,?,?,?)",
+          ).bind(docId, "student-1", courseId, `Lecture ${doc + 1}.pdf`, "2026-12-06") as unknown as D1PreparedStatement,
+          db.prepare(
+            `INSERT INTO library_revisions (id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state)
+             VALUES (?,?,?,?,?,?,600000,10,'2026-12-06','ready')`,
+          ).bind(revId, docId, "student-1", courseId, `Lecture ${doc + 1}.pdf`, sha256) as unknown as D1PreparedStatement,
+        );
         if (doc < 40) {
           const pages = Array.from({ length: 10 }, (_, pageIndex) => ({
             page: pageIndex + 1,
@@ -444,12 +455,17 @@ test("desktop workspace limits scale past web ceilings across a multi-semester c
               ? `Unique marker ${courseId} page seven eigenvalue decomposition.`
               : `${filler} ${courseId} ${doc} ${pageIndex + 1}`,
           }));
-          await db.prepare(
-            "INSERT INTO library_revision_text (revision_id,pages,partial) VALUES (?,?,0)",
-          ).bind(revId, JSON.stringify(pages)).run();
+          statements.push(
+            db.prepare(
+              "INSERT INTO library_revision_text (revision_id,pages,partial) VALUES (?,?,0)",
+            ).bind(revId, JSON.stringify(pages)) as unknown as D1PreparedStatement,
+          );
         }
       }
+      await db.batch(statements);
     }
+    expect(await db.prepare("PRAGMA synchronous").first<number>("synchronous")).toBe(1);
+    expect(await db.prepare("PRAGMA journal_mode").first<string>("journal_mode")).toBe("wal");
     expect(index).toBe(540);
     // Simulate app restart by closing and reopening SQLite.
     db.close();

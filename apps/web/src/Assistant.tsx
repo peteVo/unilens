@@ -64,6 +64,7 @@ export function Assistant({
   const [answer, setAnswer] = useState<CourseAnswer | null>(null);
   const [externalAnswer, setExternalAnswer] = useState(false);
   const [preparingAnswer, setPreparingAnswer] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(false);
   const activeQuestion = useRef<AbortController | null>(null);
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
@@ -446,16 +447,21 @@ export function Assistant({
             openCitation={(citation) => openCitation(course, citation)} openStudy={openStudy} />
             : <p>{tx("Choose a module to match an exercise.")}</p>}
         </details>
-        <details className="material-upload assistant-tutor">
+        <details
+          className="material-upload assistant-tutor"
+          onToggle={(e) => setTutorOpen(e.currentTarget.open)}
+        >
           <summary>{tx("Personal AI tutor")}</summary>
           {selectedCourse ? (
-            <TutorConversations
-              key={course}
-              courseId={course}
-              language={language}
-              request={request}
-              openCitation={(citation) => openCitation(course, citation)}
-            />
+            tutorOpen && (
+              <TutorConversations
+                key={course}
+                courseId={course}
+                language={language}
+                request={request}
+                openCitation={(citation) => openCitation(course, citation)}
+              />
+            )
           ) : (
             <p>{tx("Choose a module to open a tutor session.")}</p>
           )}

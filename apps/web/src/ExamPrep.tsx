@@ -413,10 +413,10 @@ export function ExamPrep({
       </div>
 
       <div className="exam-prep-block">
-        <h3>{tx("Uncertainty-aware mastery & revision plan")}</h3>
+        <h3>{tx("Uncertainty-aware mastery & readiness schedule")}</h3>
         <form className="study-form" onSubmit={(e) => void assessReadiness(e)}>
           <label>
-            {tx("Target exam date")}
+            {tx("Readiness target date")}
             <input
               type="date"
               min={shiftStudyDay(today, 1)}

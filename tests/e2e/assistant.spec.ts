@@ -974,3 +974,48 @@ test("Today surfaces evidenced dates, flags old dates and retries failed refresh
   ).toBeVisible();
   expect(writes).toBe(0);
 });
+
+test("Personal AI tutor stays idle until opened and handles unexpected empty responses without crashing Assistant", async ({
+  page,
+}) => {
+  let tutorRequests = 0;
+  await page.route("**/api/**", (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/api/tutor/conversations") {
+      tutorRequests++;
+      return r.fulfill({ json: [] });
+    }
+    const json =
+      path === "/api/me"
+        ? { email: "tutor-guard@test.invalid" }
+        : path === "/api/data"
+          ? {
+              courses: [{ id: "c", name: "Databases", code: "DB", color: "sage" }],
+              items: [],
+              sources: [],
+              changes: [],
+              preferences: defaultPreferences,
+            }
+          : path === "/api/assistant/status"
+            ? { ready: false }
+            : [];
+    return r.fulfill({ json });
+  });
+
+  await page.goto("/");
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Assistant", exact: true })
+    .click();
+  await page.getByLabel("Module", { exact: true }).selectOption("c");
+  await expect(page.getByLabel("Your question")).toBeVisible();
+  expect(tutorRequests).toBe(0);
+
+  await page.getByText("Personal AI tutor", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Start tutor session", exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => tutorRequests).toBe(1);
+  await page.waitForTimeout(200);
+  expect(tutorRequests).toBe(1);
+});

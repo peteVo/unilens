@@ -4282,13 +4282,13 @@
     "de": "Die gespeicherten Modulunterlagen enthalten nicht genügend Belege zur Auswertung dieser Antwort.",
     "vi": "Tài liệu môn học đã lưu không đủ dẫn chứng để đánh giá câu trả lời này."
   },
-  "Uncertainty-aware mastery & revision plan": {
-    "de": "Unsicherheitsbewusste Beherrschung & Wiederholungsplan",
-    "vi": "Mức thành thạo kèm độ chắc chắn & kế hoạch ôn tập"
+  "Uncertainty-aware mastery & readiness schedule": {
+    "de": "Unsicherheitsbewusste Beherrschung & Bereitschaftsplan",
+    "vi": "Mức thành thạo kèm độ chắc chắn & lịch sẵn sàng"
   },
-  "Target exam date": {
-    "de": "Geplantes Prüfungsdatum",
-    "vi": "Ngày thi dự kiến"
+  "Readiness target date": {
+    "de": "Zieldatum für Bereitschaft",
+    "vi": "Ngày mục tiêu sẵn sàng"
   },
   "Calculating…": {
     "de": "Wird berechnet…",

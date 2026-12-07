@@ -73,8 +73,9 @@ export function StudyStudio({
     void libraryJson<{ documents: LibraryDocument[] }>(`?course_id=${encodeURIComponent(courseId)}`, {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
     }).then(({ documents }) => {
+      const list = Array.isArray(documents) ? documents : [];
       const eligible: SelectableSource[] = [];
-      for (const doc of documents) {
+      for (const doc of list) {
         if (!doc.available) continue;
         if (doc.kind === "pdf") {
           const indexed = doc.revisions.find((rev) => rev.text_indexed);

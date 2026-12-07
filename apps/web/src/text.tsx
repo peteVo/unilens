@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext } from "react";
 import catalogue from "./locales.json";
 import type { Preferences } from "../../../packages/core/index";
 
@@ -17,8 +17,11 @@ export function translate(
 }
 export function useText() {
   const language = useContext(LanguageContext);
-  return (text: string, ...values: unknown[]) =>
-    translate(language, text, ...values);
+  return useCallback(
+    (text: string, ...values: unknown[]) =>
+      translate(language, text, ...values),
+    [language],
+  );
 }
 export function useLocale() {
   return { en: "en-GB", de: "de-DE", vi: "vi-VN" }[useContext(LanguageContext)];

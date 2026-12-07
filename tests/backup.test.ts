@@ -17,7 +17,7 @@ test("online backups restore data and feed credentials, reject corruption and re
   };
   const db = new DatabaseSync(file);
   try {
-    db.exec("PRAGMA journal_mode=WAL");
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL");
     const migrations = fs.readdirSync("migrations").filter((n) => n.endsWith(".sql")).sort();
     for (const migration of migrations.filter((name) => name < "0011_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));

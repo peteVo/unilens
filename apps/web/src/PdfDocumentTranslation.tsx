@@ -67,9 +67,9 @@ export function PdfDocumentTranslation({
   const query = new URLSearchParams({ source_language, target_language }).toString();
   const base = "/revisions/" + encodeURIComponent(revision.id) + "/translations";
 
-  const refresh = useCallback(async (signal?: AbortSignal) => {
+  const refresh = useCallback(async (signal?: AbortSignal, preserveError = false) => {
     setLoading(true);
-    setError(null);
+    if (!preserveError) setError(null);
     try {
       const reqSignal = signal
         ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
@@ -82,11 +82,11 @@ export function PdfDocumentTranslation({
       setGlossary(glossaryListResponse.parse(rawGlossary).entries);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(tx("Could not load document translation status."));
+      if (!preserveError) setError("Could not load document translation status.");
     } finally {
       setLoading(false);
     }
-  }, [base, query, tx]);
+  }, [base, query]);
 
   useEffect(() => {
     if (!open) return;
@@ -149,7 +149,7 @@ export function PdfDocumentTranslation({
               : tx("Document batch translation could not finish."),
         );
       }
-      await refresh().catch(() => {});
+      await refresh(undefined, true).catch(() => {});
     } finally {
       if (batchController.current === controller) batchController.current = null;
       setRunning(false);
@@ -276,7 +276,7 @@ export function PdfDocumentTranslation({
           </div>
         )}
         {notice && <p role="status">{notice}</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{tx(error)}</p>}
 
         <div className="library-translation-glossary">
           <h4>{tx("Module glossary")}</h4>

@@ -58,47 +58,54 @@ export function TutorConversations({
   const [notice, setNotice] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const loadList = useCallback(async () => {
+  const loadList = useCallback(async (signal?: { cancelled: boolean }) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await request<{ conversations: TutorConversationSummary[] }>(
+      const data = await request<{ conversations?: TutorConversationSummary[] }>(
         `/tutor/conversations?course_id=${encodeURIComponent(courseId)}`,
       );
-      setConversations(data.conversations);
+      if (signal?.cancelled) return;
+      const list = Array.isArray(data?.conversations) ? data.conversations : [];
+      setConversations(list);
       setActiveId((current) =>
-        current && data.conversations.some((c) => c.id === current)
+        current && list.some((c) => c.id === current)
           ? current
-          : (data.conversations[0]?.id ?? ""),
+          : (list[0]?.id ?? ""),
       );
     } catch {
-      setError(tx("Could not load tutor conversations."));
+      if (!signal?.cancelled) setError("Could not load tutor conversations.");
     } finally {
-      setLoading(false);
+      if (!signal?.cancelled) setLoading(false);
     }
-  }, [courseId, request, tx]);
+  }, [courseId, request]);
 
-  const loadDetail = useCallback(async (id: string) => {
+  const loadDetail = useCallback(async (id: string, signal?: { cancelled: boolean }) => {
     if (!id) {
       setMessages([]);
       return;
     }
     try {
-      const data = await request<{ conversation: TutorConversationSummary; messages: TutorMessageRecord[] }>(
+      const data = await request<{ conversation?: TutorConversationSummary; messages?: TutorMessageRecord[] }>(
         `/tutor/conversations/${encodeURIComponent(id)}`,
       );
-      setMessages(data.messages);
+      if (signal?.cancelled) return;
+      setMessages(Array.isArray(data?.messages) ? data.messages : []);
     } catch {
-      setError(tx("Could not load conversation messages."));
+      if (!signal?.cancelled) setError("Could not load conversation messages.");
     }
-  }, [request, tx]);
+  }, [request]);
 
   useEffect(() => {
-    void loadList();
+    const signal = { cancelled: false };
+    void loadList(signal);
+    return () => { signal.cancelled = true; };
   }, [loadList]);
 
   useEffect(() => {
-    void loadDetail(activeId);
+    const signal = { cancelled: false };
+    void loadDetail(activeId, signal);
+    return () => { signal.cancelled = true; };
   }, [activeId, loadDetail]);
 
   async function createConversation(event: FormEvent) {
@@ -118,7 +125,7 @@ export function TutorConversations({
       setActiveId(created.id);
       setMessages([]);
     } catch {
-      setError(tx("Could not start a new tutor conversation."));
+      setError("Could not start a new tutor conversation.");
     } finally {
       setSending(false);
     }
@@ -131,15 +138,13 @@ export function TutorConversations({
     setNotice(null);
     try {
       await request<{ ok: true }>(`/tutor/conversations/${encodeURIComponent(id)}`, "DELETE");
-      setConversations((prev) => {
-        const next = prev.filter((c) => c.id !== id);
-        setActiveId(next[0]?.id ?? "");
-        return next;
-      });
+      const next = conversations.filter((c) => c.id !== id);
+      setConversations(next);
+      setActiveId(next[0]?.id ?? "");
       setMessages([]);
-      setNotice(tx("Tutor conversation deleted."));
+      setNotice("Tutor conversation deleted.");
     } catch {
-      setError(tx("Could not delete tutor conversation."));
+      setError("Could not delete tutor conversation.");
     } finally {
       setSending(false);
     }
@@ -162,7 +167,7 @@ export function TutorConversations({
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setError(tx("Could not export tutor conversation."));
+      setError("Could not export tutor conversation.");
     }
   }
 
@@ -175,7 +180,7 @@ export function TutorConversations({
       return;
     }
     if (file.type !== "image/png" || file.size > libraryVisualPngBytes) {
-      setError(tx("Choose a PNG image under 1.5 MB."));
+      setError("Choose a PNG image under 1.5 MB.");
       setPngBase64(undefined);
       setPngName("");
       event.currentTarget.value = "";
@@ -185,7 +190,7 @@ export function TutorConversations({
       setPngBase64(await readPngBase64(file));
       setPngName(file.name);
     } catch {
-      setError(tx("Could not read the selected PNG image."));
+      setError("Could not read the selected PNG image.");
       setPngBase64(undefined);
       setPngName("");
     }
@@ -195,7 +200,7 @@ export function TutorConversations({
     event.preventDefault();
     if (!activeId || !prompt.trim() || sending) return;
     if (mode === "feedback" && !attempt.trim() && !pngBase64) {
-      setError(tx("Add your written attempt or attach a handwritten PNG for feedback."));
+      setError("Add your written attempt or attach a handwritten PNG for feedback.");
       return;
     }
     setSending(true);
@@ -227,7 +232,7 @@ export function TutorConversations({
       setPngName("");
       if (fileInput.current) fileInput.current.value = "";
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : tx("Could not get a tutor response."));
+      setError(err instanceof Error && err.message ? err.message : "Could not get a tutor response.");
     } finally {
       setSending(false);
     }
@@ -306,8 +311,8 @@ export function TutorConversations({
         </div>
       )}
 
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{tx(notice)}</p>}
+      {error && <p role="alert">{tx(error)}</p>}
 
       {activeConversation && (
         <>
