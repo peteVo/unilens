@@ -24,7 +24,7 @@ The owner authorizes normal Phase III pushes of reviewed/tested slices and inclu
    - `pnpm build` (`tsc --noEmit` + code-split `vite build`, zero >500 kB chunk warnings)
    - `pnpm --filter @unilens/desktop bundle:api`
 2. **Native packaging workflow:**
-   - Trigger `.github/workflows/desktop-candidates.yml` manually (`workflow_dispatch`) to build native Linux (`AppImage`, `.deb`) and Windows (`NSIS` per-user installer, portable `.exe`) candidates with `--publish never`.
+   - Trigger `.github/workflows/desktop-candidates.yml` manually (`workflow_dispatch`) to build native Linux (`AppImage`, `.deb`) and Windows (`NSIS` per-user installer) candidates with `--publish never`. M30 must extend the workflow to build the Windows portable `.exe` and upload all verified candidate artifacts, then verify the exact-commit run.
 3. **Checksums, SBOM & Signed Metadata:**
    - Generate `SHA256SUMS` across all built installer artifacts and verify `sha256sum -c SHA256SUMS`.
    - Generate CycloneDX/SPDX SBOM from the release commit's `pnpm-lock.yaml` (see [docs/THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
