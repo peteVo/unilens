@@ -1,6 +1,6 @@
 # UniLens — current handoff
 
-Updated: 2026-12-07. Implementation baseline `fcac9e556a32d28a47daa07a3ef48f456a3f44f4` is visible on remote master. Later documentation commits may be HEAD. Verify actual Git state before resuming; preserve any newer work.
+Updated: 2026-12-07. Latest verified code commit: `5ba4f5e807c1a613d9e01c45615322a5536b1e4e` (`M29: fix Windows storage timeouts and Assistant/Study/Exams browser regressions`), green on [Checks #86](https://github.com/peteVo/unilens/actions/runs/47822047895) (`ubuntu-latest` + `windows-latest`, including `@isolated-auth`). Verify actual Git state before resuming; preserve any newer work.
 
 ## Active goal: Phase III — functional end-user readiness
 
@@ -8,12 +8,11 @@ Owner approved fixing all known reproducible in-scope defects and delivering a g
 
 Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORCHESTRATOR.md), [docs/DEFECTS.md](docs/DEFECTS.md) and relevant Phase III rows in [PLANS.md](PLANS.md). Identify the active harness and verify authorized model configuration.
 
-## Start here: M29
+## Start here: M29 Slice 2 (D007) & M30 (D006)
 
-1. Inspect latest branch/commits and CI, stop other active writers. Preserve user edits. Reproduce the baseline failures on available local/CI environments; do not assume earlier failures still exist if already fixed.
-2. [Checks #85](https://github.com/peteVo/unilens/actions/runs/47813643386) both jobs failed for the M27 baseline. [Windows](https://github.com/peteVo/unilens/actions/runs/47813643386/job/146610150131): 213 passed, 3 failed (desktop-storage.test.ts:66,97,408 5s timeouts), 2 skipped. Diagnose storage/import timing and behavior, not blanket timeout increases.
-3. [Ubuntu](https://github.com/peteVo/unilens/actions/runs/47813643386/job/146610150515): unit/build passed; browser 36 passed, 6 failed. Assistant material title empty (line 129), missing question control (409,522,713), ambiguous Exam date (exams:149), missing Practice an exercise (study:123). Isolated auth not reached. Inspect traces/source; fix real regressions, correct obsolete selectors only with evidence, add regression tests.
-4. Add E2E coverage for new workflows (M16–M27) and run full relevant suites. Green both platforms, native parity, desktop suite and production build are required. Owner has explicitly authorized normal Phase III pushes and free hosted CI/candidate workflow runs per AGENTS.md. Push locally checked integrated fixes, inspect the exact SHA's Windows/Linux results and logs, fix failures, and rerun. If permissions/quota block remote verification, record the exact blocker and continue local work; do not invent green results. Update defect ledger, handoff and PLANS; continue M30 and independent safe slices.
+1. **Completed in M29 Slice 1 (`5ba4f5e`):** Fixed D001–D005 without weakening assertions or inflating timeouts. [Checks #86](https://github.com/peteVo/unilens/actions/runs/47822047895) passed completely on both [ubuntu-latest](https://github.com/peteVo/unilens/actions/runs/47822047895/job/146638753905) (2m54s) and [windows-latest](https://github.com/peteVo/unilens/actions/runs/47822047895/job/146638754266) (3m32s), including `pnpm test`, `pnpm build`, non-`@isolated-auth` browser tests, and `@isolated-auth` signup/recovery tests.
+2. **Next safe task — M29 Slice 2 (D007):** Add comprehensive graphical Playwright E2E coverage for M16–M27 UIs (Study Studio + Anki TSV roundtrip, whole-document batch translation + glossary + error/cancel/resume, Personal AI tutor sessions + export/delete, Exam Prep extraction/written rubric/readiness, Concept Graph suggestions accept/merge/reject, Settings/backup/locale/narrow-layout checks), run locally and verify green Windows/Ubuntu CI.
+3. **Following task — M30 (D006):** Update `.github/workflows/desktop-candidates.yml` as needed to build current Linux AppImage/DEB and Windows NSIS/portable EXE candidates from the current commit with `SHA256SUMS`, candidate manifest, and packaged smoke verification, then dispatch and inspect artifacts.
 
 ## Progress and next sequence
 
@@ -25,7 +24,7 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORC
 | M23–M24 | Connector and device APIs present; actual connector-to-workspace and private desktop transport/pairing incomplete |
 | M25–M27 | Bundle optimization, threat model, fault tests and documentation exist; external audit and current product acceptance pending |
 | M28 | Not passed; earlier acceptance carried forward |
-| M29 | Active: regressions/graphical E2E |
+| M29 | In progress — Slice 1 (`5ba4f5e`, D001–D005) green on Windows & Ubuntu CI ([Checks #86](https://github.com/peteVo/unilens/actions/runs/47822047895)); Slice 2 (M16–M27 graphical E2E / D007) next |
 | M30–M31 | Current package artifacts/install tests, zero-command GUI setup and optional AI |
 | M32–M33 | Connector/device integrations, trusted updates and recovery |
 | M34–M35 | Usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
