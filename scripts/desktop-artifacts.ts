@@ -90,25 +90,126 @@ export async function verifyDesktopInstaller({ metadata, signature, publicKey, t
   return { version: parsed.version, commit: parsed.commit, artifact: selected };
 }
 
-export async function recordDesktopCandidates(directory: string, version: string, commit: string, windows: z.infer<typeof windowsTarget>) {
+function safeFilename(name: string) {
+  if (!name || name === "." || name === ".." || path.basename(name) !== name || name.includes("/") || name.includes("\\"))
+    throw new Error(`Invalid output filename: ${name}`);
+  return name;
+}
+
+async function readBoundedManifest(file: string) {
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const entry = await handle.stat();
+    if (!entry.isFile() || entry.size < 1 || entry.size > metadataLimit)
+      throw new Error("Candidate manifest file is unavailable or exceeds size limit");
+    const raw = await handle.readFile({ encoding: "utf8" });
+    return release.parse(JSON.parse(raw));
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function recordDesktopCandidateTargets(
+  directory: string,
+  version: string,
+  commit: string,
+  selectedTargets: readonly Target[],
+  {
+    manifestName = "desktop-candidate.json",
+    checksumName = "SHA256SUMS",
+  }: { manifestName?: string; checksumName?: string } = {},
+) {
   versionInput.parse(version);
-  const selected: Target[] = ["linux-appimage-x64", "linux-deb-x64", windows];
-  const artifacts = await Promise.all(selected.map(async (target) => {
+  const validated = z.array(z.enum(targets)).min(1).parse(selectedTargets);
+  if (new Set(validated).size !== validated.length)
+    throw new Error("Selected targets must be non-empty and unique");
+  const outManifest = safeFilename(manifestName);
+  const outChecksums = safeFilename(checksumName);
+  const ordered = targets.filter((t) => validated.includes(t));
+  const artifacts = await Promise.all(ordered.map(async (target) => {
     const filename = artifactName(target, version);
     return { target, filename, ...await measureArtifact(path.join(directory, filename)) };
   }));
   const metadata: DesktopRelease = release.parse({ application: "org.unilens.desktop", version, commit, artifacts });
-  await writeFile(path.join(directory, "desktop-candidate.json"), JSON.stringify(metadata, null, 2) + "\n");
-  await writeFile(path.join(directory, "SHA256SUMS"), artifacts.map(({ filename, sha256 }) => `${sha256}  ${filename}\n`).join(""));
+  await writeFile(path.join(directory, outManifest), JSON.stringify(metadata, null, 2) + "\n");
+  await writeFile(path.join(directory, outChecksums), artifacts.map(({ filename, sha256 }) => `${sha256}  ${filename}\n`).join(""));
+  return metadata;
+}
+
+export async function recordDesktopCandidates(directory: string, version: string, commit: string, windows: z.infer<typeof windowsTarget>) {
+  return recordDesktopCandidateTargets(directory, version, commit, ["linux-appimage-x64", "linux-deb-x64", windowsTarget.parse(windows)]);
+}
+
+export async function mergeDesktopCandidateManifests(
+  manifestFiles: readonly string[],
+  outputDir: string,
+  expectedCommit: string,
+) {
+  if (!manifestFiles.length) throw new Error("At least one candidate manifest is required");
+  const parsed = await Promise.all(manifestFiles.map(readBoundedManifest));
+  const version = parsed[0].version;
+  const seen = new Set<Target>();
+  const combined: z.infer<typeof asset>[] = [];
+  for (const item of parsed) {
+    if (item.commit !== expectedCommit)
+      throw new Error(`Candidate manifest commit mismatch: expected ${expectedCommit}, got ${item.commit}`);
+    if (item.version !== version)
+      throw new Error(`Candidate manifest version mismatch: expected ${version}, got ${item.version}`);
+    for (const entry of item.artifacts) {
+      if (entry.filename !== artifactName(entry.target, item.version))
+        throw new Error(`Candidate manifest filename mismatch for ${entry.target}: ${entry.filename}`);
+      if (seen.has(entry.target))
+        throw new Error(`Duplicate candidate target: ${entry.target}`);
+      seen.add(entry.target);
+      combined.push(entry);
+    }
+  }
+  combined.sort((a, b) => targets.indexOf(a.target) - targets.indexOf(b.target));
+  const metadata: DesktopRelease = release.parse({
+    application: "org.unilens.desktop",
+    version,
+    commit: expectedCommit,
+    artifacts: combined,
+  });
+  await writeFile(path.join(outputDir, "desktop-candidate.json"), JSON.stringify(metadata, null, 2) + "\n");
+  await writeFile(path.join(outputDir, "SHA256SUMS"), combined.map(({ filename, sha256 }) => `${sha256}  ${filename}\n`).join(""));
   return metadata;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const desktop = fileURLToPath(new URL("../apps/desktop/", import.meta.url));
-  const directory = path.resolve(process.argv[2] ?? path.join(desktop, "release"));
-  const commit = process.argv[3];
-  const windows = windowsTarget.parse(process.argv[4]);
-  const { version } = JSON.parse(await readFile(path.join(desktop, "package.json"), "utf8"));
-  await recordDesktopCandidates(directory, version, commit, windows);
-  console.log("Recorded unsigned desktop candidate checksums.");
+  const args = process.argv.slice(2);
+  if (args[0] === "--merge") {
+    const [, outputDir, expectedCommit, ...manifestFiles] = args;
+    if (!outputDir || !expectedCommit || !manifestFiles.length)
+      throw new Error("Usage: --merge <outputDir> <expectedCommit> <manifest1> [...]");
+    await mergeDesktopCandidateManifests(manifestFiles, path.resolve(outputDir), expectedCommit);
+    console.log("Merged desktop candidate manifests and SHA256SUMS.");
+  } else {
+    const desktop = fileURLToPath(new URL("../apps/desktop/", import.meta.url));
+    const directory = path.resolve(args[0] ?? path.join(desktop, "release"));
+    const commit = args[1];
+    const targetArg = args[2];
+    let manifestName = "desktop-candidate.json";
+    let checksumName = "SHA256SUMS";
+    for (let i = 3; i < args.length; i += 2) {
+      if (args[i] === "--manifest" && args[i + 1]) manifestName = args[i + 1];
+      else if (args[i] === "--checksums" && args[i + 1]) checksumName = args[i + 1];
+      else throw new Error(`Unknown CLI argument: ${args[i]}`);
+    }
+    const { version } = JSON.parse(await readFile(path.join(desktop, "package.json"), "utf8"));
+    const targetSchema = z.enum(targets);
+    if (targetArg && targetArg.includes(",")) {
+      const selected = targetArg.split(",").map((t) => targetSchema.parse(t.trim()));
+      await recordDesktopCandidateTargets(directory, version, commit, selected, { manifestName, checksumName });
+    } else if (targetArg && (targetArg === "linux-appimage-x64" || targetArg === "linux-deb-x64")) {
+      await recordDesktopCandidateTargets(directory, version, commit, [targetArg], { manifestName, checksumName });
+    } else {
+      const windows = windowsTarget.parse(targetArg);
+      await recordDesktopCandidateTargets(directory, version, commit, ["linux-appimage-x64", "linux-deb-x64", windows], {
+        manifestName,
+        checksumName,
+      });
+    }
+    console.log("Recorded unsigned desktop candidate checksums.");
+  }
 }

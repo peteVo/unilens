@@ -15,6 +15,7 @@
     "package:dir": "pnpm build && electron-builder --dir --publish never",
     "package:linux": "pnpm build && electron-builder --linux AppImage deb --publish never",
     "package:win": "pnpm build && electron-builder --win nsis --publish never",
+    "package:win:all": "pnpm build && electron-builder --win nsis portable --publish never",
     "package:win:portable": "pnpm build && electron-builder --win portable --publish never"
   },
   "devDependencies": {

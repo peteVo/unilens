@@ -24,6 +24,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
+          set -euo pipefail
           pnpm exec playwright install-deps chromium
           pnpm --filter @unilens/desktop package:linux
           candidate="$PWD/apps/desktop/release"
@@ -32,26 +33,138 @@ jobs:
           mkdir "$scratch/appimage" "$scratch/deb"
           (cd "$scratch/appimage" && "$candidate/UniLens-$version.AppImage" --appimage-extract >/dev/null)
           dpkg-deb -x "$candidate/unilens-desktop_${version}_amd64.deb" "$scratch/deb"
-          xvfb-run -a node apps/desktop/smoke.mjs "$scratch/appimage/squashfs-root/unilens"
-          xvfb-run -a node apps/desktop/smoke.mjs "$scratch/deb/opt/UniLens/unilens"
-      - name: Build, install, verify and uninstall the Windows candidate
+          xvfb-run -a node apps/desktop/smoke.mjs "$scratch/appimage/squashfs-root/unilens" | tee "$candidate/smoke-linux-appimage.json"
+          xvfb-run -a node apps/desktop/smoke.mjs "$scratch/deb/opt/UniLens/unilens" | tee "$candidate/smoke-linux-deb.json"
+          pnpm exec tsx scripts/desktop-artifacts.ts "$candidate" "$GITHUB_SHA" linux-appimage-x64,linux-deb-x64 --manifest desktop-candidate-linux.json --checksums SHA256SUMS-linux
+          cat "$candidate/SHA256SUMS-linux"
+      - name: Upload Linux candidate installers
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-linux-x64-candidates
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/UniLens-*.AppImage
+            apps/desktop/release/unilens-desktop_*_amd64.deb
+            apps/desktop/release/desktop-candidate-linux.json
+            apps/desktop/release/SHA256SUMS-linux
+            apps/desktop/release/smoke-linux-*.json
+      - name: Upload Linux candidate metadata
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-meta-linux
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/desktop-candidate-linux.json
+            apps/desktop/release/SHA256SUMS-linux
+            apps/desktop/release/smoke-linux-*.json
+      - name: Build, install, verify and uninstall the Windows candidates
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          pnpm --filter @unilens/desktop package:win
+          $ErrorActionPreference = 'Stop'
+          pnpm --filter @unilens/desktop package:win:all
           if ($LASTEXITCODE -ne 0) { throw 'Windows package build failed' }
-          $installer = Get-Item -Path 'apps/desktop/release/UniLens-*-windows-x64-setup.exe'
+          $releaseDir = Join-Path $PWD 'apps/desktop/release'
+          $installer = Get-Item -Path (Join-Path $releaseDir 'UniLens-*-windows-x64-setup.exe')
+          $portable = Get-Item -Path (Join-Path $releaseDir 'UniLens-*-windows-x64-portable.exe')
+          if ($portable.Length -lt 50MB) { throw "Portable executable unexpectedly small: $($portable.Length) bytes" }
+          $fs = [System.IO.File]::OpenRead($portable.FullName)
+          try {
+            $b0 = $fs.ReadByte()
+            $b1 = $fs.ReadByte()
+            if ($b0 -ne 0x4D -or $b1 -ne 0x5A) { throw 'Portable executable does not start with MZ header' }
+          } finally {
+            $fs.Dispose()
+          }
           $installed = Join-Path $env:RUNNER_TEMP 'unilens-installed'
           $result = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installed") -PassThru -Wait
           if ($result.ExitCode -ne 0) { throw 'Windows installer failed' }
           $exe = Get-Item -LiteralPath (Join-Path $installed 'UniLens.exe')
-          node apps/desktop/smoke.mjs $exe.FullName
+          $smokeOut = Join-Path $releaseDir 'smoke-windows-nsis.json'
+          node apps/desktop/smoke.mjs $exe.FullName | Tee-Object -FilePath $smokeOut
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke failed' }
           $uninstall = Get-ChildItem -LiteralPath $installed -Filter 'Uninstall*.exe' | Select-Object -First 1
           if (-not $uninstall) { throw 'Windows uninstaller was not created' }
-          $profile = Join-Path $env:APPDATA 'UniLens'
-          New-Item -ItemType Directory -Path $profile -Force | Out-Null
-          $marker = Join-Path $profile 'synthetic-uninstall-fixture.txt'
+          $appProfile = Join-Path $env:APPDATA 'UniLens'
+          New-Item -ItemType Directory -Path $appProfile -Force | Out-Null
+          $marker = Join-Path $appProfile 'synthetic-uninstall-fixture.txt'
           Set-Content -LiteralPath $marker -Value 'preserve this synthetic profile'
           $result = Start-Process -FilePath $uninstall.FullName -ArgumentList '/S' -PassThru -Wait
           if ($result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $marker)) { throw 'Windows uninstall failed to preserve the app profile' }
+          pnpm exec tsx scripts/desktop-artifacts.ts $releaseDir "$env:GITHUB_SHA" 'windows-nsis-x64,windows-portable-x64' --manifest desktop-candidate-windows.json --checksums SHA256SUMS-windows
+          if ($LASTEXITCODE -ne 0) { throw 'Windows candidate manifest generation failed' }
+          Get-Content (Join-Path $releaseDir 'SHA256SUMS-windows')
+      - name: Upload Windows candidate installers
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-windows-x64-candidates
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/UniLens-*-windows-x64-setup.exe
+            apps/desktop/release/UniLens-*-windows-x64-portable.exe
+            apps/desktop/release/desktop-candidate-windows.json
+            apps/desktop/release/SHA256SUMS-windows
+            apps/desktop/release/smoke-windows-nsis.json
+      - name: Upload Windows candidate metadata
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-meta-windows
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/desktop-candidate-windows.json
+            apps/desktop/release/SHA256SUMS-windows
+            apps/desktop/release/smoke-windows-nsis.json
+
+  manifest:
+    needs: packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-meta-*
+          path: candidate-meta
+          merge-multiple: true
+      - name: Merge and verify 4-target candidate manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec tsx scripts/desktop-artifacts.ts --merge candidate-meta "$GITHUB_SHA" candidate-meta/desktop-candidate-linux.json candidate-meta/desktop-candidate-windows.json
+          echo "=== SHA256SUMS ==="
+          cat candidate-meta/SHA256SUMS
+          echo "=== desktop-candidate.json ==="
+          cat candidate-meta/desktop-candidate.json
+          echo "=== Smoke metrics ==="
+          for f in candidate-meta/smoke-*.json; do
+            echo "--- $f ---"
+            cat "$f"
+          done
+          {
+            echo "## Desktop Candidate Summary ($GITHUB_SHA)"
+            echo '```'
+            cat candidate-meta/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload combined candidate manifest and smoke evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-candidate-manifest
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            candidate-meta/desktop-candidate.json
+            candidate-meta/SHA256SUMS
+            candidate-meta/smoke-*.json
