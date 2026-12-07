@@ -154,7 +154,7 @@ function GraphRelations({ courseId, allModules, kindFilter, confidenceFilter, mo
     }
     const request = new AbortController();
     setRelationsFailed(false);
-    void graphRequest(allModules ? "/?all=1" : "/?course_id=" + encodeURIComponent(courseId),
+    void graphRequest(allModules ? "?all=1" : "?course_id=" + encodeURIComponent(courseId),
       knowledgeGraphWorkspace, {}, AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]))
       .then(({ relations: saved }) => {
         if (!request.signal.aborted) setRelations(sortRelations(saved));

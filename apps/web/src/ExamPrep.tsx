@@ -138,6 +138,7 @@ export function ExamPrep({
             prompt: item.prompt,
             choices: item.choices,
             correct_choice: item.correct_choice,
+            explanation: "",
           },
           source: item.source,
         },
@@ -358,7 +359,10 @@ export function ExamPrep({
                           rows={3}
                           maxLength={3000}
                           value={writtenAnswers[idx] ?? ""}
-                          onChange={(e) => setWrittenAnswers((prev) => ({ ...prev, [idx]: e.currentTarget.value }))}
+                          onChange={(e) => {
+                            const value = e.currentTarget.value;
+                            setWrittenAnswers((prev) => ({ ...prev, [idx]: value }));
+                          }}
                         />
                       </label>
                       <div className="field-row">
