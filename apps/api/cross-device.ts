@@ -25,6 +25,12 @@ const sinceInput = z.iso.datetime({ offset: true }).transform((value) => new Dat
 const changePageSize = 200;
 const changePageInput = z.string().regex(/^(0|[1-9]\d{0,15})$/)
   .transform(Number).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
+const snapshotPageSize = 100;
+const snapshotInput = z.object({
+  kind: z.enum(["courses", "items"]),
+  after: z.string().min(1).max(256).optional(),
+});
+
 type SyncChange = {
   id: string;
   item_id: string | null;
@@ -277,6 +283,31 @@ deviceSyncRoutes.get("/", async (c) => {
     ...(changePage ? { change_page: changePage } : {}),
     alerts: alertResult,
   });
+});
+
+deviceSyncRoutes.get("/snapshot", async (c) => {
+  if (c.env.PRIVATE_SYNC_ENABLED !== "1") {
+    return c.json({ error: "Private cross-device sync is disabled." }, 503);
+  }
+  const nowIso = new Date().toISOString();
+  const db = c.env.DB;
+  const device = await authenticateDevice(db, c.req.header("Authorization"), nowIso);
+  if (!device) return c.json({ error: "Invalid, expired, or revoked device token." }, 401);
+
+  const input = snapshotInput.safeParse({ kind: c.req.query("kind"), after: c.req.query("after") });
+  if (!input.success) return c.json({ error: "Use a valid snapshot kind and cursor." }, 400);
+  const { kind, after } = input.data;
+  // Use immutable IDs rather than fields that can move during pagination, such as a due date.
+  const result = await (kind === "courses"
+    ? db.prepare(`SELECT id,name,code,color FROM courses WHERE user_id=?1 AND id>?2 ORDER BY id LIMIT ?3`)
+    : db.prepare(`SELECT id,course_id,title,kind,starts_at,ends_at,all_day,status,verification
+                   FROM items WHERE user_id=?1 AND id>?2 ORDER BY id LIMIT ?3`)
+  ).bind(device.user_id, after ?? "", snapshotPageSize + 1).all<{ id: string }>();
+  const records = result.results.slice(0, snapshotPageSize);
+  const nextAfter = result.results.length > snapshotPageSize ? records.at(-1)?.id ?? null : null;
+  c.header("Cache-Control", "no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  return c.json({ kind, records, next_after: nextAfter });
 });
 
 deviceSyncRoutes.post("/ack", async (c) => {

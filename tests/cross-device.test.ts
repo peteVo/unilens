@@ -300,11 +300,55 @@ describe("M24 optional private cross-device access", () => {
       expect(last.change_page.has_more).toBe(false);
       expect((await getPage(last.change_page.after)).change_page.after).toBe(last.change_page.after);
 
+      await db.batch([
+        db.prepare(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<203)
+          INSERT INTO courses(id,user_id,name,code,color)
+          SELECT printf('snap-course-%03d', n),?,'Same name','','sage' FROM seq`).bind(userA),
+        db.prepare(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<507)
+          INSERT INTO items(id,user_id,course_id,title,kind,starts_at,all_day,status,verification)
+          SELECT printf('snap-item-%03d', n),?,'c1','Same title','assignment',
+                 '2026-11-12T10:00:00Z',0,'open','confirmed' FROM seq`).bind(userA),
+        db.prepare(`INSERT INTO courses(id,user_id,name,code,color) VALUES ('foreign-course',?,'Private name','','sage')`).bind(userB),
+        db.prepare(`INSERT INTO items(id,user_id,course_id,title,description,kind,starts_at,all_day,status,verification)
+          VALUES ('foreign-item',?,'foreign-course','Private title','Private detail','assignment',
+                  '2026-11-12T10:00:00Z',0,'open','confirmed')`).bind(userB),
+      ]);
+      expect((await call("/api/device-sync/snapshot?kind=items", { headers: deviceHeaders }, false)).status).toBe(503);
+      expect((await call("/api/device-sync/snapshot?kind=items", { headers: { Cookie: cookie } }, true)).status).toBe(401);
+      expect((await call("/api/device-sync/snapshot?kind=unknown", { headers: deviceHeaders }, true)).status).toBe(400);
+      for (const [kind, expected] of [["courses", 204], ["items", 509]] as const) {
+        let start = "";
+        const ids = new Set<string>();
+        for (let count = 0; count <= Math.floor(expected / 100); count++) {
+          const response = await call(`/api/device-sync/snapshot?kind=${kind}${start ? "&after=" + encodeURIComponent(start) : ""}`,
+            { headers: deviceHeaders }, true);
+          expect(response.status).toBe(200);
+          expect(response.headers.get("cache-control")).toBe("no-store");
+          const page = (await response.json()) as { kind: string; records: { id: string }[]; next_after: string | null };
+          expect(page.kind).toBe(kind);
+          expect(page.records).toHaveLength(Math.min(100, expected - count * 100));
+          for (const record of page.records) {
+            expect(record.id.startsWith("foreign-")).toBe(false);
+            expect(record).not.toHaveProperty("description");
+            expect(ids.has(record.id)).toBe(false);
+            ids.add(record.id);
+          }
+          if (count < Math.floor(expected / 100)) {
+            expect(page.next_after).toBe(page.records.at(-1)?.id);
+            start = page.next_after!;
+          } else {
+            expect(page.next_after).toBeNull();
+          }
+        }
+        expect(ids.size).toBe(expected);
+      }
+
       // Per-device revocation invalidates Device 1 while Device 2 keeps working
       expect((await call(`/api/devices/${pair1.device.id}/revoke`, {
         method: "POST",
         headers: { Cookie: cookie },
       }, true)).status).toBe(200);
+      expect((await call("/api/device-sync/snapshot?kind=items", { headers: deviceHeaders }, true)).status).toBe(401);
       expect((await call("/api/device-sync", {
         headers: { Authorization: `Bearer ${pair1.token}` },
       }, true)).status).toBe(401);

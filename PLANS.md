@@ -487,3 +487,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Migration 0027 backfills per-workspace ordering and assigns new change sequences transactionally. The optional `after` cursor records the last delivered change even across same-timestamp rows, page caps, deletions and late inserts. No auth, listener or default network settings changed.
 - Omarchy: `pnpm test` (220 passed, 1 skipped), `pnpm build`, native desktop tests (8 passed), and all migrations on temporary local D1 passed. Synthetic API tests cover 407 changes and tenant isolation. Previous Moodle event commit `1e742e6` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48317939861).
 - Next: cursor-safe course/item snapshots, pairing UI and phone client behind the existing authorization gates, then prove a restricted private HTTPS boundary without enabling live exposure.
+
+### 2026-12-09 — M32 paired-device course/item snapshot slice
+
+- Added bounded, account-scoped keyset paging using immutable IDs and matching indexes. Kept the optional device sync flag off and existing endpoint contracts unchanged.
+- On omarchy: build, full unit tests (220 passed, 1 skipped), native desktop contract checks (8 passed) and temporary local D1 migrations passed; fixture covers 204 courses and 509 items with a second tenant. [Moodle setup CI](https://github.com/peteVo/unilens/actions/runs/48318338054) passed on Windows and Ubuntu, including both browser suites.
+- Next: graphical pairing and a synthetic phone view, then a reviewed private transport that never exposes the desktop gateway. Physical phone and live network tests remain separate owner gates.

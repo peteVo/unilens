@@ -44,6 +44,10 @@ Sources → University connections supports graphical Moodle setup with a masked
 
 The optional read-only device endpoint now supports `after=0` and per-workspace sequence cursors. It pages by insertion order without skipping equal timestamps, reusing a deleted cursor, or exposing another account's records. The legacy timestamp query still works; future clients should use `change_page.after`. Verified on omarchy with 407 synthetic changes (including timestamp ties), native desktop contract tests (8 passed), the full unit suite (220 passed, 1 skipped), build, and the complete migration chain on temporary local D1. No listener/config changes or phone access were made. Next: page the initial course/item snapshot too, then add a synthetic pairing journey and private transport boundary tests.
 
+### M32 paired-device snapshot checkpoint (2026-12-09)
+
+Authenticated `/api/device-sync/snapshot` now pages courses and items separately by stable ID, up to 100 rows per page. Synthetic tests page through 204 courses and 509 items, validate tenant isolation and revocation, and check disabled/cookie-only rejection. On omarchy, the build, 220 unit tests (1 skipped), 8 native desktop contract tests and the local D1 migration chain passed. The previous graphical Moodle setup commit `e35db14` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48318338054), including both browser suites. No networking was enabled and there is no phone client yet. Next: pairing controls and a synthetic phone client that keeps read-only device credentials out of persistent storage.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
