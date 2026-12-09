@@ -4,6 +4,10 @@
 
 The [desktop package definition](../apps/desktop/package.json) produces a separate portable EXE. The locally installed electron-builder `app-builder-lib@26.18.0` template (`templates/nsis/portable.nsi`) extracts the app, forwards parameters, waits for the extracted executable, propagates its exit code and removes the extraction directory on normal exit. The wrapper and its app window therefore need not have the same PID. Source inspection is not evidence that an emitted EXE launched on Windows.
 
+## Separate Windows PC observation (2026-12-09)
+
+A normal Windows launch attempt for the [selected unsigned 0.2.0 candidate](https://github.com/peteVo/unilens/actions/runs/48414836910#artifacts) stopped at Microsoft Defender SmartScreen. The operator-provided dialog showed “Windows protected your PC”, named `UniLens-0.2.0-windows-x64-portable.exe`, and reported “Unknown publisher”. The on-device checksum was not independently witnessed. No bypass was requested or observed; first-run setup, the Today workspace, and normal exit were not observed. This is a blocked launch attempt, not a GUI failure after startup or a pass. Retest the normal shell launch with an independently verified, approved signed candidate and unchanged Windows protections. A valid publisher signature is not itself proof of a SmartScreen pass.
+
 ## Smallest proposed hosted check
 
 Use one opt-in Windows runner step **after** current candidate verification and NSIS uninstall. Keep it separate from installed-package smoke, performance budgets and publication.
