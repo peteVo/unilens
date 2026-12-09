@@ -64,7 +64,8 @@ jobs:
           [[ "$A_RUN" != "$B_RUN" && "$A_COMMIT" != "$B_COMMIT" && "$A_DIGEST" != "$B_DIGEST" ]]
           test -f tests/manual/rehearse-installed-profile.mjs
           scratch="$(mktemp -d "$(cygpath -u "$RUNNER_TEMP")/unilens-nsis-rehearsal.XXXXXXXX")"
-          mkdir -m 700 "$scratch/a" "$scratch/b" "$scratch/profiles"
+          # Use the hosted runner temp folder’s inherited Windows ACL; Git Bash cannot chmod NTFS here.
+          mkdir "$scratch/a" "$scratch/b" "$scratch/profiles"
           printf 'REHEARSAL=%s\n' "$(cygpath -w "$scratch")" >> "$GITHUB_ENV"
 
       - name: Select successful same-repository artifacts
