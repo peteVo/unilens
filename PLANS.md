@@ -625,3 +625,8 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### 2026-12-09 — M34 Study review keyboard scoring
 
 - Verified that revealing an answer does not focus a grade or write a score. Deliberate scoring uses stable feedback, suppresses a repeat Enter while busy, and lets the user exit to the empty due list. Two synthetic Chromium scenarios passed in the implementation worktree, including a 320 CSS pixel keyboard journey; integrated localization passed.
+
+
+### 2026-12-09 — M34 Today and Tasks keyboard edit round trip
+
+- Reproduced focus loss on cancel in both views. Stable keyed row markup returns focus to the same updated item after cancel or deliberate save. Four built Chromium cases passed, including existing deadline ordering; no synthetic cancel writes or real records changed.

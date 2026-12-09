@@ -140,6 +140,10 @@ An offline CLI now converts the documented path-free TSV to bounded deterministi
 
 [Portable acceptance plan](docs/WINDOWS_PORTABLE_ACCEPTANCE.md) distinguishes the actual Windows launcher wrapper and its child app from a PE-header check, unpacked-app launch or NSIS install. The evidence today is header-only. A suitable Windows host must run the exact wrapper with its synthetic profile, record first-run behavior and bound cleanup without lowering sandbox protections. No host was activated or package executed for this note.
 
+## M34 Today and Tasks keyboard editing (2026-12-09)
+
+The built app now keeps the due-item row stable when an edit dialog opens or closes. On both Today and Tasks, cancel discards the synthetic draft without a write and restores focus; intentional save restores focus to the updated item. Four 320 CSS pixel/deadline Chromium cases passed in the implementation worktree, and integrated localization passed. Next active work revisits the manual update-preparation gap (M33), not a claim of installer completion.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
