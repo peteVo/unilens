@@ -4929,5 +4929,21 @@
   "Includes active courses and workspace records without a course, such as sources.": {
     "de": "Enthält aktive Kurse und Einträge ohne Kurszuordnung, zum Beispiel Quellen.",
     "vi": "Bao gồm học phần đang học và các mục không thuộc học phần nào, chẳng hạn như nguồn dữ liệu."
+  },
+  "Course archive status": {
+    "de": "Archivstatus der Kurse",
+    "vi": "Trạng thái lưu trữ của học phần"
+  },
+  "All coursework": {
+    "de": "Alle Kurseinträge",
+    "vi": "Tất cả nội dung học tập"
+  },
+  "All matching courses": {
+    "de": "Alle passenden Kurse",
+    "vi": "Tất cả học phần phù hợp"
+  },
+  "All coursework includes archived and personal items. This filter does not change dates or reminders.": {
+    "de": "Unter „Alle Kurseinträge“ siehst du auch archivierte Kurse und persönliche Einträge. Der Filter ändert weder Termine noch Erinnerungen.",
+    "vi": "Tất cả nội dung học tập bao gồm cả mục thuộc học phần đã lưu trữ và mục cá nhân. Bộ lọc này không thay đổi ngày tháng hay lời nhắc."
   }
 }

@@ -136,6 +136,7 @@ function App() {
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("open"),
     [courseFilter, setCourseFilter] = useState(""),
+    [taskScope, setTaskScope] = useState<"all" | "active" | "archived">("all"),
     [typeFilter, setTypeFilter] = useState("assignment");
   const [notice, setNotice] = useState(""),
     [error, setError] = useState(""),
@@ -325,6 +326,20 @@ function App() {
       (!courseFilter || i.course_id === courseFilter) &&
       (page !== "tasks" || !typeFilter || i.kind === typeFilter),
   );
+  // Archive status is an optional Tasks presentation filter, never a scheduler or calendar input.
+  const archivedCourseIds = useMemo(() => new Set(data.courses.filter(c => c.archived_at).map(c => c.id)), [data.courses]);
+  const matchesTaskScope = (id: string | null, scope = taskScope) =>
+    scope === "all" || Boolean(id && archivedCourseIds.has(id)) === (scope === "archived");
+  const visibleTasks = page === "tasks" ? items.filter(i =>
+    matchesTaskScope(i.course_id) && (filter === "all" || i.status === filter)) : [];
+  function openCoursework(c: Course) {
+    const trigger = document.activeElement;
+    // Pin the exact stable ID regardless of this or any previous archive-status filter.
+    setTaskScope("all"); setCourseFilter(c.id); setTypeFilter(""); setFilter("all"); setPage("tasks");
+    requestAnimationFrame(() => {
+      if (document.activeElement === trigger || document.activeElement === document.body) document.getElementById("main")?.focus();
+    });
+  }
   const deadlines = items
     .filter((i) => i.kind === "assignment")
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
@@ -593,6 +608,7 @@ function App() {
                   setSearch("");
                   setSelectedAction("");
                   setCourseFilter("");
+                  setTaskScope("all");
                   setTypeFilter("assignment");
                   const focusAtNavigation = document.activeElement;
                   requestAnimationFrame(() => {
@@ -825,10 +841,7 @@ function App() {
                     setSelectedAction(result.record.id);
                     setPage("today");
                   } else if (result.type === "course") {
-                    setCourseFilter(result.record.id);
-                    setTypeFilter("");
-                    setFilter("all");
-                    setPage("tasks");
+                    openCoursework(result.record);
                   } else {
                     setSelectedSource(result.record.id);
                     setPage("sources");
@@ -910,7 +923,7 @@ function App() {
                             <h2>{t.upcoming}</h2>
                             <button
                               className="text-button"
-                              onClick={() => setPage("tasks")}
+                              onClick={() => { setTaskScope("all"); setPage("tasks"); }}
                             >
                               {t.viewall}
                               <ArrowRight size={14} />
@@ -1133,15 +1146,26 @@ function App() {
                           </button>
                         ))}
                       </div>
+                      <select aria-label={tx("Course archive status")} aria-describedby="task-scope-help"
+                        value={taskScope} onChange={e => {
+                          const next = e.currentTarget.value;
+                          if (next !== "all" && next !== "active" && next !== "archived") return;
+                          setTaskScope(next);
+                          if (courseFilter && !matchesTaskScope(courseFilter, next)) setCourseFilter("");
+                        }}>
+                        <option value="all">{tx("All coursework")}</option>
+                        <option value="active">{tx("Active courses")}</option>
+                        <option value="archived">{tx("Archived courses")}</option>
+                      </select>
                       <select
                         aria-label={tx("Filter course")}
                         value={courseFilter}
                         onChange={(e) => setCourseFilter(e.target.value)}
                       >
-                        <option value="">{tx("All courses")}</option>
-                        {data.courses.map((c) => (
+                        <option value="">{taskScope === "all" ? tx("All courses") : tx("All matching courses")}</option>
+                        {data.courses.filter(c => matchesTaskScope(c.id)).map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.name}
+                            {c.name}{c.code ? ` (${c.code})` : ""}{c.archived_at ? " · " + tx("Archived course") : ""}
                           </option>
                         ))}
                       </select>
@@ -1166,19 +1190,16 @@ function App() {
                         ))}
                       </select>
                     </div>
+                    <p className="small muted" id="task-scope-help">{tx("All coursework includes archived and personal items. This filter does not change dates or reminders.")}</p>
                     <section className="wide-list">
-                      {items
-                        .filter((i) => filter === "all" || i.status === filter)
-                        .map(renderTaskRow)}
-                      {!items.filter(
-                        (i) => filter === "all" || i.status === filter,
-                      ).length && <Empty text={t.empty} />}
+                      {visibleTasks.map(renderTaskRow)}
+                      {!visibleTasks.length && <Empty text={t.empty} />}
                     </section>
                   </>
                 )}
                 {page === "courses" && (
                   <Courses key={email} courses={data.courses} items={data.items} signedIn={!!email}
-                    onTasks={c => { setCourseFilter(c.id); setTypeFilter(""); setFilter("all"); setPage("tasks"); }}
+                    onTasks={openCoursework}
                     onLibrary={c => {
                       setLibraryModule(c.id); setLibraryCitation(undefined); setPage("library");
                       requestAnimationFrame(() => document.getElementById("main")?.focus());
