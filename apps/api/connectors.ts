@@ -20,7 +20,6 @@ export type ConnectorsEnv = {
   Bindings: {
     DB: D1Database;
     FEED_SECRET: string;
-    ENABLE_LIVE_CONNECTORS?: string;
     CONNECTOR_FETCH?: ConnectorFetch;
   };
   Variables: { user: string };
@@ -142,15 +141,21 @@ async function fetchBoundedText(
   return body;
 }
 
+// Only an adapter supplied by the host defines connector transport. Never
+// substitute the ambient fetch function or treat a configuration flag as one.
+function connectorAdapter(env: ConnectorsEnv["Bindings"]): ConnectorFetch | null {
+  return typeof env.CONNECTOR_FETCH === "function" ? env.CONNECTOR_FETCH : null;
+}
+
 export const universityConnectors = new Hono<ConnectorsEnv>();
 
 universityConnectors.get("/institutions", (c) =>
   c.json({
     institutions: supportedInstitutions,
-    sync_available: Boolean(c.env.CONNECTOR_FETCH || c.env.ENABLE_LIVE_CONNECTORS === "1")
+    sync_available: Boolean(connectorAdapter(c.env))
       && Boolean(c.env.FEED_SECRET && c.env.FEED_SECRET.length >= 32),
     authorization_gate:
-      "Live university access is disabled by default and requires explicit owner authorization (ENABLE_LIVE_CONNECTORS=1) and user consent. UniLens never bypasses SSO, scrapes private portals, or submits coursework.",
+      "Live university access is disabled by default. It requires a reviewed connector adapter, explicit owner authorization, and user consent. UniLens never bypasses SSO, scrapes private portals, or submits coursework.",
   }),
 );
 
@@ -269,12 +274,10 @@ universityConnectors.post("/:id/sync", async (c) => {
     });
   }
 
-  // Enforce explicit authorization gate before any network call unless using a synthetic test fetcher.
-  const fetcher: ConnectorFetch | null = c.env.CONNECTOR_FETCH ??
-    (c.env.ENABLE_LIVE_CONNECTORS === "1" ? ((u, init) => fetch(u, init)) : null);
+  const fetcher = connectorAdapter(c.env);
   if (!fetcher) {
     return c.json({
-      error: "Live university connector sync is disabled by policy until explicitly authorized by the owner.",
+      error: "University connector sync is unavailable in this workspace.",
     }, 503);
   }
 

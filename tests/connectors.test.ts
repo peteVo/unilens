@@ -1,5 +1,5 @@
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import {
   assertReadOnlyMoodleFunction,
@@ -83,6 +83,32 @@ describe("M23 university integration framework", () => {
     expect(staleCov.not_covered).toContain("submissions");
   });
 
+  it("ignores a legacy live flag without an adapter and still permits local revocation", async () => {
+    const db = openTestDb();
+    const ambientFetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("No external transport in this test"));
+    try {
+      await seedUsers(db);
+      const api = createConnectorApp(db, { enableLive: "1" });
+      expect(await (await api.fetch("/api/connectors/institutions")).json()).toMatchObject({ sync_available: false });
+
+      const saved = await api.fetch("/api/connectors", { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+          institution_id: "generic-ics", kind: "ics_calendar", label: "Fixture calendar",
+          endpoint_url: "https://calendar.example.test/fixture.ics", consent: true,
+        }) });
+      expect(saved.status).toBe(201);
+      const { id } = await saved.json() as { id: string };
+      expect((await api.fetch(`/api/connectors/${id}/sync`, { method: "POST" })).status).toBe(503);
+      expect(await (await api.fetch("/api/connectors")).json()).toMatchObject({
+        connectors: [{ id, last_status: "never_checked", last_sync_at: null, has_credentials: true }],
+      });
+      const revoked = await api.fetch(`/api/connectors/${id}/revoke`, { method: "POST" });
+      expect(revoked.status).toBe(200);
+      expect(await revoked.json()).toMatchObject({ id, has_credentials: false, coverage: { revoked: true } });
+      expect(ambientFetch).not.toHaveBeenCalled();
+    } finally { ambientFetch.mockRestore(); db.close(); }
+  });
+
   it("encrypts credentials, enforces live authorization gate, runs synthetic Moodle/ICS sync, wipes secrets on revoke and isolates tenants", async () => {
     const db = openTestDb();
     try {
@@ -136,7 +162,7 @@ describe("M23 university integration framework", () => {
         return new Response(JSON.stringify({ exception: "accessexception" }), { status: 200 });
       };
 
-      // Default app without CONNECTOR_FETCH or ENABLE_LIVE_CONNECTORS blocks live sync with 503
+      // Without an explicit adapter the workspace must not offer connector reads.
       const gatedApi = createConnectorApp(db);
       const instRes = await gatedApi.fetch("/api/connectors/institutions");
       expect(instRes.status).toBe(200);
