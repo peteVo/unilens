@@ -591,3 +591,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Reproduced focus loss on failed revocation at 320 CSS pixels. Verified focus remains on retries, does not get stolen when a user moves elsewhere, and lands on the retained row or section after success. No connector policy change.
 - Six Chromium scenarios plus strict TypeScript/Vite passed in the implementation worktree; integrated localization checks passed. Live university, physical and screen-reader testing are separate.
+
+
+### 2026-12-09 — M32 fail-closed connector adapter
+
+- Supersede the historical live flag: sync now requires an explicit connector adapter and never falls back to ambient network access. No production adapter or live settings were enabled.
+- Four native connector tests passed on omarchy, including flag-only default off, zero global fetch calls, preserved state, revocation and synthetic imports. Outbound destination control and live institution pilot remain separate.

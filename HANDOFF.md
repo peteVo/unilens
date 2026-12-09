@@ -112,6 +112,10 @@ An explicit caller-owned SQLite transition re-verifies signed metadata and stage
 
 At 320 CSS pixels, a failed revocation left keyboard focus inactive in the built app. Focus stays on the control when retry is possible and moves to an appropriate heading only when a focused control is removed. Six synthetic Chromium connector journeys passed in the implementation worktree, including native persistence fixtures. No live university, physical phone or assistive-tech certification.
 
+## M32 fail-closed university connector transport (2026-12-09)
+
+A legacy configuration flag no longer enables ambient fetch. Sync availability and execution require an explicitly supplied connector adapter; no production adapter was added. Four native connector tests passed, including zero fallback fetch calls, flag-only disabled state, preserved status and revocation. Synthetic Moodle/ICS journeys and manual calendar import remain available; reviewed outbound transport and the separately authorized live pilot are still open.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
