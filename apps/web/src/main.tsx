@@ -2279,6 +2279,7 @@ function Auth({
     </form>
   );
 }
+const backupHistoryIssue = z.enum(["clock", "history"]).nullable();
 const localStatusSchema = z.object({
   desktop: z.boolean().optional(),
   heartbeat: z.string().datetime(),
@@ -2286,6 +2287,8 @@ const localStatusSchema = z.object({
   check_failed: z.boolean(),
   last_backup: z.string().datetime().nullable(),
   backup_failed: z.boolean(),
+  last_backup_origin: z.enum(["verified_this_session", "recorded_on_disk"]).nullable().optional(),
+  backup_history_issues: z.object({ daily: backupHistoryIssue, manual: backupHistoryIssue, legacy: backupHistoryIssue }).optional(),
   last_material_check: z.string().datetime().nullable().default(null),
   material_check_failed: z.boolean().default(false),
 });
@@ -2295,7 +2298,7 @@ function LocalStatus() {
   const [status, setStatus] = useState<z.infer<
     typeof localStatusSchema
   > | null>();
-  const [lastReportedBackup, setLastReportedBackup] = useState<string | null>(null);
+  const [lastReportedBackup, setLastReportedBackup] = useState<{at:string;recorded:boolean} | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     let active = true, latest = 0;
@@ -2308,7 +2311,9 @@ function LocalStatus() {
         );
         if (active && latest === read) {
           setStatus(value.success ? value.data : null);
-          if (value.success) setLastReportedBackup(value.data.last_backup);
+          if (value.success) setLastReportedBackup(value.data.last_backup ? {
+            at:value.data.last_backup, recorded:value.data.last_backup_origin === "recorded_on_disk",
+          } : null);
         }
       } catch {
         if (active && latest === read) setStatus(null);
@@ -2325,6 +2330,9 @@ function LocalStatus() {
     };
   }, []);
   const running = status && now - Date.parse(status.heartbeat) < 180000;
+  const issues = status?.desktop ? status.backup_history_issues : undefined;
+  const hasBlockedPool = Boolean(issues?.daily || issues?.manual);
+
   const date = (value: string) =>
     new Intl.DateTimeFormat(locale, {
       dateStyle: "medium",
@@ -2337,7 +2345,9 @@ function LocalStatus() {
       <h3>{tx("Local monitoring & backups")}</h3>
       <p role="status">{tx(status === undefined ? "Checking desktop backup status…" :
         "Desktop backup status is unavailable. No backup result could be checked.")}</p>
-      {status === null && lastReportedBackup && <p>{tx("Last reported verified backup: {0}.", date(lastReportedBackup))}</p>}
+      {status === null && lastReportedBackup && <p>{tx(lastReportedBackup.recorded
+        ? "Last reported backup record: {0}. Its files were not reverified."
+        : "Last reported verified backup: {0}.", date(lastReportedBackup.at))}</p>}
     </section>
   );
   return (
@@ -2383,15 +2393,24 @@ function LocalStatus() {
       )}
       <p>
         {status?.last_backup
-          ? tx(
-              "Last verified local backup: {0}. Seven daily copies are retained on this PC.",
-              date(status.last_backup),
-            )
+          ? tx(status.desktop
+              ? status.last_backup_origin === "recorded_on_disk"
+                ? "Last recorded backup: {0}. Its files were not reverified on startup."
+                : "Last verified local backup: {0}."
+              : "Last verified local backup: {0}. Seven daily copies are retained on this PC.",
+              date(status.last_backup))
           : tx("No automatic backup has been verified yet.")}
       </p>
-      {status?.backup_failed && (
+      {issues?.daily && <p role="status" className="warning-text">{tx(issues.daily === "clock"
+        ? "Daily backups are paused because a copy is dated in the future. Check your computer’s date and time. Existing backups are unchanged."
+        : "Daily backups are paused because their folder could not be checked safely. Existing backups are unchanged.")}</p>}
+      {issues?.manual && <p role="status" className="warning-text">{tx(issues.manual === "clock"
+        ? "Manual backups are paused because a copy is dated in the future. Check your computer’s date and time. Existing backups are unchanged."
+        : "Manual backups are paused because their folder could not be checked safely. Existing backups are unchanged.")}</p>}
+      {issues?.legacy && <p className="warning-text">{tx("Some older backup folders could not be confirmed. UniLens left them in place.")}</p>}
+      {status?.backup_failed && !hasBlockedPool && (
         <p role="status" className="warning-text">
-          {status.desktop ? tx("The last backup attempt failed. Check free disk space. UniLens will retry while open.") : tx(
+          {status.desktop ? tx("The last backup attempt failed. Previous backups were left in place.") : tx(
             "Automatic backup failed. Check free disk space and restart the local runner; the previous backup is retained.",
           )}
         </p>

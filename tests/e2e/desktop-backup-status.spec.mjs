@@ -10,7 +10,7 @@ test("unavailable monitoring does not erase a verified backup; a failed manual a
   const origin = "http://127.0.0.1:39116", dist = path.resolve("dist");
   const scratch = await mkdtemp(path.join(os.tmpdir(),"unilens-synthetic-backup-status-"));
   const before = Date.parse("2030-10-05T09:00:00Z");
-  let now = before, fail = false, unavailable = false;
+  let now = before, fail = false, unavailable = false, historical = false;
   const writes = [], workspaceCalls = [];
   // The scheduler's state machine is real; the "backup" stores only a timestamp in memory.
   const job = startDesktopBackups({directory:scratch, now:()=>now,
@@ -32,7 +32,10 @@ test("unavailable monitoring does not erase a verified backup; a failed manual a
       if (u.pathname === "/") return route.fulfill({path:path.join(dist,"index.html"),contentType:"text/html"});
       if (/^\/assets\/[\w.-]+\.(js|css)$/.test(u.pathname)) return route.fulfill({path:path.join(dist,u.pathname.slice(1)),
         contentType:u.pathname.endsWith(".js")?"text/javascript":"text/css"});
-      if (u.pathname === "/local-status") return unavailable ? route.fulfill({status:503}) : route.fulfill({json:job.status()});
+      if (u.pathname === "/local-status") return unavailable ? route.fulfill({status:503}) : route.fulfill({
+        json:historical ? {...job.status(),last_backup_origin:"recorded_on_disk",backup_failed:true,
+          backup_history_issues:{daily:"clock",manual:null,legacy:"history"}} : job.status(),
+      });
       if (route.request().method() !== "GET") workspaceCalls.push(u.pathname);
       const fixtures = {"/api/me":{email:"backup-status@example.test"}, "/api/data":{courses:[],items:[],changes:[],sources:[],preferences:defaultPreferences},
         "/api/devices/profile":{enabled:false},"/api/devices":{devices:[]},"/api/materials/candidates":[]};
@@ -64,5 +67,15 @@ test("unavailable monitoring does not erase a verified backup; a failed manual a
     await refresh(); await expect(verified).toContainText("09:10");
     await expect(panel.getByText(/The last backup attempt failed/)).toHaveCount(0);
     expect(writes).toEqual([before,now]); expect(workspaceCalls).toEqual([]);
+    historical = true; await refresh();
+    await expect(panel.getByText(/Last recorded backup: .*Its files were not reverified on startup/)).toContainText("09:10");
+    await expect(verified).toHaveCount(0);
+    await expect(panel.getByRole("status")).toContainText("Daily backups are paused because a copy is dated in the future.");
+    await expect(panel.getByText("Some older backup folders could not be confirmed. UniLens left them in place.")).toBeVisible();
+    await expect(panel.getByText(/Check free disk space/)).toHaveCount(0);
+    unavailable = true; await refresh();
+    await expect(panel.getByText(/Last reported backup record: .*Its files were not reverified/)).toBeVisible();
+    await expect(panel.getByText(/Last reported verified backup:/)).toHaveCount(0);
+    expect(writes).toEqual([before,now]);
   } finally { await context.unrouteAll({behavior:"wait"}); await job.stop(); await rm(scratch,{recursive:true,force:true}); }
 });
