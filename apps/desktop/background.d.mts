@@ -9,6 +9,8 @@ export function startDesktopBackups(options: {
   stop():Promise<void>;
   status():{
     desktop:true; heartbeat:string; last_check:null; check_failed:false; backup_failed:boolean;
+    last_backup_origin:"verified_this_session"|"recorded_on_disk"|null;
+    backup_history_issues:Record<"daily"|"manual"|"legacy","clock"|"history"|null>;
     last_backup:string|null; last_daily_backup:string|null; last_manual_backup:string|null;
   };
 };

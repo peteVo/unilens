@@ -2402,15 +2402,15 @@ function LocalStatus() {
           : tx("No automatic backup has been verified yet.")}
       </p>
       {issues?.daily && <p role="status" className="warning-text">{tx(issues.daily === "clock"
-        ? "Daily backups are paused because a copy is dated in the future. Check your computer’s date and time. Existing backups are unchanged."
-        : "Daily backups are paused because their folder could not be checked safely. Existing backups are unchanged.")}</p>}
+        ? "Daily backups are paused because a copy is dated in the future. Check your computer’s date and time. Backups in that folder are unchanged."
+        : "Daily backups are paused because their folder could not be checked safely. Backups in that folder are unchanged.")}</p>}
       {issues?.manual && <p role="status" className="warning-text">{tx(issues.manual === "clock"
-        ? "Manual backups are paused because a copy is dated in the future. Check your computer’s date and time. Existing backups are unchanged."
-        : "Manual backups are paused because their folder could not be checked safely. Existing backups are unchanged.")}</p>}
+        ? "Manual backups are paused because a copy is dated in the future. Check your computer’s date and time. Backups in that folder are unchanged."
+        : "Manual backups are paused because their folder could not be checked safely. Backups in that folder are unchanged.")}</p>}
       {issues?.legacy && <p className="warning-text">{tx("Some older backup folders could not be confirmed. UniLens left them in place.")}</p>}
       {status?.backup_failed && !hasBlockedPool && (
         <p role="status" className="warning-text">
-          {status.desktop ? tx("The last backup attempt failed. Previous backups were left in place.") : tx(
+          {status.desktop ? tx("The last backup attempt failed. Check the recovery folder before relying on that copy.") : tx(
             "Automatic backup failed. Check free disk space and restart the local runner; the previous backup is retained.",
           )}
         </p>
