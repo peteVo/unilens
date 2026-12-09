@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants, existsSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rename, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
-import type { LibraryFileStore } from "../../packages/core/library";
+import type { BigIntStats } from "node:fs";
+import { libraryMaxPdfBytes, type LibraryFileStore, type ManagedIntegrity } from "../../packages/core/library";
 
 export const desktopFilesDirName = "files";
 export const managedSha256Pattern = /^[0-9a-f]{64}$/;
@@ -44,18 +45,24 @@ function measureManagedBytesSync(root: string): number {
   return total;
 }
 
-async function hashFileHandle(handle: Awaited<ReturnType<typeof open>>, expectedSize: bigint) {
+async function hashFileHandle(handle: Awaited<ReturnType<typeof open>>, expectedSize: bigint, signal?: AbortSignal) {
   const digest = createHash("sha256");
   const chunk = Buffer.allocUnsafe(Math.min(1_048_576, Number(expectedSize)));
   let offset = 0;
   const total = Number(expectedSize);
   while (offset < total) {
+    signal?.throwIfAborted();
     const { bytesRead } = await handle.read(chunk, 0, Math.min(chunk.length, total - offset), offset);
     if (!bytesRead) throw new Error("Managed file changed during verification");
     digest.update(chunk.subarray(0, bytesRead));
     offset += bytesRead;
   }
   return digest.digest("hex");
+}
+
+function sameVersion(a: BigIntStats, b: BigIntStats) {
+  return a.isFile() && b.isFile() && a.nlink === 1n && b.nlink === 1n && a.ino === b.ino && a.dev === b.dev &&
+    a.size === b.size && a.ctimeNs === b.ctimeNs && a.mtimeNs === b.mtimeNs;
 }
 
 async function syncDirectory(directory: string) {
@@ -95,6 +102,7 @@ export function createManagedFileStore(
   const root = path.resolve(directory);
   let limitBytes = maxTotalBytes;
   let queue: Promise<unknown> = Promise.resolve();
+  let checking = false; // no queue/backlog or simultaneous whole-file scans
 
   function serialized<T>(work: () => Promise<T>): Promise<T> {
     const run = queue.then(work, work);
@@ -193,6 +201,39 @@ export function createManagedFileStore(
         }
         onUsageChange?.(measureManagedBytesSync(canonicalRoot), limitBytes);
       });
+    },
+    async verifyOriginal(sha256: string, expectedSize: number, signal: AbortSignal): Promise<ManagedIntegrity> {
+      if (checking || signal.aborted || !managedSha256Pattern.test(sha256) || !Number.isSafeInteger(expectedSize) ||
+          expectedSize < 1 || expectedSize > libraryMaxPdfBytes) return "uncertain";
+      checking = true;
+      let located = false;
+      try {
+        const verified = await resolveVerifiedTarget(sha256);
+        located = true;
+        signal.throwIfAborted();
+        if (verified.targetStat.nlink !== 1n) return "unreadable";
+        const handle = await open(verified.target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+        try {
+          const before = await handle.stat({ bigint: true });
+          if (!sameVersion(before, verified.targetStat)) return "uncertain";
+          if (before.size !== BigInt(expectedSize)) return "changed";
+          const digest = await hashFileHandle(handle, before.size, signal);
+          signal.throwIfAborted();
+          const after = await handle.stat({ bigint: true });
+          // Don't report the digest of an unlinked/replaced file as the current original.
+          const current = await resolveVerifiedTarget(sha256);
+          if (signal.aborted || !sameVersion(before, after) || !sameVersion(after, current.targetStat)) return "uncertain";
+          return digest === sha256 ? "verified" : "changed";
+        } finally {
+          await handle.close();
+        }
+      } catch (error) {
+        if (signal.aborted) return "uncertain";
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return located ? "uncertain" : "missing";
+        return "unreadable";
+      } finally {
+        checking = false;
+      }
     },
     async readRange(sha256: string, offset: number, length: number, expectedSize: number) {
       assertManagedSha256(sha256);

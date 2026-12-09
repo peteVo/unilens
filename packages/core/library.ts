@@ -44,7 +44,11 @@ export type LibraryUpload = {
   state: "uploading" | "ready";
 };
 
+// A point-in-time check of one managed original, not a backup or a continuing guarantee.
+export type ManagedIntegrity = "verified" | "missing" | "changed" | "unreadable" | "uncertain";
 export interface LibraryFileStore {
+  /** Only the native desktop store implements this user-initiated, read-only capability. */
+  verifyOriginal?(sha256: string, expectedSize: number, signal: AbortSignal): Promise<ManagedIntegrity>;
   put(sha256: string, bytes: Uint8Array): Promise<void>;
   readRange(sha256: string, offset: number, length: number, expectedSize: number): Promise<Uint8Array | null>;
   delete(sha256: string): Promise<void>;

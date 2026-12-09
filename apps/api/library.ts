@@ -26,7 +26,7 @@ type Environment = {
     LOCAL_AI_MODEL?: string;
     LOCAL_AI_VISION_MODEL?: string;
   };
-  Variables: { user: string };
+  Variables: { user: string; workspaceSession?: true };
 };
 type DocumentSource = Omit<LibraryDocument, "kind" | "available" | "revisions">;
 type PartContent = Uint8Array | number[];
@@ -413,6 +413,37 @@ library.delete("/uploads/:revision", async (c) => {
   if (!deleted.meta.changes) return c.json({ error: "Pending upload not found" }, 404);
   if (pending) await pruneUnreferencedManagedFiles(db, files, [pending.sha256]);
   return c.json({ ok: true });
+});
+
+// An explicit local session action. Never derive a path, hash, or owner from the request.
+library.post("/revisions/:revision/integrity", async (c) => {
+  const files = c.env.LIBRARY_FILES, url = new URL(c.req.url);
+  if (!c.get("workspaceSession") || url.hostname !== "127.0.0.1" || !files?.verifyOriginal)
+    return c.json({ state: "unsupported" }, 404);
+  const revision = c.req.param("revision");
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(revision) || url.search || (await c.req.text()) !== "")
+    return c.json({ state: "unsupported" }, 400);
+  const owner = c.get("user"), db = c.env.DB;
+  const lookup = () => db.prepare(
+    `SELECT r.sha256,r.byte_length,EXISTS(SELECT 1 FROM library_parts p WHERE p.revision_id=r.id) AS legacy
+     FROM library_revisions r WHERE r.id=? AND r.user_id=? AND r.state='ready'`,
+  ).bind(revision, owner).first<{sha256:string; byte_length:number; legacy:number}>();
+  const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(15_000)]);
+  try {
+    const row = await lookup();
+    if (!row) return c.json({ state: "unsupported" }, 404); // includes missing/foreign/pending/mapped IDs
+    // SQLite parts take precedence in readPart. A same-digest managed copy is not proof about those bytes.
+    if (row.legacy) return c.json({ state: "unsupported" });
+    if (signal.aborted || !/^[0-9a-f]{64}$/.test(row.sha256) || !Number.isSafeInteger(row.byte_length) ||
+        row.byte_length < 1 || row.byte_length > libraryMaxPdfBytes) return c.json({ state: "uncertain" });
+    const state = await files.verifyOriginal(row.sha256, row.byte_length, signal);
+    const current = await lookup();
+    if (!current || current.legacy || signal.aborted || current.sha256 !== row.sha256 || current.byte_length !== row.byte_length ||
+        !["verified","missing","unreadable","changed","uncertain"].includes(state)) return c.json({ state: "uncertain" });
+    return c.json({ state });
+  } catch {
+    return c.json({ state: "uncertain" });
+  }
 });
 
 library.get("/revisions/:revision/parts/:index", async (c) => {
