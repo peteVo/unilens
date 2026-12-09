@@ -10,6 +10,10 @@ on:
         description: Run only the separate five-sample startup phase diagnostic
         type: boolean
         default: false
+      measure_main_lifetime:
+        description: Estimate bounds around creation of only the owned Electron main process
+        type: boolean
+        default: false
       candidate_run:
         description: Successful first desktop candidate run
         type: string
@@ -40,6 +44,7 @@ jobs:
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       DEB_SHA: ${{ inputs.deb_sha256 }}
       MEASURE_PHASES: ${{ inputs.measure_startup_phases }}
+      MEASURE_MAIN: ${{ inputs.measure_main_lifetime }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]{0,17}$ && "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ && "$DEB_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$MEASURE_PHASES" != true || "$MEASURE_MAIN" != true ]]
           git diff --exit-code "$SOURCE_COMMIT" -- apps/desktop/smoke.mjs tests/fixtures/blank-page.pdf tests/fixtures/exercise.pdf tests/fixtures/ollama-qwen2.5-1.5b-manifest.json pnpm-lock.yaml
           scratch="$(mktemp -d "$RUNNER_TEMP/unilens-perf-deb.XXXXXXXX")"
           mkdir -m 700 "$scratch/evidence" "$scratch/package"
@@ -93,6 +99,28 @@ jobs:
           touch "$PERF_ROOT/owns-package"
           sudo apt-get -y --no-remove install "$PERF_DEB"
           test "$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)" =             "$(printf 'install ok installed\t%s\tamd64' "$PERF_VERSION")"
+          if [[ "$MEASURE_MAIN" == true ]]; then
+            cp "$PERF_ROOT/package/desktop-candidate-linux.json" "$PERF_ROOT/evidence/desktop-candidate.json"
+            for i in {1..5}; do
+              xvfb-run -a env UNILENS_MEASURE_MAIN_LIFETIME=1 node --import tsx scripts/measure-deb-startup-phases.ts --confirm-disposable-runner \
+                > "$PERF_ROOT/evidence/main-$i.json"
+            done
+            jq -es '
+              def ms: type=="number" and floor==. and .>=0 and .<=60001;
+              def bound: keys==["max","min"] and (.min|ms) and (.max|ms) and .min<=.max;
+              length==5 and all(.[];
+                .schemaVersion==1 and .measurement=="installed-deb-owned-main-creation-bounds"
+                and if .available==true then
+                  (keys==["afterMainPidCreationMs","available","beforeMainPidCreationMs","measurement","observedLaunchMs","sampleCount","schemaVersion"])
+                  and .sampleCount==1 and (.observedLaunchMs|ms)
+                  and (.beforeMainPidCreationMs|bound) and (.afterMainPidCreationMs|bound)
+                else
+                  (keys==["available","measurement","sampleCount","schemaVersion"]) and .available==false and .sampleCount==0
+                end)' "$PERF_ROOT"/evidence/main-*.json > /dev/null
+            jq -s . "$PERF_ROOT"/evidence/main-*.json | tee "$PERF_ROOT/evidence/main-lifetime.json"
+            printf '%s\n' 'Owned Electron main process creation bounds only; not app initialization, CPU time or physical first-start evidence.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [[ "$MEASURE_PHASES" == true ]]; then
             cp "$PERF_ROOT/package/desktop-candidate-linux.json" "$PERF_ROOT/evidence/desktop-candidate.json"
             for i in {1..5}; do
@@ -124,7 +152,7 @@ jobs:
           printf 'Source run: %s. OS caches not flushed; not independent cold starts or physical acceptance.\n' "$CANDIDATE_RUN" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.measure_startup_phases && 'installed-deb-startup-phases' || 'installed-deb-five-sample-evidence' }}
+          name: ${{ inputs.measure_main_lifetime && 'installed-deb-main-lifetime' || inputs.measure_startup_phases && 'installed-deb-startup-phases' || 'installed-deb-five-sample-evidence' }}
           path: ${{ env.PERF_ROOT }}/evidence/
           retention-days: 14
           if-no-files-found: error

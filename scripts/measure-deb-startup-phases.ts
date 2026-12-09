@@ -37,13 +37,18 @@ async function run() {
   if (!eligibleHost(process.argv.slice(2),{ platform:process.platform, arch:process.arch, uid:process.getuid?.(),
     actions:process.env.GITHUB_ACTIONS, runner:process.env.RUNNER_ENVIRONMENT })) throw Error("Host or consent unavailable");
   // Dependency loading and scratch allocation precede the timer, as in the full smoke.
+  const lifetime = process.env.UNILENS_MEASURE_MAIN_LIFETIME === "1" ? await import("./linux-main-lifetime") : null;
+  let clockBefore:string|undefined, clockAfter:string|undefined, launchNs = 0n;
   const { _electron, expect } = await import("@playwright/test");
   const profile = await mkdtemp(path.join(os.tmpdir(),"unilens-phase-synthetic-"));
   let app:ElectronApplication | undefined, page:Page;
   try {
     const result = await observeStartup({
       async electronLaunch() {
+        if (lifetime) clockBefore = lifetime.readBootClock();
+        const begin = lifetime ? process.hrtime.bigint() : 0n;
         app = await _electron.launch({executablePath:"/opt/UniLens/unilens", args:[`--user-data-dir=${profile}`], chromiumSandbox:true,timeout:20_000});
+        if (lifetime) { launchNs = process.hrtime.bigint() - begin; clockAfter = lifetime.readBootClock(); }
       },
       async firstWindow() { page = await app!.firstWindow({timeout:20_000}); },
       async selectSetupEnglish() { await page.locator("section[aria-labelledby=desktop-setup-title]").getByRole("combobox").selectOption("en",{timeout:15_000}); },
@@ -69,6 +74,14 @@ async function run() {
       return p?.sandbox === true && p.contextIsolation === true && p.nodeIntegration === false;
     });
     if (!owned || !restricted) throw Error("Unexpected diagnostic context");
+    if (lifetime) {
+      const child = app!.process();
+      try {
+        const main = await app!.evaluate(lifetime.readOwnBirth);
+        if (child.exitCode !== null || child.signalCode !== null) return lifetime.unavailable();
+        return lifetime.reportOwnedMain(clockBefore,clockAfter,launchNs,child.pid,main);
+      } catch { return lifetime.unavailable(); }
+    }
     return result;
   } finally {
     try { await app?.close(); } finally { await rm(profile,{recursive:true,force:true,maxRetries:5}); }
