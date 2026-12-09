@@ -300,16 +300,19 @@ export function parseCalendar(text: string): ImportedEvent[] {
             .replace(/^\((?:VO|VU|UE|Ü|SE|PR)\)\s*/u, "")
             .slice(0, 150)
         : null;
-    const starts_at = start.isDate
-      ? `${start.toString()}T00:00:00.000Z`
-      : start.toJSDate().toISOString();
+    // DATE is a calendar day, not the importing device's local midnight. Use the
+    // same date sentinel for exclusive ends (including an implicit next day).
+    const storedDate = (value: typeof start) => value.isDate
+      ? `${value.toString()}T00:00:00.000Z`
+      : value.toJSDate().toISOString();
+    const end = e.endDate;
     return {
       external_id: e.uid,
       course_name: course_name || null,
       title: title.slice(0, 250),
       description: (e.description || "").slice(0, 10000),
-      starts_at,
-      ends_at: e.endDate ? e.endDate.toJSDate().toISOString() : null,
+      starts_at: storedDate(start),
+      ends_at: end ? storedDate(end) : null,
       all_day: start.isDate,
       kind: /\bopens\b|öffnet|wird geöffnet/i.test(title)
         ? "announcement"
