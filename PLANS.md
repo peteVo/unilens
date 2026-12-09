@@ -31,7 +31,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
-| M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; D016 fixed and hosted-verified, local integrated connector tests awaiting CI and network review, phone view and private transport remain open |
+| M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; D016 fixed and hosted-verified, local integrated connector tests awaiting CI and network review, read-only phone preview local; change/alert behavior and private transport remain open |
 | M33 | Pending — trusted updates, migration and recovery |
 | M34 | Pending — usability, real AI evaluation, security and performance |
 | M35 | Pending — integrated functional acceptance and accurate user documentation |
@@ -513,3 +513,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Through the real Sources interface and API backed by migrated native SQLite, verify a Moodle course and assignment after two syncs, no duplicates or credentials in returned records/browser storage, clear on revoke and retain records after reload. Also verify the published ICS deadline appears in Tasks without disclosing its private URL.
 - Strict TypeScript, Vite and all five targeted Chromium tests passed on omarchy. Hosted checks and network policy review remain open; the fixture substitutes only the upstream and performs no live university access.
+
+
+### 2026-12-09 — M32 read-only phone preview
+
+- Separate same-origin browser preview with an ephemeral bearer, explicit paged courses/items, bounded request/body and no cookies, redirects, referrer or persistent workspace cache. Default-off transport and the restricted desktop gateway remain unchanged.
+- Strict TypeScript/Vite and nine focused Chromium scenarios passed on omarchy, including paging, terminal authorization errors, reload, timeout and disconnect during a pending read. Hosted and physical evidence are separate. Change/alert UI and private boundary review remain on M32.

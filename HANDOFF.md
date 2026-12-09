@@ -64,6 +64,10 @@ The graphical Settings crash was reproduced in Chromium before a fix. The panel 
 
 The production browser UI, real API, signup/session and migrated in-memory desktop SQLite now run together in fixture-backed Moodle and ICS import tests; only the university upstream is simulated. On omarchy strict TypeScript/Vite and all five connector browser checks passed. Hosted verification and connector network review remain pending. No live university requests were made.
 
+## M32 read-only phone preview (2026-12-09)
+
+Settings links to a same-origin, read-only browser preview. It reads one bounded course/item page at a time without the desktop session cookie, stores no token or records in persistent browser storage, and clears memory on disconnect, reload, expiry or revocation. On omarchy strict TypeScript/Vite and nine targeted Chromium tests passed. No listener or gateway changed. Exact CI, change/alert presentation, reviewed private transport and physical phone pairing remain unverified. M33 test-key trust validation may proceed independently of these gates.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

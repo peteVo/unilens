@@ -21,6 +21,10 @@ UniLens is **local-first with the desktop workspace as the single authoritative 
 - `device_sync_acks` (bounded to 500 keys per device) prevents duplicate alerts across offline reconnects and app restarts.
 - Quiet hours from `reminder_preferences` (`Europe/Berlin`) defer approaching deadline notifications cleanly (`deferred_quiet_hours`), with equal start/end times pausing all automatic alerts.
 
+## Read-only browser preview
+
+An authenticated desktop user can open **Settings → Open read-only phone preview**. This only tests the UI at the same UniLens address; it does not connect a phone or enable networking. On an already authorized same-origin endpoint, paste the token into the masked field to page through courses or dated items. The preview does not use account cookies, store records or tokens across reloads, edit coursework, or send notifications.
+
 ## Verification Status
 
 - Verified on ThinkPad Linux with synthetic profile validation, pairing/revocation, offline reconnect cursors, notification dedupe, and quiet-hours tests (`tests/cross-device.test.ts`).
