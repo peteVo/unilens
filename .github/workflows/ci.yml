@@ -40,7 +40,9 @@ jobs:
           }
       - name: Validate offline candidate evidence fixtures
         if: runner.os == 'Linux'
-        run: PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-evidence.test.py
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-evidence.test.py
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-deb-inventory.test.py
       - run: pnpm test
       - run: pnpm build
       - name: Generate synthetic local secrets

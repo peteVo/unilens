@@ -147,7 +147,7 @@ jobs:
           exe=/opt/UniLens/unilens
           args=()
           if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
-          TMPDIR="$REHEARSAL/profiles" xvfb-run -a node tests/manual/rehearse-installed-profile.mjs \
+          xvfb-run -a env TMPDIR="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest seed-a "$exe" "${args[@]}" > "$REHEARSAL/seed.json"
           jq -e --arg recovery "$EXERCISE_RECOVERY" '
             .phase=="seed-a" and .version=="0.2.0" and .result=="synthetic-profile-seeded"
@@ -168,7 +168,7 @@ jobs:
           printf 'B installed over A: %s\n' "$current" | tee -a "$GITHUB_STEP_SUMMARY"
           args=()
           if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
-          TMPDIR="$REHEARSAL/profiles" xvfb-run -a node tests/manual/rehearse-installed-profile.mjs \
+          xvfb-run -a env TMPDIR="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest verify-b /opt/UniLens/unilens "$run_id" "${args[@]}" > "$REHEARSAL/verified.json"
           jq -es --arg recovery "$EXERCISE_RECOVERY" 'length == 2 and .[1].phase == "verify-b" and .[1].version == "0.2.1"
             and .[1].result == "same-synthetic-course-visible" and .[0].runId == .[1].runId
@@ -195,7 +195,7 @@ jobs:
         run: |
           set -euo pipefail
           run_id="$(jq -er '.runId' "$REHEARSAL/seed.json")"
-          TMPDIR="$REHEARSAL/profiles" xvfb-run -a node tests/manual/rehearse-installed-profile.mjs \
+          xvfb-run -a env TMPDIR="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest restore-a /opt/UniLens/unilens "$run_id" > "$REHEARSAL/restored.json"
           jq -es 'length == 3 and .[2].phase == "restore-a" and .[2].version == "0.2.0"
             and .[2].result == "a-checkpoint-restored-on-fresh-profile"
