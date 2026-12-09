@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { readBoundedText } from "../../../packages/core/ndjson";
 import { LanguageContext, useLocale, useText } from "./text";
@@ -84,6 +84,9 @@ function PhoneView() {
     (location.protocol === "https:" || (location.protocol === "http:" &&
       ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)));
   const input = useRef<HTMLInputElement>(null);
+  const firstView = useRef<HTMLButtonElement>(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const pendingFocus = useRef<"token" | "views" | null>(null);
   const token = useRef("");
   const changeStart = useRef("0"); // Reopen the last viewed page when switching tabs.
   const request = useRef<AbortController | null>(null);
@@ -93,16 +96,26 @@ function PhoneView() {
   const [page, setPage] = useState<Page | null>(null);
   const [message, setMessage] = useState("");
 
-  function forget(notice = "") {
+  useLayoutEffect(() => {
+    if (pendingFocus.current === "views") firstView.current?.focus();
+    if (pendingFocus.current === "token") input.current?.focus();
+    pendingFocus.current = null;
+  }, [connected, message]);
+
+  function forget(notice = "", restoreFocus = true) {
     request.current?.abort();
     request.current = null;
     token.current = ""; changeStart.current = "0";
-    if (input.current) input.current.value = "";
+    pendingFocus.current = restoreFocus ? "token" : null;
+    if (input.current) {
+      input.current.value = "";
+      if (restoreFocus) input.current.focus(); // Also handles repeated invalid submissions.
+    }
     setPage(null); setBusy(false); setConnected(false); setKind("courses"); setMessage(notice);
   }
   useEffect(() => {
-    const hide = () => forget();
-    const restore = (e: PageTransitionEvent) => { if (e.persisted) forget(); };
+    const hide = () => forget("", false);
+    const restore = (e: PageTransitionEvent) => { if (e.persisted) forget("", false); };
     window.addEventListener("pagehide", hide);
     window.addEventListener("pageshow", restore);
     return () => {
@@ -113,7 +126,7 @@ function PhoneView() {
   }, []);
 
   async function load(next: Kind, after: string | null = null) {
-    if (!safeOrigin || !token.current) return;
+    if (busy || !safeOrigin || !token.current) return;
     request.current?.abort();
     const operation = new AbortController();
     request.current = operation;
@@ -156,9 +169,17 @@ function PhoneView() {
     input.current.value = "";
     if (!/^uld_[0-9a-f]{64}$/.test(value))
       return forget("Enter the complete pairing token from Settings.");
+    pendingFocus.current = "views";
     token.current = value;
     setConnected(true);
     void load("courses");
+  }
+
+  function nextPage(after: string) {
+    // The paging button disappears while loading. Move focus before that happens,
+    // not when the read finishes: the user may have moved elsewhere by then.
+    listHeading.current?.focus();
+    void load(kind, after);
   }
 
   const dates = new Intl.DateTimeFormat(locale, {
@@ -173,23 +194,24 @@ function PhoneView() {
       {!safeOrigin ? <p role="alert">{tx("Use HTTPS or this computer’s loopback address before entering a token.")}</p>
       : !connected ? <form onSubmit={connect} autoComplete="off">
         <label>{tx("Pairing token")}<input type="password" ref={input} autoComplete="off"
+          aria-describedby={message ? "phone-notice" : undefined}
           maxLength={128} required autoCapitalize="none" spellCheck={false} /></label>
         <p>{tx("The token and records stay in this tab’s memory. Leaving or reloading clears them.")}</p>
         <button type="submit">{tx("Read workspace")}</button>
       </form> : <>
         <div className="phone-controls" role="group" aria-label={tx("Workspace views")}>
-          <button type="button" className="secondary" aria-pressed={kind === "courses"} disabled={busy}
+          <button type="button" className="secondary" ref={firstView} aria-pressed={kind === "courses"} aria-disabled={busy}
             onClick={() => void load("courses")}>{tx("Courses")}</button>
-          <button type="button" className="secondary" aria-pressed={kind === "items"} disabled={busy}
+          <button type="button" className="secondary" aria-pressed={kind === "items"} aria-disabled={busy}
             onClick={() => void load("items")}>{tx("Dated items")}</button>
-          <button type="button" className="secondary" aria-pressed={kind === "changes"} disabled={busy}
+          <button type="button" className="secondary" aria-pressed={kind === "changes"} aria-disabled={busy}
             onClick={() => void load("changes", changeStart.current)}>{tx("Changes")}</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void load(kind)}>
+          <button type="button" className="secondary" aria-disabled={busy} onClick={() => void load(kind)}>
             {tx("Refresh from first page")}</button>
           <button type="button" onClick={() => forget()}>{tx("Disconnect")}</button>
         </div>
         <section aria-busy={busy} aria-labelledby="phone-list-heading">
-          <h2 id="phone-list-heading">{tx(labels[kind])}</h2>
+          <h2 id="phone-list-heading" tabIndex={-1} ref={listHeading}>{tx(labels[kind])}</h2>
           {kind === "changes" && <p>{tx("Oldest first. Check for newer changes from the last page.")}</p>}
           {busy && <p role="status">{tx("Loading view…")}</p>}
           {page && (page.records.length === 0 ? <p>{tx("No records on this page.")}</p> : <ul>
@@ -201,13 +223,13 @@ function PhoneView() {
                 <small>{r.all_day ? r.starts_at.slice(0, 10) + " · " + tx("All day") : dates.format(new Date(r.starts_at))}</small>
               </li>)}
           </ul>)}
-          {page?.kind === "changes" ? <button type="button" onClick={() => void load("changes", page.after)}>
+          {page?.kind === "changes" ? <button type="button" onClick={() => nextPage(page.after)}>
             {tx(page.has_more ? "Next page" : "Check for newer changes")}</button>
-            : page?.next_after && <button type="button" onClick={() => void load(kind, page.next_after)}>
+            : page?.next_after && <button type="button" onClick={() => page.next_after && nextPage(page.next_after)}>
               {tx("Next page")}</button>}
         </section>
       </>}
-      {message && <p role="alert">{tx(message)}</p>}
+      {message && <p role="alert" id="phone-notice">{tx(message)}</p>}
     </main>
   );
 }

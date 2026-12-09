@@ -252,3 +252,82 @@ test("malformed change rows or cursors clear the journal and require a fresh tok
   }
   expect(attempt).toBe(cases.length);
 });
+
+test("keyboard-only phone preview keeps a usable focus position across reads at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  let revoked = false, release!: () => void, itemReads = 0;
+  const heldItems = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    if (revoked) return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === changesPath)
+      return route.fulfill({ json: { kind: "changes", records: [], after: "0", has_more: false } });
+    expect(url.pathname).toBe(apiPath);
+    const kind = url.searchParams.get("kind"), second = url.searchParams.has("after");
+    if (kind === "items") { itemReads++; await heldItems; }
+    return route.fulfill({ json: kind === "items" ? { kind, records: [], next_after: null } : {
+      kind, records: [course(second ? "b" : "a", second ? "Second page" : "Unbroken".repeat(24))], next_after: second ? null : "a",
+    } });
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const press = (key: string) => page.keyboard.press(key);
+  async function checkWidth() {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.goto("/?device=1");
+  await expect(tokenField(page)).toBeVisible();
+  await press("Tab");
+  await expect(tokenField(page)).toBeFocused();
+  await checkWidth();
+  await page.keyboard.type(secret);
+  await press("Enter");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(button("Courses")).toBeFocused();
+  await checkWidth();
+  await press("Tab");
+  await expect(button("Dated items")).toBeFocused();
+  await press("Space");
+  try {
+    await expect(button("Courses")).toBeDisabled();
+    await expect(button("Dated items")).toBeFocused();
+    await expect(button("Disconnect")).toBeEnabled();
+    await press("Enter"); // Focusable while busy, but cannot initiate another read.
+  } finally { release(); }
+  await expect(page.getByRole("region", { name: "Dated items" })).toHaveAttribute("aria-busy", "false");
+  await expect(button("Dated items")).toBeFocused();
+  expect(itemReads).toBe(1);
+  await press("Tab");
+  await press("Enter");
+  await expect(page.getByRole("region", { name: "Changes" })).toHaveAttribute("aria-busy", "false");
+  await expect(button("Changes")).toBeFocused();
+  await press("Tab");
+  await expect(button("Refresh from first page")).toBeFocused();
+  await press("Enter");
+  await expect(page.getByText("No records on this page.")).toBeVisible();
+  await expect(button("Refresh from first page")).toBeFocused();
+  await press("Tab");
+  await expect(button("Disconnect")).toBeFocused();
+  await press("Enter");
+  await expect(tokenField(page)).toHaveValue("");
+  await expect(tokenField(page)).toBeFocused();
+
+  await page.keyboard.type(secret);
+  await press("Enter");
+  await expect(button("Courses")).toBeFocused();
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  for (let i = 0; i < 5; i++) await press("Tab");
+  await expect(button("Next page")).toBeFocused();
+  await press("Enter");
+  await expect(page.getByText("Second page")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Courses" })).toBeFocused();
+  await press("Shift+Tab"); // Back to Disconnect, then Refresh.
+  await expect(button("Disconnect")).toBeFocused();
+  await press("Shift+Tab");
+  await expect(button("Refresh from first page")).toBeFocused();
+  revoked = true;
+  await press("Enter");
+  await expect(page.getByRole("alert")).toContainText("expired or was revoked");
+  await expect(tokenField(page)).toBeFocused();
+  await expect(tokenField(page)).toHaveValue("");
+  await checkWidth();
+});
