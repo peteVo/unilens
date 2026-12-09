@@ -22,7 +22,7 @@ UniLens is open-source academic workspace software. Direct runtime dependencies 
 | --- | --- | --- | --- |
 | `electron` | 45.6.1 | MIT (bundles Chromium / Node.js under their respective BSD/MIT/Apache licenses) | Desktop window, sandboxed Chromium renderer and bundled Node.js SQLite runtime |
 | `electron-builder` | 26.18.0 | MIT | Packaging Linux AppImage/DEB and Windows installer/portable artifacts (build-time only) |
-| `esbuild` | 0.28.2 (resolved) | MIT | Desktop backend bundling (build-time only) |
+| `esbuild` | 0.25.12 (desktop importer) | MIT | Desktop backend bundling (build-time only) |
 
 ## Optional External Local AI Models (User-Initiated Only, Not Bundled)
 

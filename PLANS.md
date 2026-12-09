@@ -554,3 +554,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Five fixed synthetic questions: multilingual supported lexical recall@1 3/3, exact material/page/quote citations 3/3, missing-fact abstention and wrong-module/no provider call verified. Reports scripted responses only.
 - Thirty-three targeted cases passed on integrated omarchy master. The report CLI rejects out-of-scope arguments and fixture regressions return nonzero. Real model, hybrid retrieval, usability and platform evidence are distinct open gates.
+
+
+### 2026-12-09 — M34 local measurement and license evidence
+
+- Five runs each of the existing graph and native SQLite synthetic benchmarks met their component guards; see [test envelope measurements](docs/LOCAL_PERFORMANCE_CHECKPOINT.md). Five clean start samples, Electron aggregate memory and UI timings remain open.
+- [Local installed dependency inventory](docs/LOCAL_DEPENDENCY_INVENTORY.md) counts 101 declared package/version/license rows; runtime, native platform assets, fonts, notice reconciliation and valid release SBOM are separate. Corrected the desktop esbuild version in the notices. No external advisories or license determination performed.
+- Started the existing [unsigned Windows/Linux candidate workflow](https://github.com/peteVo/unilens/actions/runs/48359281007) for `3cebdbd` to replace stale packaged evidence, without adding a release or tag.

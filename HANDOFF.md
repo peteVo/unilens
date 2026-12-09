@@ -92,6 +92,10 @@ A synthetic native profile using the actual pre-sequence schema was backed up th
 
 An executable JSON report uses the production lexical retrieval and grounded citation path on fixed EN/DE/VI fixtures with scripted responses. Supported recall@1 and exact citations were 3/3; both unsupported and wrong-module checks passed. Wrong-module evidence never reached the provider. Thirty-three targeted checks passed on omarchy, including stable CLI output and intentionally failed fixture cases. This is not a real-model, persistent hybrid retrieval or paid provider evaluation. Next: current synthetic performance evidence and safe independent acceptance work.
 
+## M34 local performance and installed dependency evidence (2026-12-09)
+
+Five serial trials passed existing graph/retrieval component guards. Median whole-test envelopes were 129.7 ms and 108.0 ms; no packaged startup, per-query, Windows or Electron working-set conclusion is implied. See [measurements](docs/LOCAL_PERFORMANCE_CHECKPOINT.md). The [installed license inventory](docs/LOCAL_DEPENDENCY_INVENTORY.md) found 101 listed local production package/version/license rows; the current release SBOM must still include platform/runtime/asset notices. [Unsigned candidate workflow](https://github.com/peteVo/unilens/actions/runs/48359281007) is running for `3cebdbd`; no release was published. [Offline private-policy CI](https://github.com/peteVo/unilens/actions/runs/48358470380) passed Windows and Ubuntu.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
