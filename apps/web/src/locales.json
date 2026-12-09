@@ -1651,6 +1651,10 @@
     "de": "Keine Aufgaben gespeichert. Das bedeutet nicht, dass es keine Hochschulfristen gibt.",
     "vi": "Chưa lưu bài tập nào. Điều này không có nghĩa là trường không có hạn nộp."
   },
+  "Checking desktop backup status…": {"de": "Sicherungsstatus wird geprüft…", "vi": "Đang kiểm tra trạng thái sao lưu…"},
+  "Desktop backup status is unavailable. No backup result could be checked.": {"de": "Der Sicherungsstatus ist nicht verfügbar. Das Ergebnis konnte nicht geprüft werden.", "vi": "Không thể đọc trạng thái sao lưu trên máy tính để kiểm tra kết quả."},
+  "Last reported verified backup: {0}.": {"de": "Zuletzt gemeldete geprüfte Sicherung: {0}.", "vi": "Bản sao lưu đã xác minh theo lần báo cáo gần nhất: {0}."},
+  "The last backup attempt failed. Check free disk space. UniLens will retry while open.": {"de": "Der letzte Sicherungsversuch ist fehlgeschlagen. Prüfe den freien Speicherplatz. UniLens versucht es erneut, solange die App geöffnet ist.", "vi": "Lần sao lưu gần nhất không thành công. Hãy kiểm tra dung lượng trống. UniLens sẽ thử lại khi ứng dụng còn mở."},
   "No automatic backup has been verified yet.": {
     "de": "Noch keine automatische Sicherung geprüft.",
     "vi": "Chưa xác minh bản sao lưu tự động nào."

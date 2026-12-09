@@ -2330,21 +2330,26 @@ function LocalStatus() {
   const locale = useLocale();
   const [status, setStatus] = useState<z.infer<
     typeof localStatusSchema
-  > | null>(null);
+  > | null>();
+  const [lastReportedBackup, setLastReportedBackup] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    let active = true;
+    let active = true, latest = 0;
     const refresh = async () => {
+      const read = ++latest;
       try {
         const result = await fetch("/local-status", { cache: "no-store" });
         const value = localStatusSchema.safeParse(
           result.ok ? await result.json() : null,
         );
-        if (active) setStatus(value.success ? value.data : null);
+        if (active && latest === read) {
+          setStatus(value.success ? value.data : null);
+          if (value.success) setLastReportedBackup(value.data.last_backup);
+        }
       } catch {
-        if (active) setStatus(null);
+        if (active && latest === read) setStatus(null);
       }
-      if (active) setNow(Date.now());
+      if (active && latest === read) setNow(Date.now());
     };
     void refresh();
     const timer = setInterval(refresh, 60000);
@@ -2361,6 +2366,16 @@ function LocalStatus() {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(value));
+  // An unavailable report is not a verified empty backup history. Never present the
+  // previous report as a current failure/success, or send desktop users to a dev runner.
+  if (window.uniLensDesktop && status == null) return (
+    <section aria-label={tx("Local monitoring")} className="muted small">
+      <h3>{tx("Local monitoring & backups")}</h3>
+      <p role="status">{tx(status === undefined ? "Checking desktop backup status…" :
+        "Desktop backup status is unavailable. No backup result could be checked.")}</p>
+      {status === null && lastReportedBackup && <p>{tx("Last reported verified backup: {0}.", date(lastReportedBackup))}</p>}
+    </section>
+  );
   return (
     <section aria-label={tx("Local monitoring")} className="muted small">
       <h3>{tx("Local monitoring & backups")}</h3>
@@ -2412,7 +2427,7 @@ function LocalStatus() {
       </p>
       {status?.backup_failed && (
         <p role="status" className="warning-text">
-          {status.desktop ? tx("Automatic backup failed. Check free disk space. UniLens will retry while open.") : tx(
+          {status.desktop ? tx("The last backup attempt failed. Check free disk space. UniLens will retry while open.") : tx(
             "Automatic backup failed. Check free disk space and restart the local runner; the previous backup is retained.",
           )}
         </p>
