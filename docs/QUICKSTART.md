@@ -1,10 +1,10 @@
 # Try UniLens with a test workspace
 
-These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `956ef59`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48395148891) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48395152741) passed for this revision. Use non-sensitive sample files and a fresh profile.
+These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `9b9bab9`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48400906701) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48400908442) passed for this revision. Use non-sensitive sample files and a fresh profile.
 
 ## 1. Download and verify the package
 
-1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48395148891#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
+1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48400906701#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
 2. Use a local checksum tool to calculate SHA-256 for the **extracted file**. Compare it with the matching filename in [the verified four-package table](CANDIDATE_EVIDENCE.md) or `SHA256SUMS` in the same run’s `unilens-candidate-manifest` artifact. If the digest differs, stop. A match does not make an unsigned file signed.
 3. Choose the appropriate file below. Don’t bypass an OS security warning. If the package cannot be opened normally, stop rather than disabling a protection.
 
@@ -21,7 +21,7 @@ Choose English, German or Vietnamese. Select **Create local account** to start a
 
 ## 3. Add a course and sample material
 
-Add a course, open **Library**, and use **Import PDF** to select a sample file. Open the saved original page and check the indexing status. For a calendar file use **Sources → Import calendar** and select an exported `.ics`. Manual import does not enable automatic checks. In **My courses → Preview semester rollover**, selection is read-only until you explicitly confirm Archive. You can reopen courses individually without moving their coursework. Do not enter your university SSO password or private feed URL to try the sample workflow. The read-only phone preview does not connect a phone or enable networking.
+Add a course, open **Library**, and use **Import PDF** to select a sample file. Open the saved original page and check the indexing status. For a calendar file use **Sources → Import calendar** and select an exported `.ics`. Manual import does not enable automatic checks. Select **Preview changes** to see counts without importing, then choose **Confirm import** to save. You can also filter My courses by optional term labels. In **My courses → Preview semester rollover**, selection is read-only until you explicitly confirm Archive. You can reopen courses individually without moving their coursework. Do not enter your university SSO password or private feed URL to try the sample workflow. The read-only phone preview does not connect a phone or enable networking.
 
 ## 4. Skip or try local AI
 
