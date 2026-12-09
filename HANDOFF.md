@@ -106,7 +106,7 @@ The built preview lost focus after keyboard pairing. Focus now remains on meanin
 
 ## M33 offline staged-update replay state (2026-12-09)
 
-An explicit caller-owned SQLite transition re-verifies signed metadata and staged file bytes before committing a monotonic high-water mark by channel and target. Exact signed-envelope retries remain distinct; stale and conflicting updates cannot overwrite the mark, and failed writes roll back. Thirteen update/candidate tests passed on omarchy, including reopen and overlapping verification. The helper is not wired to a production updater and cannot protect a reverted copy of the entire trusted database. The test-key installer workflow and real OS recovery remain open. The [new packaged default-off smoke](https://github.com/peteVo/unilens/actions/runs/48361381600) is a separate pending run for `0813697`.
+An explicit caller-owned SQLite transition re-verifies signed metadata and staged file bytes before committing a monotonic high-water mark by channel and target. Exact signed-envelope retries remain distinct; stale and conflicting updates cannot overwrite the mark, and failed writes roll back. Thirteen update/candidate tests passed on omarchy, including reopen and overlapping verification. The helper is not wired to a production updater and cannot protect a reverted copy of the entire trusted database. The test-key installer workflow and real OS recovery remain open. The [packaged default-off smoke](https://github.com/peteVo/unilens/actions/runs/48361381600) for `0813697` passed Windows and Linux and its combined manifest; see [candidate evidence](docs/CANDIDATE_EVIDENCE.md).
 
 ## Progress and next sequence
 

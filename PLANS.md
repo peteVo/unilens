@@ -579,3 +579,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Verified staged metadata and bytes feed a transaction-scoped, channel/target replay record; exact already-accepted retries still reverify, and stale/conflicting sequences or failures do not replace accepted state. Thirteen focused cases passed on integrated omarchy master. No installer, production wiring or rollback guarantee across replacement of the trusted state database.
 - README and Quickstart now match the four hashes and acceptance scope for the proven unsigned `3cebdbd` packages. [New exact smoke](https://github.com/peteVo/unilens/actions/runs/48361381600) for `0813697` adds actual packaged Settings/Sources assertions for disabled remote features and retained manual import; outcome is separate.
+
+
+### 2026-12-09 — M35 verified packaged default-off acceptance
+
+- Both standard CI jobs and the unsigned candidate run passed at `0813697`. DEB and Windows installer runner smoke and extracted AppImage read `defaultOffScreensVerified: true`. The portable EXE is still header-only; the test does not turn on remote access.
+- Downloaded and compared all four per-binary hashes in the combined manifest and SHA256SUMS. README, Quickstart and [candidate evidence](docs/CANDIDATE_EVIDENCE.md) now reference that exact verified package. No stable release, real university access or personal installation.
