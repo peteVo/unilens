@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   studyHistory, studyReviewResult, type StudyCard, type StudyHistory, type StudyReviewInput,
   type StudyReviewResult,
@@ -16,6 +16,8 @@ export function StudyReview({ card, onReviewed, onClose, onRefresh }: {
   const tx = useText();
   const locale = useLocale();
   const heading = useRef<HTMLHeadingElement>(null);
+  const answer = useRef<HTMLParagraphElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
   const pendingRequest = useRef<AbortController | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [choice, setChoice] = useState(-1);
@@ -28,6 +30,15 @@ export function StudyReview({ card, onReviewed, onClose, onRefresh }: {
     heading.current?.focus();
     return () => pendingRequest.current?.abort();
   }, []);
+
+  // When an activated control disappears, land on readable text, not a grade
+  // or another action. Never pull focus back from a control the reader chose.
+  useLayoutEffect(() => {
+    if (revealed && document.activeElement === document.body) answer.current?.focus();
+  }, [revealed]);
+  useLayoutEffect(() => {
+    if (submission && document.activeElement === document.body) feedback.current?.focus();
+  }, [submission, pending]);
 
   async function submit(input: StudyReviewInput) {
     if (pendingRequest.current || result) return;
@@ -65,7 +76,7 @@ export function StudyReview({ card, onReviewed, onClose, onRefresh }: {
       <h2 tabIndex={-1} ref={heading}>{tx(content.kind === "quiz" ? "Review quiz question" : "Review flashcard")}</h2>
       <p className="library-transcript">{content.prompt}</p>
       {content.kind === "flashcard" && (revealed ? (
-        <p className="library-transcript">{content.answer}</p>
+        <p ref={answer} tabIndex={-1} className="library-transcript">{content.answer}</p>
       ) : <button type="button" className="secondary" onClick={() => setRevealed(true)}>{tx("Reveal answer")}</button>)}
       {content.kind === "quiz" && (
         <fieldset className="study-choice-list" disabled={submission !== null}>
@@ -90,25 +101,25 @@ export function StudyReview({ card, onReviewed, onClose, onRefresh }: {
           </>}
         </div>
       )}
-      {pending && <p role="status">{tx("Saving review…")}</p>}
-      {failure === "stale" && <>
-        <p role="alert" className="warning-text">{tx("This card changed. Reload your study cards before continuing.")}</p>
-        <button type="button" className="secondary" onClick={onRefresh}>{tx("Reload study cards")}</button>
-      </>}
-      {failure === "retry" && submission && <>
-        <p role="alert" className="warning-text">{tx("The review could not be confirmed. Retry to check the same review.")}</p>
-        <button type="button" className="secondary" onClick={() => void submit(submission)}>{tx("Retry review")}</button>
-      </>}
-      {result && (
-        <div role="status">
-          {content.kind === "quiz" && <>
-            <p><strong>{tx(result.review.outcome === "remembered" ? "Correct answer" : "Incorrect answer")}</strong></p>
-            <p>{tx("Correct choice · {0}", content.choices[content.correct_choice])}</p>
-            {content.explanation && <p className="library-transcript">{content.explanation}</p>}
+      {submission && (
+        <div ref={feedback} tabIndex={-1} role={failure ? "alert" : "status"} className={failure ? "warning-text" : undefined}>
+          {pending && tx("Saving review…")}
+          {failure === "stale" && tx("This card changed. Reload your study cards before continuing.")}
+          {failure === "retry" && tx("The review could not be confirmed. Retry to check the same review.")}
+          {result && <>
+            {content.kind === "quiz" && <>
+              <p><strong>{tx(result.review.outcome === "remembered" ? "Correct answer" : "Incorrect answer")}</strong></p>
+              <p>{tx("Correct choice · {0}", content.choices[content.correct_choice])}</p>
+              {content.explanation && <p className="library-transcript">{content.explanation}</p>}
+            </>}
+            <p>{tx("Next review · {0}", formatStudyDay(result.review.due_day, locale))}</p>
           </>}
-          <p>{tx("Next review · {0}", formatStudyDay(result.review.due_day, locale))}</p>
         </div>
       )}
+      {failure === "stale" &&
+        <button type="button" className="secondary" onClick={onRefresh}>{tx("Reload study cards")}</button>}
+      {failure === "retry" && submission &&
+        <button type="button" className="secondary" onClick={() => void submit(submission)}>{tx("Retry review")}</button>}
       <button type="button" className="text-button" disabled={pending} onClick={onClose}>{tx("Close review")}</button>
     </section>
   );

@@ -177,3 +177,70 @@ test("Study saves a cited card, retries reviews idempotently and shows source an
   await expect(page.getByRole("heading", { name: "Text from original page 17" })).toBeVisible();
   await expect(page.getByText(source.quote, { exact: true })).toBeVisible();
 });
+
+test("keyboard review at 320px reveals without grading and returns to an empty due list", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const card: StudyCard = { id: flashcardId, course_id: courseId, source,
+    content: { kind: "flashcard", topic: "Projection", prompt: exercise, answer: "Depth changes apparent size." },
+    box: 0, due_day: today, archived: false, version: 1, created_at: createdAt, updated_at: createdAt };
+  const writes: StudyReviewInput[] = [];
+  let release!: () => void;
+  const paused = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/**", async route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (path === "/api/me") return route.fulfill({ json: { email: "study@example.test" } });
+    if (path === "/api/data") return route.fulfill({ json: {
+      courses: [{ id: courseId, name: "Computer Vision", code: "CV", color: "sage" }],
+      items: [], actions: [], sources: [], changes: [], preferences: defaultPreferences,
+    } });
+    if (path === "/api/study") return route.fulfill({ json: { today, cards: [card] } });
+    if (path === "/api/study/mastery") return route.fulfill({ json: { window_days: 30, minimum_cards: 3, topics: [] } });
+    if (path === `/api/study/cards/${flashcardId}/reviews` && req.method() === "POST") {
+      const input = req.postDataJSON() as StudyReviewInput;
+      writes.push(input);
+      await paused;
+      return route.fulfill({ json: { card: { ...card, due_day: due, version: 2, box: 1 },
+        review: { id: input.id, card_id: card.id, outcome: "remembered", choice: null, reviewed_at: createdAt,
+          review_day: today, due_day: due, box: 1, interval_days: 1 } } });
+    }
+    return route.fulfill({ status: 404 });
+  });
+  const tabTo = async (target: ReturnType<typeof page.getByRole>, key = "Tab") => {
+    await expect(target).toBeVisible();
+    for (let i = 0; i < 50; i++) {
+      await page.keyboard.press(key);
+      if (await target.evaluate(node => node === document.activeElement)) return;
+    }
+    await expect(target).toBeFocused();
+  };
+  await page.goto("/");
+  await tabTo(page.getByRole("button", { name: "Open navigation" }));
+  await page.keyboard.press("Enter");
+  await tabTo(page.getByRole("navigation").getByRole("button", { name: "Study", exact: true }), "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await tabTo(page.getByRole("button", { name: "Review card", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Review flashcard" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Reveal answer" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Depth changes apparent size.", { exact: true })).toBeFocused();
+  await page.keyboard.press("Enter"); // Reading an answer must not accidentally submit a grade.
+  expect(writes).toHaveLength(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Review again" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Hard", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Saving review…")).toBeFocused();
+  await page.keyboard.press("Enter");
+  release();
+  await expect(page.getByRole("status").filter({ hasText: "Next review" })).toBeFocused();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ expected_version: 1, response: { kind: "flashcard", outcome: "remembered", grade: "hard" } });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Close review" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Study cards" })).toBeFocused();
+  await expect(page.getByText("No cards in this view.")).toBeVisible();
+});
