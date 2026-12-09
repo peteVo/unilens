@@ -7,7 +7,7 @@ import { messages } from "../../apps/web/src/i18n";
 import { readFileSync } from "node:fs";
 const locales:Record<string,{de:string;vi:string}>=JSON.parse(readFileSync("apps/web/src/locales.json","utf8"));
 
-test.use({serviceWorkers:"block"});
+test.use({serviceWorkers:"block",viewport:{width:320,height:740}});
 function gate(){let release!:()=>void;const wait=new Promise<void>(resolve=>release=resolve);return {release,wait};}
 function calendar(uid:string) {
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Test//EN","BEGIN:VEVENT","UID:"+uid,
@@ -19,7 +19,7 @@ for(const lang of ["en","de","vi"] as const)test(`manual preview binds exact sel
   const env={DB:db as unknown as D1Database,APP_ORIGIN:origin,SESSION_SECRET:randomBytes(32).toString("hex"),
     ASSETS:{fetch:()=>{throw Error("unused");}} as unknown as Fetcher};
   const t=(key:string,...args:unknown[])=>(lang==="en"?key:locales[key][lang]).replace(/\{(\d+)\}/g,(_,i)=>String(args[Number(i)]));
-  const first=gate(),last=gate(), previews:unknown[]=[], applies:unknown[]=[], external:string[]=[];
+  const abandoned=gate(),returned=gate(),first=gate(),last=gate(), previews:unknown[]=[], applies:unknown[]=[], external:string[]=[];
   try{
     const signed=await app.request(origin+"/api/auth/register",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},
       body:JSON.stringify({email:"preview@example.test",password:"synthetic-password-only"})},env);
@@ -41,16 +41,18 @@ for(const lang of ["en","de","vi"] as const)test(`manual preview binds exact sel
       }
       const res=await app.request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()??undefined},env);
       if(u.pathname==="/api/import/preview"){
-        if(previews.length===1){await first.wait;return route.fulfill({status:res.status,body:await res.text()}).catch(()=>{});}
-        if(previews.length===2)return route.fulfill({json:{state:"ready",added:500,updated:1,unchanged:0}}); // invalid aggregate
+        if(previews.length===1){await abandoned.wait;try {await route.fulfill({status:res.status,body:await res.text()});} catch {/* dismissed fetch */} finally {returned.release();}return;}
+        if(previews.length===2){await first.wait;return route.fulfill({status:res.status,body:await res.text()}).catch(()=>{});}
+        if(previews.length===3)return route.fulfill({json:{state:"ready",added:500,updated:1,unchanged:0}}); // invalid aggregate
       }
       if(u.pathname==="/api/import" && applies.length===2){expect(res.status).toBe(200);await last.wait;return route.abort();}
       return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
     });
     await page.goto(origin);
-    await page.getByRole("navigation").getByRole("button",{name:messages[lang].sources,exact:true}).click();
+    await page.getByRole("button",{name:t("Open navigation"),exact:true}).press("Enter");
+    await page.getByRole("navigation").getByRole("button",{name:messages[lang].sources,exact:true}).press("Enter");
     const opener=page.getByRole("main").getByRole("button",{name:messages[lang].import,exact:true}).first();
-    await opener.click();
+    await opener.press("Enter");
     const dialog=page.getByRole("dialog",{name:t("Import a calendar")}), name=dialog.getByLabel(t("Source name"),{exact:true});
     const file=dialog.getByLabel(t("Calendar file"),{exact:true}), source=dialog.getByLabel(t("Calendar to update"));
     const preview=dialog.getByRole("button",{name:t("Preview changes"),exact:true}), confirm=dialog.getByRole("button",{name:t("Confirm import"),exact:true});
@@ -58,8 +60,15 @@ for(const lang of ["en","de","vi"] as const)test(`manual preview binds exact sel
     const counts=()=>expect(dialog.getByRole("status")).toContainText(t("New: {0}. Updated: {1}. Unchanged: {2}.",1,0,0));
     const total=()=>db.prepare("SELECT total_changes() AS n").first("n");
     const baseline=await total();
+    // The focused field must not dismiss the dialog if Enter is pressed while the required file is still empty.
+    await expect(name).toBeFocused();await page.keyboard.press("Enter");await expect(file).toBeFocused();
+    await choose("abandoned");await name.press("Enter");await expect.poll(()=>previews.length).toBe(1);
+    await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+    await page.keyboard.press("Enter");await expect(name).toBeFocused();await expect(file).toHaveValue("");
+    await page.keyboard.press("Tab");await expect(source).toBeFocused();
+    abandoned.release();await returned.wait;await expect(source).toBeFocused();await expect(dialog.getByRole("status")).toHaveCount(0);
     await choose("old");await name.fill("Term");await name.press("Enter"); // implicit submission is read-only
-    await expect.poll(()=>previews.length).toBe(1);
+    await expect.poll(()=>previews.length).toBe(2);
     await source.selectOption("owned");first.release();
     await expect(confirm).toBeDisabled();await expect(dialog.getByRole("status")).toHaveCount(0);
     await preview.click();await expect(dialog.getByRole("alert")).toHaveText(t("Preview unavailable. Nothing was imported."));
@@ -85,6 +94,14 @@ for(const lang of ["en","de","vi"] as const)test(`manual preview binds exact sel
     expect(applies[1]).toEqual({name:"Reviewed name",source_id:"owned",text:calendar("replacement")});
     expect((await db.prepare("SELECT external_id,source_id FROM items").all()).results).toEqual([{external_id:"replacement",source_id:"owned"}]);
     await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
-    expect(external).toEqual([]);
-  }finally{first.release();last.release();await context.unrouteAll({behavior:"wait"});db.close();}
+    // A fresh, explicitly confirmed import closes and returns focus to the invoking control, including the other Sources entry.
+    const alternate=page.getByRole("main").getByRole("button",{name:messages[lang].import,exact:true}).last();
+    await alternate.press("Enter");await expect(name).toBeFocused();
+    await choose("confirmed");await source.selectOption("owned");await preview.press("Enter");await counts();
+    await expect.poll(()=>dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await confirm.press("Enter");await expect(dialog).toHaveCount(0);await expect(alternate).toBeFocused();
+    await page.keyboard.press("Enter");await expect(name).toBeFocused();await expect(file).toHaveValue("");
+    await page.keyboard.press("Escape");await expect(alternate).toBeFocused();
+    expect(applies).toHaveLength(3);expect(external).toEqual([]);
+  }finally{abandoned.release();first.release();last.release();await context.unrouteAll({behavior:"wait"});db.close();}
 });

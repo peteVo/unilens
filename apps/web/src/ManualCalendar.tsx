@@ -8,6 +8,9 @@ const overlap = "These events overlap existing calendars. Update the existing fi
 const uncertain = "Import could not be confirmed. Reload the workspace and check Sources before trying again.";
 const count = (v:unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 500;
 
+// React's autoFocus focuses at mount, before the parent opens its native dialog.
+function calendarInitialField(field:HTMLInputElement|null){if(field) field.autofocus=true;}
+
 export function ManualCalendar({sources, importLabel, onSaving, onSaved}:{
   sources:Source[]; importLabel:string; onSaving:(value:boolean)=>void; onSaved:()=>void;
 }) {
@@ -80,7 +83,7 @@ export function ManualCalendar({sources, importLabel, onSaving, onSaved}:{
   }
   return <form ref={form} onChange={changed} onSubmit={e=>{e.preventDefault();void run("preview");}}>
     <p className="muted">{tx("Export an .ics calendar from Moodle or RWTHonline. Recurring calendars currently require an export of individual events.")}</p>
-    <label>{tx("Source name")}<input name="name" required maxLength={100} defaultValue={tx("University calendar")} disabled={phase==="apply" || unknown}/></label>
+    <label>{tx("Source name")}<input ref={calendarInitialField} name="name" required maxLength={100} defaultValue={tx("University calendar")} disabled={phase==="apply" || unknown}/></label>
     <label>{tx("Calendar to update")}<select name="source_id" disabled={phase==="apply" || unknown}>
       <option value="">{tx("Detect automatically")}</option>
       {sources.filter(s=>s.kind==="file").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
