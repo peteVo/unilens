@@ -1431,21 +1431,25 @@ function App() {
                                 ? tx(
                                     "Manual file import · re-upload to check for changes",
                                   )
-                                : tx(
-                                    "Calendar subscription · scheduled checks every 30 minutes for up to 10 feeds per run",
-                                  )}
+                                : s.kind === "connector"
+                                  ? tx("University calendar · manual checks")
+                                  : tx(
+                                      "Calendar subscription · scheduled checks every 30 minutes for up to 10 feeds per run",
+                                    )}
                           </p>
                           {s.error && (
                             <p className="warning-text">{tx(s.error)}</p>
                           )}
                         </div>
-                        {s.kind === "feed" && (
+                        {(s.kind === "feed" || (s.kind === "connector" && s.status === "connected")) && (
                           <button
                             className="secondary"
                             disabled={busy || isDemo}
                             onClick={() =>
                               act(
-                                () => api("/sources/" + s.id + "/sync", "POST"),
+                                () => api(s.kind === "connector"
+                                  ? "/connectors/" + s.id.slice("connector-ics-".length) + "/sync"
+                                  : "/sources/" + s.id + "/sync", "POST"),
                                 "Calendar checked",
                               )
                             }
@@ -1456,7 +1460,7 @@ function App() {
                         )}
                         <button
                           className="text-button danger"
-                          disabled={busy || isDemo}
+                          disabled={busy || isDemo || (s.kind === "connector" && s.status !== "connected")}
                           onClick={() => {
                             if (
                               confirm(
@@ -1466,7 +1470,9 @@ function App() {
                               )
                             )
                               act(
-                                () => api("/sources/" + s.id, "DELETE"),
+                                () => s.kind === "connector"
+                                  ? api("/connectors/" + s.id.slice("connector-ics-".length) + "/revoke", "POST")
+                                  : api("/sources/" + s.id, "DELETE"),
                                 "Source disconnected",
                               );
                           }}

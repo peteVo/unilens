@@ -192,6 +192,43 @@ describe("M23 university integration framework", () => {
       };
       expect(icsSync.summary.events_found).toBe(1);
       expect(icsSync.summary.partial).toBe(true);
+      const eventRows = () => db.prepare(
+        "SELECT id,user_id,source_id,title,status,source_url FROM items WHERE external_id=?",
+      ).bind("evt-1@example.edu").all();
+      const originalEvents = (await eventRows()).results;
+      expect(originalEvents).toEqual([expect.objectContaining({
+        user_id: userA, source_id: `connector-ics-${icsCreated.id}`,
+        title: "Algorithms Assignment 1 due", status: "open", source_url: "",
+      })]);
+      const eventId = originalEvents[0].id;
+      await db.prepare("UPDATE items SET status='dismissed' WHERE id=?").bind(eventId).run();
+      expect((await synthApi.fetch(`/api/connectors/${icsCreated.id}/sync`, { method: "POST" })).status).toBe(200);
+      expect((await eventRows()).results).toEqual([
+        expect.objectContaining({ id: eventId, status: "dismissed" }),
+      ]);
+      const duplicate = await synthApi.fetch("/api/connectors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institution_id: "generic-ics", kind: "ics_calendar", label: "Overlapping calendar",
+          endpoint_url: "https://uni.example.edu/calendar.ics", consent: true,
+        }),
+      });
+      const duplicateId = (await duplicate.json() as { id: string }).id;
+      const duplicateSync = await synthApi.fetch(`/api/connectors/${duplicateId}/sync`, { method: "POST" });
+      expect(duplicateSync.status).toBe(200);
+      expect(await duplicateSync.json()).toMatchObject({
+        summary: { events_found: 1, events_applied: 0, events_skipped: 1 },
+      });
+      expect((await eventRows()).results).toEqual([expect.objectContaining({ id: eventId })]);
+
+      const racingApi = createConnectorApp(db, {
+        fetcher: async (url, init) => {
+          expect((await synthApi.fetch(`/api/connectors/${icsCreated.id}/revoke`, { method: "POST" })).status).toBe(200);
+          const upstream = await syntheticFetcher(url, init);
+          return new Response((await upstream.text()).replace("evt-1@example.edu", "after-revocation@example.edu"));
+        },
+      });
 
       // Cross-tenant isolation
       const apiB = createConnectorApp(db, { user: userB, fetcher: syntheticFetcher });
@@ -230,6 +267,11 @@ describe("M23 university integration framework", () => {
       const storedNote = await db.prepare("SELECT last_note FROM university_connectors WHERE id=?")
         .bind(icsCreated.id).first<{ last_note: string }>();
       expect(storedNote!.last_note).not.toContain("TOPSECRET123");
+
+      // Revocation that happens during a fetch prevents later writes and retains old records.
+      expect((await racingApi.fetch(`/api/connectors/${icsCreated.id}/sync`, { method: "POST" })).status).toBe(409);
+      expect(await db.prepare("SELECT id FROM items WHERE external_id=?").bind("after-revocation@example.edu").first()).toBeNull();
+      expect((await eventRows()).results).toEqual([expect.objectContaining({ id: eventId })]);
 
       // Delete connector
       expect((await synthApi.fetch(`/api/connectors/${icsCreated.id}`, { method: "DELETE" })).status).toBe(200);

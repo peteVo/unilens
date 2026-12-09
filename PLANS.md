@@ -31,7 +31,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
-| M32 | Pending — complete connector-to-workspace and private device access workflows |
+| M32 | In progress — ICS workspace import slice implemented; setup UI, Moodle mapping and private device access remain open |
 | M33 | Pending — trusted updates, migration and recovery |
 | M34 | Pending — usability, real AI evaluation, security and performance |
 | M35 | Pending — integrated functional acceptance and accurate user documentation |
@@ -438,3 +438,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
   - `UniLens-0.2.0-windows-x64-portable.exe` (`72a8474a19009dab6e10b0dc4835f3f5f018b1737ef182c912fd8c96ff2f3432`)
 - **Scope note.** Closes **D011** for GUI onboarding, diagnostics, and mocked self-test; real non-mocked local Ollama inference evaluation remains open in M34 where Ollama is installed.
 - **Next.** Begin M32 (D008–D009): connector-to-workspace import and private cross-device access.
+
+### 2026-12-09 — M32 ICS workspace import slice
+
+- Synthetic connector API coverage verifies creation, workspace item provenance, repeat sync, overlap handling and revocation during fetch. Manual resync and revoke are wired into the Sources view for an existing imported connector.
+- On omarchy (Node 26.13.1, pnpm 11.25.0), `pnpm build` passed and `pnpm test` reported 219 passed, 1 skipped across 37 files; `git diff --check` passed. Hosted Windows/Linux checks, a complete graphical workflow, packaged binaries and live services are not represented by these results.
+- D008 remains open for course/Moodle mapping, graphical setup and first sync, and outstanding network/security verification. D009 is unchanged.

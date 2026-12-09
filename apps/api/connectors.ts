@@ -172,15 +172,22 @@ universityConnectors.post("/:id/revoke", async (c) => {
   const user = c.get("user");
   const now = new Date().toISOString();
   // Immediately wipe encrypted credentials while preserving previously imported academic items.
-  const updated = await c.env.DB.prepare(
-    `UPDATE university_connectors
-     SET endpoint_enc=NULL, revoked_at=COALESCE(revoked_at, ?1), last_status='revoked',
-         last_note='Credentials wiped on user revocation. Previously imported academic records remain intact.',
-         updated_at=?1
-     WHERE id=?2 AND user_id=?3
-     RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
-               last_sync_at,last_status,last_note,created_at,updated_at`,
-  ).bind(now, id, user).first<ConnectorRow>();
+  const db = c.env.DB;
+  const [revoked] = await db.batch<ConnectorRow>([
+    db.prepare(
+      `UPDATE university_connectors
+       SET endpoint_enc=NULL, revoked_at=COALESCE(revoked_at, ?1), last_status='revoked',
+           last_note='Credentials wiped on user revocation. Previously imported academic records remain intact.',
+           updated_at=?1
+       WHERE id=?2 AND user_id=?3
+       RETURNING *`,
+    ).bind(now, id, user),
+    db.prepare(
+      `UPDATE sources SET status='not_configured',error=NULL
+       WHERE id=?1 AND user_id=?2 AND kind='connector'`,
+    ).bind(`connector-ics-${id}`, user),
+  ]);
+  const updated = revoked.results[0];
   if (!updated) return c.json({ error: "Connector not found." }, 404);
   return c.json(presentConnector(updated));
 });
@@ -188,8 +195,13 @@ universityConnectors.post("/:id/revoke", async (c) => {
 universityConnectors.delete("/:id", async (c) => {
   const id = uuidInput.parse(c.req.param("id"));
   const user = c.get("user");
-  const removed = await c.env.DB.prepare("DELETE FROM university_connectors WHERE id=? AND user_id=?")
-    .bind(id, user).run();
+  const db = c.env.DB;
+  const [removed] = await db.batch([
+    db.prepare("DELETE FROM university_connectors WHERE id=? AND user_id=?").bind(id, user),
+    db.prepare(
+      "UPDATE sources SET status='not_configured',error=NULL WHERE id=? AND user_id=? AND kind='connector'",
+    ).bind(`connector-ics-${id}`, user),
+  ]);
   if (!removed.meta.changes) return c.json({ error: "Connector not found." }, 404);
   return c.json({ ok: true });
 });
@@ -245,19 +257,58 @@ universityConnectors.post("/:id/sync", async (c) => {
       const cleanUrl = validateConnectorUrl(secret.endpoint_url, row.institution_id, "ics_calendar");
       const text = await fetchBoundedText(fetcher, cleanUrl, { method: "GET" }, signal);
       const events = parseCalendar(text);
-      const updated = await db.prepare(
-        `UPDATE university_connectors
-         SET last_sync_at=?1, last_status='partial',
-             last_note=?2, updated_at=?1
-         WHERE id=?3 AND user_id=?4 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
-         RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
-                   last_sync_at,last_status,last_note,created_at,updated_at`,
-      ).bind(
-        now,
-        `Calendar coverage only (${events.length} events read). PDFs, announcements and submissions are not checked.`,
-        id,
-        user,
-      ).first<ConnectorRow>();
+      const sourceId = `connector-ics-${id}`;
+      const eligible = `EXISTS (
+        SELECT 1 FROM university_connectors
+        WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
+      )`;
+      const records = events.map(({ source_url: _url, ...event }) => ({
+        ...event,
+        id: crypto.randomUUID(),
+      }));
+      // D1 batch is atomic. Recheck consent inside the write transaction, not just
+      // before fetching: deleting or revoking during the fetch must prevent import.
+      const [, applied, result] = await db.batch<ConnectorRow>([
+        db.prepare(
+          `INSERT INTO sources (id,user_id,name,kind,status,last_attempt,last_success,imported_count)
+           SELECT ?3,?2,?4,'connector','connected',?5,?5,0 WHERE ${eligible}
+           ON CONFLICT(id) DO NOTHING`,
+        ).bind(id, user, sourceId, row.label, now),
+        db.prepare(
+          `INSERT INTO items
+             (id,user_id,source_id,external_id,title,description,kind,starts_at,ends_at,all_day,
+              verification,last_verified,status)
+           SELECT e.value->>'id',?2,s.id,e.value->>'external_id',e.value->>'title',
+                  e.value->>'description',e.value->>'kind',e.value->>'starts_at',
+                  e.value->>'ends_at',e.value->>'all_day','confirmed',?4,
+                  CASE WHEN e.value->>'cancelled' THEN 'dismissed' ELSE 'open' END
+           FROM json_each(?5) AS e JOIN sources s ON s.id=?3 AND s.user_id=?2 AND s.kind='connector'
+           WHERE ${eligible}
+             AND NOT EXISTS (
+               SELECT 1 FROM items other
+               WHERE other.user_id=?2 AND other.source_id<>s.id
+                 AND other.external_id=e.value->>'external_id'
+             )
+           ON CONFLICT(user_id,source_id,external_id) DO UPDATE SET
+             title=excluded.title,description=excluded.description,kind=excluded.kind,
+             starts_at=excluded.starts_at,ends_at=excluded.ends_at,all_day=excluded.all_day,
+             last_verified=excluded.last_verified,
+             status=CASE WHEN excluded.status='dismissed' THEN 'dismissed' ELSE items.status END`,
+        ).bind(id, user, sourceId, now, JSON.stringify(records)),
+        db.prepare(
+          `UPDATE university_connectors SET last_sync_at=?3,last_status='partial',
+             last_note='Calendar coverage only. PDFs, announcements and submissions are not checked.',
+             updated_at=?3
+           WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
+           RETURNING *`,
+        ).bind(id, user, now),
+        db.prepare(
+          `UPDATE sources SET last_attempt=?4,last_success=?4,
+             imported_count=(SELECT COUNT(*) FROM items WHERE user_id=?2 AND source_id=?3)
+           WHERE id=?3 AND user_id=?2 AND ${eligible}`,
+        ).bind(id, user, sourceId, now),
+      ]);
+      const updated = result.results[0];
       if (!updated) {
         return c.json({ error: "This connector was revoked while syncing." }, 409);
       }
@@ -267,6 +318,8 @@ universityConnectors.post("/:id/sync", async (c) => {
           kind: "ics_calendar",
           read_only: true,
           events_found: events.length,
+          events_applied: applied.meta.changes,
+          events_skipped: events.length - applied.meta.changes,
           partial: true,
         },
       });

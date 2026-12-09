@@ -16,6 +16,10 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORC
 4. **Next safe task — M32 (D008–D009):** Complete user-visible university connector-to-workspace import/sync/dedup/revocation (with synthetic tests and provenance) and reviewed private cross-device HTTPS/pairing UI & client integration without bypassing internal gateway/auth.
 5. **Following tasks:** M33 (trusted updates & recovery, D010), M34 (hardening/SBOM/benchmarks/real AI eval, D012), M35 (truthful user docs & final candidate acceptance, D013).
 
+### M32 calendar checkpoint (2026-12-09)
+
+The first M32 slice imports ICS events into workspace items with a dedicated source, stable identity, cross-source deduplication and consent checks at commit time. Sources can resync or revoke after initial API sync; revocation preserves prior records. On omarchy, Node 26.13.1 and pnpm 11.25.0: `pnpm build` passed, `pnpm test` passed (219 passed, 1 skipped, 37 files). Exact-commit hosted CI and graphical first-sync are not yet verified. Next: finish connector setup UI, course mapping and Moodle ingestion using synthetic data, then private device access.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

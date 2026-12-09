@@ -7,6 +7,8 @@ UniLens treats university data integration as **read-only, consent-gated, transp
 1. **Generic & Institution HTTPS Calendar Feeds (`ics_calendar`)**
    - Strict HTTPS on port 443 only; blocks HTTP, embedded URL credentials, loopback/private/link-local hosts, raw IP literals, and HTTP redirects.
    - Institution allowlists (e.g., `rwth-aachen` -> `moodle.rwth-aachen.de`) prevent misdirected credentials.
+   - A successful sync imports calendar items into the workspace and attributes them to a dedicated Sources entry. Repeated syncs update by event UID without duplicates; overlaps with another source are skipped. The feed URL and upstream event URLs are not copied to workspace items.
+   - After the first successful API sync, Sources offers manual checks and disconnect. Disconnect revokes credentials and keeps previously imported events; the full connector creation and first-sync interface is not yet available.
    - Always reports `partial` coverage: calendar feeds cover published events only, not course PDFs, announcements, submissions, or grades.
 
 2. **Local Read-Only Course Folders (`local_folder`)**
