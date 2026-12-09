@@ -33,7 +33,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
 | M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; D016 fixed and hosted-verified, local integrated connector tests awaiting CI and network review, read-only phone preview and change view local; alerts and private transport remain open |
 | M33 | In progress — test-key signed metadata preflight; artifact acquisition/verification workflow, migration and recovery remain open |
-| M34 | Pending — usability, real AI evaluation, security and performance |
+| M34 | In progress — deterministic grounding report; real AI, usability, security and current performance evidence remain open |
 | M35 | Pending — integrated functional acceptance and accurate user documentation |
 | M36–M38 | Planned after M35 — repeatable release evidence, semester maintenance and long-session reliability |
 
@@ -548,3 +548,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - [Review](docs/PRIVATE_TRANSPORT_REVIEW.md) recommends a dedicated private HTTPS boundary, not gateway forwarding. Added a pure classifier that is off by default and admits only the two bounded read contracts after explicit enablement, without cookies or a desktop key. It is not authentication, transport or an authorization to enable either.
 - On integrated omarchy master six targeted policy/API checks passed; strict TypeScript passed in the implementation worktree. Windows/Ubuntu [change-feed CI](https://github.com/peteVo/unilens/actions/runs/48357037109) passed both browser suites. Local in-process adapter and alert semantics, approved host/TLS and physical device evidence are separate.
+
+
+### 2026-12-09 — M34 deterministic grounding report
+
+- Five fixed synthetic questions: multilingual supported lexical recall@1 3/3, exact material/page/quote citations 3/3, missing-fact abstention and wrong-module/no provider call verified. Reports scripted responses only.
+- Thirty-three targeted cases passed on integrated omarchy master. The report CLI rejects out-of-scope arguments and fixture regressions return nonzero. Real model, hybrid retrieval, usability and platform evidence are distinct open gates.

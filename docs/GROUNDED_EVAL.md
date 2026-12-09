@@ -15,3 +15,8 @@ pnpm exec vitest run tests/grounded-eval.test.ts tests/grounded-provider.test.ts
 | Provider unavailable or timed out | Both simulated failures reach the caller. The local adapter checks its cloud-disabled status, passes an abort signal and limits the response to 128 KiB before parsing. Streaming fixtures cover split UTF-8, incomplete or duplicate terminal frames and client disconnects. |
 
 The evaluation runs the lexical retriever and answer validator with a deterministic provider. The transport tests use synthetic Ollama responses. It measures deterministic ranking, request shape and evidence handling. Answer accuracy, model resistance to instructions and actual timeout duration require separate provider measurements. The module cases feed an explicitly selected fixture subset. The Hono integration suite covers authenticated account isolation. [Evaluation tests](../tests/grounded-eval.test.ts), [synthetic corpus](../tests/fixtures/grounded-eval.ts), [API integration tests](../tests/api.test.ts).
+
+
+### Reproducible summary report (M34)
+
+Run `node --import tsx scripts/evaluate-grounding.ts` from the repository root. The command prints a stable JSON summary and returns nonzero on failures. The fixed synthetic corpus measures lexical recall@1, exact material/page/quotation citations, unsupported-question abstention and refusal to call the provider for wrong-module evidence. It does not evaluate live model accuracy, persistent hybrid retrieval or API authorization.

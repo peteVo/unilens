@@ -88,6 +88,10 @@ A synthetic native profile using the actual pre-sequence schema was backed up th
 
 [Design review](docs/PRIVATE_TRANSPORT_REVIEW.md) rules out forwarding the desktop gateway. A separate offline, default-deny classifier now restricts eligible requests to explicitly enabled, cookie-free bounded snapshot/change reads and requires a syntactically valid device bearer. Six policy/API tests passed on omarchy, alongside strict TypeScript in the implementation worktree. There is no listener or integration. The future adapter must independently verify device ownership/expiry/revocation, honor projection and trust boundaries, and receive separate host/network/physical-pilot approval. [Change feed CI](https://github.com/peteVo/unilens/actions/runs/48357037109) for `da752c1` passed both platforms and browser suites.
 
+## M34 deterministic grounding report (2026-12-09)
+
+An executable JSON report uses the production lexical retrieval and grounded citation path on fixed EN/DE/VI fixtures with scripted responses. Supported recall@1 and exact citations were 3/3; both unsupported and wrong-module checks passed. Wrong-module evidence never reached the provider. Thirty-three targeted checks passed on omarchy, including stable CLI output and intentionally failed fixture cases. This is not a real-model, persistent hybrid retrieval or paid provider evaluation. Next: current synthetic performance evidence and safe independent acceptance work.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
