@@ -38,6 +38,8 @@ it("routes visible app text through the catalogue and checks literal translation
     "Tiếng Việt",
     "Europe/Berlin",
   ]);
+  // Proper names identify the same products and institution in every language.
+  const connectorNames = new Set(["Moodle", "RWTH Aachen University"]);
   for (const name of [
     "main.tsx",
     "Actions.tsx",
@@ -52,6 +54,9 @@ it("routes visible app text through the catalogue and checks literal translation
     "DesktopSetup.tsx",
     "DesktopModels.tsx",
     "DesktopCloud.tsx",
+    "UniversityCalendars.tsx",
+    "PrivateDevices.tsx",
+    "PrivatePhone.tsx",
     "Library.tsx",
     "LibraryReader.tsx",
     "PdfAnnotations.tsx",
@@ -77,7 +82,8 @@ it("routes visible app text through the catalogue and checks literal translation
     const visit = (node: ts.Node) => {
       if (ts.isJsxText(node)) {
         const text = node.text.replace(/\s+/g, " ").trim();
-        if (/[A-Za-z]/.test(text) && !originals.has(text))
+        if (/[A-Za-z]/.test(text) && !originals.has(text) &&
+          !(name === "UniversityCalendars.tsx" && connectorNames.has(text)))
           unlocalized.push(name + ": " + text);
       }
       if (ts.isCallExpression(node) && node.expression.getText(file) === "tx")
