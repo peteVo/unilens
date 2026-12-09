@@ -80,8 +80,10 @@ jobs:
           fi
           local_actions_failed=0
           if [[ "$OBSERVE_LOCAL_FILE_ACTIONS" == 1 ]]; then
-            if ! xvfb-run -a node apps/desktop/smoke.mjs /opt/UniLens/unilens --observe-calendar-and-pdf >/dev/null 2>"$scratch/local-actions.stderr" ||
-               ! node scripts/record-local-actions-smoke.mjs "$scratch/local-actions.stderr" "$candidate/unilens-desktop_${version}_amd64.deb" linux-deb-x64 "$candidate/local-file-actions-deb.json"; then
+            # Xvfb or a shell wrapper may combine its child's output streams. Keep both
+            # private and let the strict verifier extract only the single observation record.
+            if ! xvfb-run -a node apps/desktop/smoke.mjs /opt/UniLens/unilens --observe-calendar-and-pdf >"$scratch/local-actions.log" 2>&1 ||
+               ! node scripts/record-local-actions-smoke.mjs "$scratch/local-actions.log" "$candidate/unilens-desktop_${version}_amd64.deb" linux-deb-x64 "$candidate/local-file-actions-deb.json"; then
               local_actions_failed=1
             fi
           fi

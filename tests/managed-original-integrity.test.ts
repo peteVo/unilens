@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { app } from "../apps/api/index";
 import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
 import { createManagedFileStore, managedFileRelativePath } from "../apps/desktop/managed-files";
-import { libraryMaxPdfBytes, type LibraryFileStore } from "../packages/core/library";
+import { libraryMaxPdfBytes, libraryPartBytes, type LibraryFileStore } from "../packages/core/library";
 
 const digest=(bytes:Uint8Array)=>createHash("sha256").update(bytes).digest("hex");
 
@@ -65,9 +65,24 @@ test("an explicit owner check examines just the selected native original, withou
     // Even matching bytes on disk do not speak for SQLite parts, which the normal reader prioritizes.
     await db.prepare("INSERT INTO library_parts(revision_id,part_index,content) VALUES(?,0,?)").bind(id,damaged).run();
     const legacy=await changes();
-    await expectState(await check(),"unsupported");expect(inspector).toHaveBeenCalledTimes(examined);
+    await expectState(await check(),"changed");expect(inspector).toHaveBeenCalledTimes(examined);
     expect(Buffer.from(await (await call("revisions/"+id+"/parts/0","GET")).arrayBuffer())).toEqual(damaged);
     expect(await changes()).toBe(legacy);expect(await readFile(original)).toEqual(bytes);
+    await expectState(await check(id,other),"unsupported",404);
+    await db.prepare("UPDATE library_parts SET content=? WHERE revision_id=? AND part_index=0").bind(bytes,id).run();
+    await expectState(await check(),"verified");expect(inspector).toHaveBeenCalledTimes(examined);
+    // A selected legacy check must not run alongside a whole native file check (including by
+    // starting another via the new SQLite branch). Missing/foreign IDs remain indistinguishable.
+    await db.prepare("UPDATE library_revisions SET state='ready' WHERE id='pending'").run();
+    let release!:()=>void,started!:()=>void;
+    const waiting=new Promise<void>(done=>{release=done;}), entered=new Promise<void>(done=>{started=done;});
+    inspector.mockImplementationOnce(async()=>{started();await waiting;return "missing";});
+    const active=check("pending");
+    try{
+      await entered;await expectState(await check(),"uncertain");await expectState(await check(id,other),"unsupported",404);
+      await expectState(await check(),"uncertain");
+    }finally{release();}
+    await expectState(await active,"missing");await expectState(await check(),"verified");
     await db.prepare("DELETE FROM library_parts WHERE revision_id=?").bind(id).run();
     // A cancelled request cannot turn an already-computed digest into a claim of verification.
     const ac=new AbortController();

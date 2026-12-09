@@ -13,6 +13,7 @@ import {
   type LibraryUpload,
 } from "../../packages/core/library";
 import { availableMaterial } from "../../packages/core/materials";
+import { verifyLegacyOriginal } from "./library-legacy-integrity";
 import { libraryAnnotations } from "./library-annotations";
 import { libraryContext } from "./library-context";
 import { libraryText } from "./library-text";
@@ -415,6 +416,10 @@ library.delete("/uploads/:revision", async (c) => {
   return c.json({ ok: true });
 });
 
+// The desktop server shares one DB binding. A check never queues or starts another whole-file
+// hash (native or SQLite) while a check in this workspace is active.
+const checkingOriginal = new WeakSet<D1Database>();
+
 // An explicit local session action. Never derive a path, hash, or owner from the request.
 library.post("/revisions/:revision/integrity", async (c) => {
   const files = c.env.LIBRARY_FILES, url = new URL(c.req.url);
@@ -428,21 +433,28 @@ library.post("/revisions/:revision/integrity", async (c) => {
     `SELECT r.sha256,r.byte_length,EXISTS(SELECT 1 FROM library_parts p WHERE p.revision_id=r.id) AS legacy
      FROM library_revisions r WHERE r.id=? AND r.user_id=? AND r.state='ready'`,
   ).bind(revision, owner).first<{sha256:string; byte_length:number; legacy:number}>();
+  const deadline = performance.now() + 15_000;
   const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(15_000)]);
+  const expired = () => signal.aborted || performance.now() >= deadline;
+  let claimed = false;
   try {
     const row = await lookup();
     if (!row) return c.json({ state: "unsupported" }, 404); // includes missing/foreign/pending/mapped IDs
-    // SQLite parts take precedence in readPart. A same-digest managed copy is not proof about those bytes.
-    if (row.legacy) return c.json({ state: "unsupported" });
-    if (signal.aborted || !/^[0-9a-f]{64}$/.test(row.sha256) || !Number.isSafeInteger(row.byte_length) ||
+    if (expired() || !/^[0-9a-f]{64}$/.test(row.sha256) || !Number.isSafeInteger(row.byte_length) ||
         row.byte_length < 1 || row.byte_length > libraryMaxPdfBytes) return c.json({ state: "uncertain" });
-    const state = await files.verifyOriginal(row.sha256, row.byte_length, signal);
+    if (checkingOriginal.has(db)) return c.json({ state: "uncertain" });
+    checkingOriginal.add(db); claimed = true;
+    const state = row.legacy
+      ? await verifyLegacyOriginal(db, owner, revision, row.sha256, row.byte_length, signal)
+      : await files.verifyOriginal(row.sha256, row.byte_length, signal);
     const current = await lookup();
-    if (!current || current.legacy || signal.aborted || current.sha256 !== row.sha256 || current.byte_length !== row.byte_length ||
+    if (!current || current.legacy !== row.legacy || expired() || current.sha256 !== row.sha256 || current.byte_length !== row.byte_length ||
         !["verified","missing","unreadable","changed","uncertain"].includes(state)) return c.json({ state: "uncertain" });
     return c.json({ state });
   } catch {
     return c.json({ state: "uncertain" });
+  } finally {
+    if (claimed) checkingOriginal.delete(db);
   }
 });
 

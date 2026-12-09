@@ -7,7 +7,8 @@ import { expect, test } from "vitest";
 import { SignJWT } from "jose";
 import { app } from "../apps/api/index";
 import { crypt, hash } from "../apps/api/security";
-import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
+import { createD1Adapter, openD1Database } from "../apps/desktop/d1-adapter.mjs";
+import { verifyLegacyOriginal } from "../apps/api/library-legacy-integrity";
 import { desktopDatabaseName, desktopSecretsName, importLegacyWorkspace } from "../apps/desktop/legacy-storage";
 import { applyDesktopWorkspaceLimits, createManagedFileStore, databaseSizeOrZero, desktopFilesDirName, desktopLibraryLimits } from "../apps/desktop/managed-files";
 import { createBackup, verifyBackup } from "../scripts/backup";
@@ -366,6 +367,12 @@ test("backups, verification and workspace import round-trip managed files, detec
     const importedFile = path.join(importedDir, desktopFilesDirName, managedSha.slice(0, 2), `${managedSha}.pdf`);
     expect(await readFile(importedFile)).toEqual(pdf);
     expect((await stat(importedFile)).isFile()).toBe(true);
+    const restored = new DatabaseSync(path.join(importedDir, desktopDatabaseName), { readOnly: true });
+    try {
+      expect(await verifyLegacyOriginal(createD1Adapter(restored) as unknown as D1Database,
+        "u", "rev-legacy", legacySha, legacyBytes.length, new AbortController().signal)).toBe("verified");
+      expect(restored.prepare("SELECT total_changes() AS n").get()?.n).toBe(0);
+    } finally { restored.close(); }
     // Original backup remains untouched for rollback.
     expect((await verifyBackup(backupDir)).managed_files).toEqual({ [managedSha]: pdf.length });
 

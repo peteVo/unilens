@@ -19,7 +19,7 @@ for(const lang of ["en","de","vi"] as const)test(`selected managed PDF integrity
   const env={DB:db as unknown as D1Database,LIBRARY_FILES:files,APP_ORIGIN:origin,SESSION_SECRET:randomBytes(32).toString("hex"),
     FEED_SECRET:randomBytes(32).toString("hex"),ASSETS:{fetch:()=>{throw Error("unused");}} as unknown as Fetcher};
   const t=(s:string)=>lang==="en"?s:locales[s][lang], calls:string[]=[],unexpected:string[]=[];
-  let held:ReturnType<typeof gate>|undefined,invalid=false, downloads=0;
+  let held:ReturnType<typeof gate>|undefined,invalid=false,noCapability=false, downloads=0;
   page.on("download",()=>downloads++);
   try{
     const res=await app.request(origin+"/api/auth/register",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},
@@ -50,7 +50,8 @@ for(const lang of ["en","de","vi"] as const)test(`selected managed PDF integrity
         calls.push(id);
       }
       const pause=id?held:undefined;
-      const response=await app.request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()??undefined},env);
+      const response=await app.request(req.url(),{method:req.method(),headers:await req.allHeaders(),body:req.postData()??undefined},
+        id && noCapability ? {...env,LIBRARY_FILES:undefined} : env);
       if(pause)await pause.wait;
       if(id && invalid)return route.fulfill({status:200,contentType:"application/json",body:" ".repeat(300)+'{"state":"verified"}'});
       return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())}).catch(()=>{});
@@ -83,10 +84,11 @@ for(const lang of ["en","de","vi"] as const)test(`selected managed PDF integrity
     held.release();held=undefined;
     await expect(status("The original PDF could not be opened.")).toBeVisible();await expect(status(verified)).toHaveCount(0);
     await expect(reader.getByRole("button",{name:t("Retry"),exact:true})).toBeVisible();
-    await press("An integrity check is not available for this revision or storage type.");
+    await press(changed); // Complete legacy SQLite bytes disagree with the saved fingerprint.
+    noCapability=true;await press("An integrity check is not available for this revision or storage type.");noCapability=false;
     await catalog.getByRole("button",{name:/Mapped notes/}).click();await expect(check).toHaveCount(0);
     await active("?web");await expect(check).toHaveCount(0);
-    expect(calls).toEqual(["a","a","a","a","a","a","a","b"]);expect(unexpected).toEqual([]);expect(downloads).toBe(0);
+    expect(calls).toEqual(["a","a","a","a","a","a","a","b","b"]);expect(unexpected).toEqual([]);expect(downloads).toBe(0);
     expect(await changes()).toBe(baseline);expect(await readFile(original)).toEqual(pdf);
   }finally{held?.release();await context.unrouteAll({behavior:"wait"});db.close();await rm(root,{recursive:true,force:true});}
 });
