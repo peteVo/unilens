@@ -1,32 +1,40 @@
 # Unsigned desktop candidate evidence
 
-**9 December 2026 · UniLens 0.2.0 · exact commit `9b9bab92eaa89ff33c44fee6109af14e35460d19`.** The [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48400906701) and [ordinary Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48400908442) passed for this revision only. The merged evidence ties all four targets and three smoke reports to the pinned run. These are unsigned, time-limited development artifacts, not a published release.
+**9 December 2026 · UniLens 0.2.0 · exact commit `f3ea2fd5631f51fac66d81632cb8b36021e66c78`.** The [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48404392248) and [ordinary Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48404393644) passed for this revision only. The merged evidence ties all four targets and three smoke reports to the pinned run. These are unsigned, time-limited development artifacts, not a published release.
 
 | Package | SHA-256 | Packaged verification |
 |---|---|---|
-| `UniLens-0.2.0.AppImage` | `2265514565990289b4c9bff8076d6ebe73bb2d760751e3d526ff35ffe6067df6` | Extracted AppImage smoke, not a mounted wrapper launch |
-| `unilens-desktop_0.2.0_amd64.deb` | `47209c8223095f4fad761f24a6848408c7e0d77580bcfaf4be28e9416d4cd8a5` | Ubuntu 24.04 package install, smoke and remove |
-| `UniLens-0.2.0-windows-x64-setup.exe` | `db02498f941e058e61af56c48ee60a3da2125a9c59e58cba40d2ced1a4dae6fd` | Runner installer, installed app smoke and uninstall |
-| `UniLens-0.2.0-windows-x64-portable.exe` | `45214742466672a0bd02fa67e49f3a2b0912f34aae2a28ed4abd8432b3081079` | Executable header only; no portable launch smoke |
+| `UniLens-0.2.0.AppImage` | `ace5dcf9f20fe20f87542244a225146bb8fe3c4857ce9ee3d86e5fff2f25d43d` | Extracted AppImage smoke, not a mounted wrapper launch |
+| `unilens-desktop_0.2.0_amd64.deb` | `cadd910e5c1dc636e5c0595fe41dfa379bb82e7ddd0c8dcc888cc9eb0cdee014` | Ubuntu 24.04 package install, smoke and remove |
+| `UniLens-0.2.0-windows-x64-setup.exe` | `3edc267a5b2a29912e4eabcacb4848503d070bcc4ad9060658fa0e03f05207d2` | Runner installer, installed app smoke and uninstall |
+| `UniLens-0.2.0-windows-x64-portable.exe` | `33da8035cfa1dfb023fc95997a5285216e95d86c4386361b3da110be9e7266aa` | Executable header only; no portable launch smoke |
 
 The [packaged smoke](../apps/desktop/smoke.mjs) used a fresh synthetic profile, local sign-up, PDF import/index, diagnostics, AI mock and backup/import. All three reports record Electron 45.6.1 and bundled Node 24.23.0, sandbox enabled and both university sync and private pairing off; the manual calendar import remained available. This Ubuntu run left the host-wide namespace sandbox policy unchanged. No live model, institution, physical device or production updater was tested.
 
 | Target | Startup | PDF import/index | Initial aggregate working set |
 |---|---:|---:|---:|
-| AppImage extracted payload | 620 ms | 359 ms | 592340 KiB |
-| Installed DEB | 1132 ms | 359 ms | 566648 KiB |
-| Installed Windows NSIS | 1599 ms | 367 ms | 381488 KiB |
+| AppImage extracted payload | 506 ms | 354 ms | 585524 KiB |
+| Installed DEB | 1341 ms | 351 ms | 598896 KiB |
+| Installed Windows NSIS | 1477 ms | 418 ms | 379588 KiB |
 
-These are single runner observations, not five-sample medians or physical cold-system acceptance. The DEB was ready in 1,132 ms in this run, but this is one sample. The [five-sample and phase follow-ups](LOCAL_PERFORMANCE_CHECKPOINT.md) are from the prior pinned DEB and must not be conflated with this build.
+These are single runner observations, not five-sample medians or physical cold-system acceptance. The DEB was ready in 1,341 ms in this run, but this is one sample. The [five-sample and phase follow-ups](LOCAL_PERFORMANCE_CHECKPOINT.md) are from the prior pinned DEB and must not be conflated with this build.
 
 ## Independent offline checks for this exact run
+
+- Verified first-attempt merged artifact `16335337380` (ZIP SHA-256 `650cb3689b5124d322d8d1d670016330d06bfb4820e17c6d9759d7835a355c38`), three smoke reports, both platform ZIPs and the actual hashes of all four packages. Matched the packaged DEB ASAR label to the same-run index. CI also matched labels in installed NSIS and extracted AppImage, not the portable runtime. Labels do not verify the publisher.
+- Measured 13 selected Linux package files, including six x86-64 ELF files. The same-run [Windows inventory](../scripts/inventory-candidate-nsis.py) verified the main executable, ffmpeg DLL and two notices (artifact `16336296409`, ZIP SHA-256 `5a0161f6045c5f4f42a0306016be354705274656a5bc4add1b12b57d52161e59`). Partial inventory is not full runtime attribution, license review or a release SBOM.
+- The [separate feature report verifier](../scripts/verify-local-file-actions.py) matched both exact installed-package observations to their installer digests. Linux artifact `16335301600` (ZIP SHA-256 `e94010b3b6dd367535faceda2b6e9222acc3149b1d51d0d15ea272f3ba4d2029`) and Windows artifact `16334129292` (ZIP SHA-256 `fd3914a8ed4ec46bb7d19dad3497d70d2e3ecde3d008f9faf537a61128d7d711`) report the German UI in a fresh disposable profile: preview creates no events, explicit confirmation creates exactly one synthetic all-day event, and **Check original** verifies only the selected managed PDF. Not tested through AppImage or the Windows portable launcher.
+
+The packaged app includes verification of complete legacy SQLite originals too; that path was exercised against local synthetic/restored data, not the installed runner observation. There is no background scan or file repair. The later concurrent-calendar conflict message change is not in this package.
+
+## Previously selected candidate: `9b9bab9` (not the download above)
 
 - Verified first-attempt merged artifact `16333677038` (ZIP SHA-256 `8564e71c952abbe820a2ddc3ca7b6f2c449e62ac4028af9690990c6c5f9c8600`) and all three smoke reports. Matched both platform ZIP digests and hashed all four actual extracted members against the table.
 - Matched the exact DEB ASAR build label to the independent candidate index. CI also matched installed NSIS and extracted AppImage labels, not the portable runtime. The label is not a publisher signature.
 - Checked 13 selected Linux package files including six direct x86-64 ELF files (247,022,840 bytes). The [renderer inventory](../scripts/inventory-renderer-bundle.ts) separately byte-matched all 23 emitted renderer files (20 JS chunks, CSS, PDF worker and entry HTML SHA-256 `bdc6eaab63b3a737545927dcf29ba67ee1cf9636e6c391e89ca2f07338b1f135`); seven npm packages contributed rendered modules. The [backend inventory](../scripts/inventory-backend-bundle.ts) independently rebuilt the exact 1,537,739-byte ASAR API (SHA-256 `9aa4063b98bbc5ca20aaa3fb06ff97644ab2ee97b84e8fd91db13f3abb6e807e`); four npm packages contributed. These measurements are not a complete runtime or license inventory.
 - Matched the separate Windows installed-file inventory artifact `16334331324` (ZIP SHA-256 `4f9edc997bd6280cc381226602284ae55d8be15903515d47663887c4030b5115`; report SHA-256 `56976e0f7682c693aa8840effd8fa2863a6989622f5367ced78f3f14fd1228ab`) to this installer and smoke evidence. It measured the main executable, ffmpeg DLL and two notices. This does not certify publisher trust, license completeness or a full SBOM.
 
-The packaged source includes optional term labels, read-only calendar preview with explicit confirmation, and managed PDF read retry. Ordinary browser checks cover those features; the installed smoke did not click through the new preview. The later per-PDF **Check original** action is not in these binaries.
+That candidate includes optional term labels, read-only calendar preview with explicit confirmation, and managed PDF read retry. Ordinary browser checks cover those features; the installed smoke did not click through the new preview. The later per-PDF **Check original** action is not in these binaries.
 
 ## Previously selected candidate: `956ef59` (not the download above)
 

@@ -36,8 +36,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M34 | Synthetic grounding, focused accessibility and pinned hosted performance measured; real model, physical performance, assistive tech and independent review remain open. |
 | M35 | Selected unsigned 0.2.0 candidate verified in the Linux/Windows hosted scope; see the handoff for the exact revision. Windows portable launch, mounted AppImage, clean devices and release acceptance remain open. |
 | M36–M38 | In progress — pinned package inventory and JS attribution, reversible semester maintenance, and synthetic long-session reliability. See the [milestone status and remaining gates](HANDOFF.md#current-milestone-status). |
-| M39 | Implemented — optional read-only manual calendar preview and exact-file/source confirmation. Synthetic EN/DE/VI and native store checked locally; current packaged verification pending. |
-| M40 | First slice implemented — explicit read-only check for the selected managed PDF. Complete restored SQLite originals can also be verified; mixed storage is inconclusive and mapped originals unsupported. No files are modified or exposed. Exact packaged observation pending. |
+| M39 | Implemented — optional read-only manual calendar preview and exact-file/source confirmation. Synthetic EN/DE/VI checked; the German no-write preview and confirmed import were also observed in installed DEB and NSIS. |
+| M40 | First slice implemented — explicit read-only check for the selected managed PDF. Complete restored SQLite originals can also be verified; mixed storage is inconclusive and mapped originals unsupported. No files are modified or exposed. Managed-original verification was observed in installed DEB and NSIS; legacy restoration is local evidence. |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
