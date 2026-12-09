@@ -1435,7 +1435,9 @@ function App() {
                                   )
                                 : s.kind === "connector"
                                   ? tx("University calendar · manual checks")
-                                  : tx(
+                                  : s.kind === "moodle_connector"
+                                    ? tx("Moodle assignments · manual checks")
+                                    : tx(
                                       "Calendar subscription · scheduled checks every 30 minutes for up to 10 feeds per run",
                                     )}
                           </p>
@@ -1458,7 +1460,7 @@ function App() {
                             {tx("Check now")}
                           </button>
                         )}
-                        {s.kind !== "connector" && <button
+                        {s.kind !== "connector" && s.kind !== "moodle_connector" && <button
                           className="text-button danger"
                           disabled={busy || isDemo}
                           onClick={() => {

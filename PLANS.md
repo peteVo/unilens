@@ -463,3 +463,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Implemented fixture-backed course mapping using only the token owner's identity, requiring both consented scopes. Derived stable account/site/course identifiers, preserved user edits on repeat/reconnect, retained courses on revoke, and avoided upstream URL/token persistence in workspace records. Malformed results fail without writes.
 - On omarchy, targeted connector tests, `pnpm build`, full `pnpm test`, and `git diff --check` passed. Live university access, packaged binaries and hosted exact-commit verification are not represented by these checks.
 - Next: bounded Moodle calendar/assignment mapping with owned course association, then Moodle setup UI and private pairing. Owner decisions remain batched in HANDOFF.md.
+
+### 2026-12-09 — M32 Moodle assignment deadlines slice
+
+- Fetch the assignment scope only with an explicit bounded list of courses from the already-consented token-owner enrollment lookup. Import dated assignments into owned courses with stable IDs and source provenance; keep completion, skip duplicates and unowned/undated records, and retain prior items through revocation.
+- On omarchy, pnpm build and pnpm test passed (220 passed, 1 skipped) with native SQLite synthetic fixtures, no real university requests. Prior scripts for [calendar setup](https://github.com/peteVo/unilens/actions/runs/48307857100) and [Moodle courses](https://github.com/peteVo/unilens/actions/runs/48308208746) passed on Windows and Ubuntu; the deadlines commit has its own hosted run.
+- Next: map Moodle calendar scopes without duplicate assignment deadlines, surface the Moodle setup workflow, and keep real service/device decisions queued in HANDOFF.md.

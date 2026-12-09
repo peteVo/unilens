@@ -28,6 +28,10 @@ Sources now has a consent-gated university calendar form, first sync, retry, and
 
 Moodle's consented course scope now adds owned workspace courses using the token owner's Moodle identity. Per-account, per-site course IDs make retry and reconnect idempotent and preserve local edits. No credentials or Moodle user ID are stored in the course rows. Fixtures verify a missing consented identity makes no enrollment call, malformed input writes nothing, revocation retains courses, and separate accounts get separate records. `pnpm build`, full `pnpm test`, and `git diff --check` passed. Next safe slice: map Moodle calendar items/assignment deadlines to owned courses and design the optional Moodle setup UI. No live university requests were made; exact-commit hosted CI is separate.
 
+### M32 Moodle assignment deadlines checkpoint (2026-12-09)
+
+The assignment scope sends only course IDs returned by the consented token owner's enrollment lookup, then imports dated assignments as workspace items with stable per-account/site identity and source provenance. It skips unowned/undated rows, retains earlier records on partial results, preserves completion on due-date updates, and blocks writes if consent is revoked before commit. No live university requests were made. Next: map Moodle calendar events alongside assignment deadlines without duplicate task entries, then finish the Moodle setup UI. Private device transport and the owner-only gates below remain open.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

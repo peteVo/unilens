@@ -310,12 +310,33 @@ describe("M32 Moodle course import", () => {
       await seedUsers(db);
       const called: string[] = [];
       let malformed = false;
+      let due = 1797000000;
+      let revokeOnAssignment = "";
       const fetcher: ConnectorFetch = async (_url, init) => {
         const params = new URLSearchParams(String(init.body));
         const method = params.get("wsfunction")!;
         called.push(method);
         if (method === "core_webservice_get_site_info") {
           return Response.json({ userid: 24, sitename: "Synthetic Moodle" });
+        }
+        if (method === "mod_assign_get_assignments") {
+          expect(params.get("courseids[0]")).toBe("12");
+          expect(params.has("courseids[1]")).toBe(false);
+          if (revokeOnAssignment) {
+            const result = await apiA.fetch(`/api/connectors/${revokeOnAssignment}/revoke`, { method: "POST" });
+            expect(result.status).toBe(200);
+          }
+          return Response.json({
+            courses: [
+              { id: 12, assignments: [
+                { id: 501, name: "Exercise due", duedate: due, private_notes: "never imported" },
+                { id: 501, name: "Duplicate", duedate: due },
+                { id: 502, name: "No deadline", duedate: 0 },
+              ] },
+              { id: 999, assignments: [{ id: 600, name: "Unowned deadline", duedate: due }] },
+            ],
+            warnings: [{ message: "do not persist remote warning text" }],
+          });
         }
         expect(method).toBe("core_enrol_get_users_courses");
         expect(params.get("userid")).toBe("24");
@@ -373,6 +394,51 @@ describe("M32 Moodle course import", () => {
         expect.objectContaining({ user_id: userB, name: "Algebra" }),
       ]);
       expect(results[0].id).not.toBe(results[1].id);
+
+      const assignment = "mod_assign_get_assignments";
+      const assignmentsOnly = await create(apiA, [assignment]);
+      called.length = 0;
+      expect(await (await sync(apiA, assignmentsOnly)).json()).toMatchObject({
+        summary: { scopes_checked: [], assignments_applied: 0, failed_scopes: 1 },
+      });
+      expect(called).toEqual([]);
+
+      const withAssignments = await create(apiA, [assignment, enrollment, siteInfo]);
+      const firstSync = await sync(apiA, withAssignments);
+      expect(firstSync.status).toBe(200);
+      expect(await firstSync.json()).toMatchObject({
+        summary: { scopes_checked: [siteInfo, enrollment, assignment], assignments_applied: 1, assignment_warnings: 1 },
+      });
+      const readDeadlines = () => db.prepare("SELECT id,user_id,course_id,title,description,starts_at,status,source_id FROM items ORDER BY user_id").all();
+      const originalDeadline = (await readDeadlines()).results[0];
+      expect((await readDeadlines()).results).toEqual([expect.objectContaining({
+        user_id: userA, course_id: original.id, title: "Exercise due", description: "",
+        starts_at: new Date(due * 1000).toISOString(), status: "open", source_id: `connector-moodle-${withAssignments}`,
+      })]);
+      await db.prepare("UPDATE items SET status='done' WHERE id=?").bind(originalDeadline.id).run();
+      due += 3600;
+      expect((await sync(apiA, withAssignments)).status).toBe(200);
+      expect((await readDeadlines()).results).toEqual([expect.objectContaining({
+        id: originalDeadline.id, status: "done", starts_at: new Date(due * 1000).toISOString(),
+      })]);
+
+      const beforeRevoke = due;
+      due += 3600;
+      revokeOnAssignment = withAssignments;
+      expect((await sync(apiA, withAssignments)).status).toBe(409);
+      revokeOnAssignment = "";
+      expect((await readDeadlines()).results).toEqual([expect.objectContaining({
+        id: originalDeadline.id, starts_at: new Date(beforeRevoke * 1000).toISOString(),
+      })]);
+      const replacement = await create(apiA, [siteInfo, enrollment, assignment]);
+      expect((await sync(apiA, replacement)).status).toBe(200);
+      const tenantB = await create(apiB, [siteInfo, enrollment, assignment]);
+      expect((await sync(apiB, tenantB)).status).toBe(200);
+      const deadlines = (await readDeadlines()).results;
+      expect(deadlines).toEqual([
+        expect.objectContaining({ id: originalDeadline.id, user_id: userA, source_id: `connector-moodle-${replacement}`, status: "done" }),
+        expect.objectContaining({ user_id: userB, course_id: results[1].id, source_id: `connector-moodle-${tenantB}`, status: "open" }),
+      ]);
     } finally { db.close(); }
   });
 });

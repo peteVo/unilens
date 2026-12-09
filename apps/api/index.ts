@@ -805,12 +805,12 @@ app.post("/api/sources/:id/sync", async (c) => {
 });
 app.delete("/api/sources/:id", async (c) => {
   const connectorSource = await c.env.DB.prepare(
-    "SELECT id FROM sources WHERE id=? AND user_id=? AND kind='connector'",
+    "SELECT id FROM sources WHERE id=? AND user_id=? AND kind IN ('connector','moodle_connector')",
   ).bind(c.req.param("id"), c.get("user")).first();
   if (connectorSource) return c.json({ error: "Disconnect this calendar through its university connector." }, 409);
   // Retain academic records but remove the encrypted subscription.
   await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM sources WHERE id=? AND user_id=? AND kind!='connector'").bind(
+    c.env.DB.prepare("DELETE FROM sources WHERE id=? AND user_id=? AND kind NOT IN ('connector','moodle_connector')").bind(
       c.req.param("id"),
       c.get("user"),
     ),
