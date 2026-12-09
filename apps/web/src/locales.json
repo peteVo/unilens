@@ -1,4 +1,28 @@
 {
+  "Preview semester rollover": {
+    "de": "Semesterwechsel ansehen",
+    "vi": "Xem trước khi chuyển học kỳ"
+  },
+  "Select courses you might archive. This preview counts linked assignments without changing any records.": {
+    "de": "Wähle Kurse aus, die du vielleicht archivieren möchtest. Die Vorschau zählt die zugehörigen Aufgaben, ohne Daten zu ändern.",
+    "vi": "Chọn những học phần bạn đang cân nhắc lưu trữ. Bản xem trước cho biết số bài tập liên quan mà không thay đổi dữ liệu."
+  },
+  "No active courses to preview.": {
+    "de": "Keine aktiven Kurse für die Vorschau.",
+    "vi": "Không có học phần đang hoạt động để xem trước."
+  },
+  "Courses in this preview: {0}": {
+    "de": "Kurse in dieser Vorschau: {0}",
+    "vi": "Số học phần trong bản xem trước: {0}"
+  },
+  "Linked assignments: {0}": {
+    "de": "Zugehörige Aufgaben: {0}",
+    "vi": "Số bài tập liên quan: {0}"
+  },
+  "No longer eligible: {0}": {
+    "de": "Nicht mehr für die Vorschau verfügbar: {0}",
+    "vi": "Số học phần không còn đủ điều kiện: {0}"
+  },
   "Study": {
     "de": "Lernen",
     "vi": "Ôn tập"

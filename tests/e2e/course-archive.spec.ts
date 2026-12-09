@@ -37,11 +37,13 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
       db.prepare("INSERT INTO items(id,user_id,course_id,title,kind,starts_at,verification) VALUES ('task',?,'winter','Winter assignment','assignment','2030-01-01T13:00:00.000Z','confirmed')").bind(owner),
     ]);
     let refuse = true;
+    const writes: string[] = [];
     const transitions: unknown[] = [];
     await page.route("**/*",async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname.startsWith("/api/")) {
+        if (!["GET","HEAD"].includes(req.method())) writes.push(url.pathname);
         if (url.pathname.endsWith("/archive")) {
           transitions.push([url.pathname,req.postDataJSON()]);
           if (refuse) return route.fulfill({status:503,json:{error:"Unavailable"}});
@@ -68,6 +70,26 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
     const winter = page.getByRole("article",{name:"Methods (WS)",exact:true}), summer = page.getByRole("article",{name:"Methods (SS)",exact:true});
     const save = btn(t("Archive course: {0}","Methods (WS)"));
     await expect(active).toHaveAttribute("aria-pressed","true");
+    const preview = btn(t("Preview semester rollover")), dialog = page.getByRole("dialog",{name:t("Preview semester rollover")});
+    const writesBefore = [...writes];
+    await tabTo(page,preview); await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("status")).toHaveText(t("Courses in this preview: {0}","0"));
+    const pick = (code:string) => dialog.getByRole("checkbox",{name:"Methods ("+code+")",exact:true});
+    await tabTo(page,pick("WS")); await page.keyboard.press("Space");
+    await expect(dialog.getByRole("listitem")).toHaveText("Methods (WS) · " + t("Linked assignments: {0}","1"));
+    await tabTo(page,pick("SS")); await page.keyboard.press("Space");
+    await expect(dialog.getByRole("status")).toHaveText(t("Courses in this preview: {0}","2"));
+    await expect(dialog.getByRole("listitem").filter({hasText:"(SS)"})).toHaveText("Methods (SS) · " + t("Linked assignments: {0}","0"));
+    await expect(dialog.getByRole("button")).toHaveCount(1); // deliberately just Close, never an Apply action
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(preview).toBeFocused();
+    await page.keyboard.press("Enter"); await expect(pick("WS")).not.toBeChecked();
+    await expect(dialog.getByRole("listitem")).toHaveCount(0);
+    await tabTo(page,dialog.getByRole("button",{name:t("Close")})); await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0); await expect(preview).toBeFocused();
+    expect(writes).toEqual(writesBefore);
+    expect(await db.prepare("SELECT count(*) AS n FROM courses WHERE user_id=? AND archived_at IS NULL").bind(owner).first("n")).toBe(2);
     await tabTo(page,save); await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toContainText(t("Could not confirm the change. Check the course list before trying again.")); await expect(save).toBeFocused();
     await expect(winter).toBeVisible(); await expect(summer).toBeVisible();
@@ -77,6 +99,11 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
     await expect(archived).toBeFocused(); await page.keyboard.press("Enter");
     await expect(archived).toHaveAttribute("aria-pressed","true"); await expect(winter.getByText(t("Archived course"),{exact:true})).toBeVisible();
     await expect(summer).toHaveCount(0);
+    const writesAfterArchive = [...writes];
+    await tabTo(page,preview); await page.keyboard.press("Enter");
+    await expect(pick("WS")).toHaveCount(0); await expect(pick("SS")).not.toBeChecked();
+    await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0);
+    expect(writes).toEqual(writesAfterArchive);
     const widthFits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     expect(await widthFits()).toBe(true);
     await tabTo(page,winter.getByRole("button",{name:t("View coursework")})); await page.keyboard.press("Enter");

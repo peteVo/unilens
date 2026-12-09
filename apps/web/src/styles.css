@@ -893,6 +893,9 @@ footer {
   background: var(--surface);
 }
 .search-course-scope, .course-browser .tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.rollover-preview { overflow-wrap: anywhere; }
+.rollover-preview fieldset { min-width: 0; }
+.rollover-preview .checkbox-label { margin-block: 8px; }
 .course-browser > p { margin-block: 12px; }
 .course-browser > p:empty { margin: 0; }
 .course-browser .course-actions { flex-wrap: wrap; gap: 12px; }

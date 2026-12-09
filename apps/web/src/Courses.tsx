@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import type { Course, Item } from "../../../packages/core";
+import { RolloverPreview } from "./RolloverPreview";
 import { useText } from "./text";
 
 export function Courses({ courses, items, signedIn, onTasks, onLibrary, onEdit, onArchive }: {
@@ -40,6 +41,7 @@ export function Courses({ courses, items, signedIn, onTasks, onLibrary, onEdit, 
       </button>)}
     </div>
     <p className="muted small">{tx("Find archived courses using the Archived courses filter here or in search. Dates, files and study history stay in place.")}</p>
+    {signedIn && <RolloverPreview courses={courses} items={items} />}
     <p role="status" className="small">{notice}</p>
     {error && <p className="alert error" role="alert">{error}</p>}
     <div className="course-grid">
