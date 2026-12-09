@@ -10,6 +10,10 @@ on:
         description: Also restore an older synthetic backup into a fresh A profile
         type: boolean
         default: false
+      exercise_managed_pdf:
+        description: Include the pinned synthetic PDF in the full backup recovery variant
+        type: boolean
+        default: false
       a_run:
         description: Successful desktop-candidates.yml run containing the 0.2.0 NSIS setup
         type: string
@@ -55,6 +59,7 @@ jobs:
       B_COMMIT: ${{ inputs.b_commit }}
       B_DIGEST: ${{ inputs.b_sha256 }}
       EXERCISE_RECOVERY: ${{ inputs.exercise_data_recovery }}
+      EXERCISE_PDF: ${{ inputs.exercise_managed_pdf }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +72,7 @@ jobs:
           for commit in "$A_COMMIT" "$B_COMMIT"; do [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; done
           for digest in "$A_DIGEST" "$B_DIGEST"; do [[ "$digest" =~ ^[0-9a-f]{64}$ ]]; done
           [[ "$A_RUN" != "$B_RUN" && "$A_COMMIT" != "$B_COMMIT" && "$A_DIGEST" != "$B_DIGEST" ]]
+          [[ "$EXERCISE_PDF" != true || "$EXERCISE_RECOVERY" == true ]]
           test -f tests/manual/rehearse-installed-profile.mjs
           scratch="$(mktemp -d "$(cygpath -u "$RUNNER_TEMP")/unilens-nsis-rehearsal.XXXXXXXX")"
           # Use the hosted runner temp folder’s inherited Windows ACL; Git Bash cannot chmod NTFS here.
@@ -200,6 +206,7 @@ jobs:
               $argv = @('tests/manual/rehearse-installed-profile.mjs', '--disposable-guest', $phase, $exe)
               if ($id) { $argv += $id }
               if ($phase -ne 'restore-a' -and $env:EXERCISE_RECOVERY -ceq 'true') { $argv += '--with-recovery' }
+              if ($env:EXERCISE_PDF -ceq 'true') { $argv += '--with-managed-pdf' }
               Write-Host "Starting the disposable app observation: $phase."
               $nodeCmd = Get-Command node.exe -CommandType Application | Select-Object -First 1
               if (!$nodeCmd -or !(Test-Path -LiteralPath $nodeCmd.Source -PathType Leaf)) { throw 'No exact Node executable found' }
@@ -230,6 +237,7 @@ jobs:
           if ($seed.result -cne 'synthetic-profile-seeded' -or $seed.version -cne '0.2.0' -or
               $seed.runId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or !$seed.courseId) { throw 'Missing A observation' }
           if ($env:EXERCISE_RECOVERY -ceq 'true' -and $seed.checkpoint -cne 'a-only') { throw 'No retained A recovery point' }
+          if ($env:EXERCISE_PDF -ceq 'true' -and $seed.managedPdfVerified -cne $true) { throw 'No matched managed PDF observation' }
           InstallPinned $b $env:B_DIGEST
           if ((CheckInventory '0.2.1') -cne $key) { throw 'B did not replace the original registered product' }
           $seen = Probe 'verify-b' $seed.runId
@@ -237,6 +245,7 @@ jobs:
               $seen.courseId -cne $seed.courseId -or $seen.runId -cne $seed.runId) { throw 'B profile observation differs' }
           if ($env:EXERCISE_RECOVERY -ceq 'true' -and ($seen.checkpoint -cne 'a-plus-b' -or
               !$seen.bOnlyCourseId -or $seen.bOnlyCourseId -ceq $seed.courseId)) { throw 'No distinct retained B recovery point' }
+          if ($env:EXERCISE_PDF -ceq 'true' -and $seen.managedPdfVerified -cne $true) { throw 'No matched managed PDF observation' }
           'Same synthetic account and course ID observed after per-user A to B install.' >> $env:GITHUB_STEP_SUMMARY
           RemoveOwned '0.2.1' $key
           InstallPinned $a $env:A_DIGEST
@@ -254,6 +263,12 @@ jobs:
             $finding = 'An independent fresh A profile recovered the original synthetic course ID and excluded the B-only course. Both retained snapshots matched.'
             Write-Host $finding
             $finding >> $env:GITHUB_STEP_SUMMARY
+            if ($env:EXERCISE_PDF -ceq 'true') {
+              if ($restored.managedPdfVerified -cne $true) { throw 'No restored managed PDF observation' }
+              $pdfFinding = 'The same pinned managed PDF and revision rendered in A, upgraded B and recovered A.'
+              Write-Host $pdfFinding
+              $pdfFinding >> $env:GITHUB_STEP_SUMMARY
+            }
           }
           'No automatic rollback, real-user recovery, or portable GUI claim.' >> $env:GITHUB_STEP_SUMMARY
           RemoveOwned '0.2.0' $key
