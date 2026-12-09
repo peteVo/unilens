@@ -166,6 +166,8 @@ export function DesktopStorage({ profile, onProfile }: {
         </select>
       </label>
       <p className="muted small">{tx("Backups include all local accounts and their records.")}</p>
+      <p className="muted small">{tx("UniLens keeps up to seven daily backups and seven manual backups separately. Existing backup folders are left in place.")}</p>
+      <p className="muted small">{tx("Backups use disk space outside your workspace limit. Keep enough free space for another full backup.")}</p>
       <button type="button" className="secondary" disabled={busy} onClick={() => {
         setBusy(true);
         setStatus("Verifying the local backup…");

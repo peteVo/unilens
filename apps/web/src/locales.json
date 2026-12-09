@@ -2449,6 +2449,14 @@
   "The workspace exceeds this storage limit.": {"de": "Der Arbeitsbereich überschreitet dieses Speicherlimit.", "vi": "Không gian làm việc vượt quá giới hạn dung lượng này."},
   "The workspace storage limit could not be saved.": {"de": "Das Speicherlimit für den Arbeitsbereich konnte nicht gespeichert werden.", "vi": "Không thể lưu giới hạn dung lượng của không gian làm việc."},
   "Backups include all local accounts and their records.": {"de": "Sicherungen enthalten alle lokalen Konten und deren Daten.", "vi": "Bản sao lưu bao gồm mọi tài khoản cục bộ và dữ liệu của các tài khoản đó."},
+  "UniLens keeps up to seven daily backups and seven manual backups separately. Existing backup folders are left in place.": {
+    "de": "UniLens bewahrt bis zu sieben tägliche und sieben manuelle Sicherungen getrennt auf. Vorhandene Sicherungsordner bleiben unverändert.",
+    "vi": "UniLens lưu riêng tối đa bảy bản sao lưu hằng ngày và bảy bản sao lưu thủ công. Các thư mục sao lưu hiện có được giữ nguyên vị trí."
+  },
+  "Backups use disk space outside your workspace limit. Keep enough free space for another full backup.": {
+    "de": "Sicherungen belegen Speicherplatz außerhalb des Arbeitsbereichslimits. Halte genügend Speicher für eine weitere vollständige Sicherung frei.",
+    "vi": "Bản sao lưu dùng dung lượng đĩa ngoài giới hạn của không gian làm việc. Hãy chừa đủ chỗ trống cho một bản sao lưu đầy đủ nữa."
+  },
   "Back up now": {"de": "Jetzt sichern", "vi": "Sao lưu ngay"},
   "Verifying the local backup…": {"de": "Die lokale Sicherung wird geprüft…", "vi": "Đang xác minh bản sao lưu cục bộ…"},
   "Local backup verified.": {"de": "Lokale Sicherung geprüft.", "vi": "Đã xác minh bản sao lưu cục bộ."},

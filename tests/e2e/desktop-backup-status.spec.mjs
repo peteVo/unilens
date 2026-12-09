@@ -41,6 +41,8 @@ test("unavailable monitoring does not erase a verified backup; a failed manual a
     await page.goto(origin); await page.getByRole("navigation").getByRole("button",{name:"Settings",exact:true}).click();
     const panel = page.getByRole("region",{name:"Local monitoring",exact:true});
     const storage = page.getByRole("region",{name:"Desktop storage",exact:true}), backup = storage.getByRole("button",{name:"Back up now"});
+    await expect(storage.getByText("UniLens keeps up to seven daily backups and seven manual backups separately. Existing backup folders are left in place.",{exact:true})).toBeVisible();
+    await expect(storage.getByText("Backups use disk space outside your workspace limit. Keep enough free space for another full backup.",{exact:true})).toBeVisible();
     const verified = panel.getByText(/Last verified local backup:/);
     await expect(verified).toContainText("09:00");
     async function refresh() {

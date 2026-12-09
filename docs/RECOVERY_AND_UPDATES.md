@@ -20,6 +20,12 @@ This works while the local runner is active on Linux or Windows. It uses the onl
 
 Use `pnpm local --verify <backup-folder>` to verify an existing full backup without overwriting the live workspace. Full rollback remains an operator operation with the app stopped, preserving the current files and restoring the database together with matching secrets. No live database rollback was rehearsed on personal records.
 
+### Desktop app backups
+
+In a desktop build with split backup retention, **Settings → Desktop storage → Back up now** saves and verifies a manual copy under the workspace profile's `backups/manual` folder. Scheduled copies go under `backups/daily`. The app keeps up to seven new copies in each folder. A manual save does not replace a daily slot or reset its schedule. Earlier flat, dated backups in `backups` stay where they are; their files are not moved into the new retention pools. Backups use space outside the workspace storage limit. Keep enough free disk space for another full copy before older copies rotate.
+
+To restore, select the dated backup folder itself, not the enclosing `backups`, `manual`, or `daily` folder. For any important recovery point, keep a verified copy outside the app's backup folders. These rules do not change the separate headless local runner described above. See [download evidence](CANDIDATE_EVIDENCE.md) for which test packages include the split.
+
 ## Install a local code update on Linux
 
 1. From the prepared checkout run `pnpm local --backup` and confirm verification succeeded.

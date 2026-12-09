@@ -15,10 +15,10 @@ export function manualBackupObservation(status) {
 }
 
 export function verifiedBackupLocation(profile, {pool,iso}) {
-  assert.ok(path.isAbsolute(profile) && (pool === "manual" || pool === "legacy"));
+  assert.ok(path.isAbsolute(profile) && (pool === "manual" || pool === "daily" || pool === "legacy"));
   assert.match(iso,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   assert.equal(new Date(iso).toISOString(),iso);
   const root = path.join(profile,"backups");
-  const parent = pool === "manual" ? path.join(root,"manual") : root;
+  const parent = pool === "legacy" ? root : path.join(root,pool);
   return {root,parent,source:path.join(parent,iso.replaceAll(":","-"))};
 }

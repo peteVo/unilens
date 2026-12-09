@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, mkdtemp, readFile, rm, statfs } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -205,10 +205,18 @@ try {
   await expect(reopened.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   assert.equal(await reopened.evaluate(async () => (await window.uniLensDesktop.profile()).storageGiB), 1);
 
-  if (manualBackup.pool === "manual") {
-    assert.deepEqual(manualBackupObservation(await backupStatus(reopened)),manualBackup);
-  }
   const {source:backupPath} = verifiedBackupLocation(profile,manualBackup);
+  if (manualBackup.pool === "manual") {
+    // Fresh smoke profile: a scheduled backup is due after first signup or the
+    // next launch. It must not be postponed by the prior explicit manual save.
+    await expect.poll(() => backupStatus(reopened),{timeout:20_000})
+      .toMatchObject({last_daily_backup:expect.any(String)});
+    const afterRestart = await backupStatus(reopened);
+    assert.deepEqual(manualBackupObservation(afterRestart),manualBackup);
+    const {source:dailyPath} = verifiedBackupLocation(profile,{pool:"daily",iso:afterRestart.last_daily_backup});
+    assert.notEqual(dailyPath,backupPath);
+    assert.ok((await lstat(dailyPath)).isDirectory() && (await lstat(backupPath)).isDirectory());
+  }
   await app.close();
   app = await launch(importedProfile);
   await app.evaluate(({ dialog }, backup) => {

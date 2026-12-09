@@ -38,7 +38,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M36–M38 | In progress — pinned package inventory and JS attribution, reversible semester maintenance, and synthetic long-session reliability. See the [milestone status and remaining gates](HANDOFF.md#current-milestone-status). |
 | M39 | Implemented — optional read-only manual calendar preview and exact-file/source confirmation. Synthetic EN/DE/VI checked; the German no-write preview and confirmed import were also observed in installed DEB and NSIS. |
 | M40 | First slice implemented — explicit read-only check for the selected managed PDF. Complete restored SQLite originals can also be verified; mixed storage is inconclusive and mapped originals unsupported. No files are modified or exposed. Managed-original verification was observed in installed DEB and NSIS; legacy restoration is local evidence. |
-| M41 | In progress — preserve independent desktop daily and manual backup retention and document exact restore selection. |
+| M41 | Implemented locally — separate daily/manual backup retention and schedule, intact existing backups, and exact restore selection. Disposable installed verification pending. |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
