@@ -23,7 +23,6 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
       CAPTURE_PERFORMANCE: ${{ inputs.capture_performance && '1' || '0' }}
       INCLUDE_BUILD_IDENTITY: ${{ inputs.include_build_identity && '1' || '0' }}
-      RUNNER_ENVIRONMENT: ${{ runner.environment }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,9 +33,13 @@ jobs:
       - run: pnpm --filter @unilens/desktop test
       - run: pnpm exec vitest run tests/desktop-release.test.ts tests/desktop-storage.test.ts tests/desktop-models.test.ts
       - name: Record unsigned source identity in the disposable build manifest
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: inputs.include_build_identity
         run: node --import tsx scripts/stage-unsigned-candidate-identity.ts stage --unsigned-hosted-candidate
       - name: Build and verify Linux package payloads
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -106,6 +109,8 @@ jobs:
             apps/desktop/release/SHA256SUMS-linux
             apps/desktop/release/smoke-linux-*.json
       - name: Build, install, verify and uninstall the Windows candidates
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
