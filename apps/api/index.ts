@@ -16,6 +16,7 @@ import {
   berlinDay,
 } from "../../packages/core/index";
 import { hash, passwordHash, equal, crypt } from "./security";
+import { CalendarOverlap, classifyCalendar, manualImportInput, overlapMessage, selectManualSource, sourceLeaseCutoff } from "./calendar-import";
 import { acquireSource, ingest, syncFeed, checkSources } from "./sync";
 import { restoreRecords } from "./restore";
 import { answerCourse } from "./assistant";
@@ -711,59 +712,39 @@ app.delete("/api/items/:id", async (c) => {
     ? c.json({ ok: true })
     : c.json({ error: "Item not found" }, 404);
 });
+// Manual ICS only. No source creation, lock acquisition, last-verified refresh, retry, or remote fetch.
+app.post("/api/import/preview", async (c) => {
+  const parsed = manualImportInput.extend({source_id:z.string().min(1).max(100).optional()}).strict()
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({state:"invalid"}, 400);
+  const input = parsed.data, user = c.get("user"), db = c.env.DB;
+  const selection=await selectManualSource(db,user,input);
+  if(selection.state==="missing")return c.json({state:"unavailable"},404);
+  if(selection.state==="overlap")return c.json({state:"conflict",reason:"overlap"},409);
+  if(selection.state==="invalid")return c.json({state:"invalid"},400);
+  let events;
+  try{events=selection.parsed??parseCalendar(input.text);}catch{return c.json({state:"invalid"},400);}
+  const source=await db.prepare("SELECT kind,status,last_attempt FROM sources WHERE id=? AND user_id=?")
+    .bind(selection.id,user).first<{kind:string;status:string;last_attempt:string|null}>();
+  if(input.source_id && !source)return c.json({state:"unavailable"},404);
+  if(source && source.kind!=="file")return c.json({state:"conflict",reason:"overlap"},409);
+  if(source && source.status==="syncing" && source.last_attempt!==null && source.last_attempt>=sourceLeaseCutoff())
+    return c.json({state:"conflict",reason:"busy"},409);
+  try{
+    const counts={added:0,updated:0,unchanged:0};
+    for(const {action} of await classifyCalendar(db,user,selection.id,events))counts[action]++;
+    return c.json({state:"ready",...counts});
+  }catch(err){if(err instanceof CalendarOverlap)return c.json({state:"conflict",reason:"overlap"},409);throw err;}
+});
 app.post("/api/import", async (c) => {
-  const { text, name, source_id } = z
-    .object({
-      text: z.string().max(2_000_000),
-      name: z.string().trim().min(1).max(100),
-      source_id: z.string().optional(),
-    })
-    .parse(await c.req.json());
-  const user = c.get("user");
-  let id = source_id;
-  if (
-    source_id &&
-    !(await c.env.DB.prepare(
-      "SELECT id FROM sources WHERE id=? AND user_id=? AND kind='file'",
-    )
-      .bind(source_id, user)
-      .first())
-  )
-    return c.json({ error: "Import source not found" }, 404);
-  if (!id) {
-    let events;
-    try {
-      events = parseCalendar(text);
-    } catch (error) {
-      return c.json(
-        { error: error instanceof Error ? error.message : "Import failed" },
-        400,
-      );
-    }
-    const uids = events.map((event) => event.external_id).sort();
-    const matches = (
-      await c.env.DB.prepare(
-        "SELECT s.id,s.kind,COUNT(*) AS matched FROM sources s JOIN items i ON i.source_id=s.id AND i.user_id=s.user_id WHERE s.user_id=? AND i.external_id IN (SELECT value FROM json_each(?)) GROUP BY s.id",
-      )
-        .bind(user, JSON.stringify(uids))
-        .all<{ id: string; kind: string; matched: number }>()
-    ).results;
-    if (
-      matches.some((s) => s.kind !== "file") ||
-      matches.length > 1 ||
-      (matches.length === 1 && matches[0].matched !== events.length)
-    )
-      return c.json(
-        {
-          error:
-            "These events overlap existing calendars. Update the existing file source or check its connected feed; no new import was created.",
-        },
-        409,
-      );
-    // Identical concurrent uploads share a source ID, so the source lock also protects first imports.
-    id =
-      matches[0]?.id ||
-      "ics-" + (await hash(JSON.stringify([user, uids.length ? uids : name])));
+  const input=manualImportInput.parse(await c.req.json());
+  const {text,name,source_id}=input, user=c.get("user");
+  const selection=await selectManualSource(c.env.DB,user,input);
+  if(selection.state==="missing")return c.json({error:"Import source not found"},404);
+  if(selection.state==="overlap")return c.json({error:overlapMessage},409);
+  if(selection.state==="invalid")return c.json({error:selection.message},400);
+  const id=selection.id;
+  if(!source_id){
     await c.env.DB.prepare(
       "INSERT INTO sources (id,user_id,name,kind,status) VALUES (?,?,?,'file','not_configured') ON CONFLICT(id) DO NOTHING",
     )

@@ -3,6 +3,7 @@ import {
   validateFeed,
   itemChangeKind,
 } from "../../packages/core/index";
+import { classifyCalendar, sourceLeaseCutoff } from "./calendar-import";
 import { crypt, hash } from "./security";
 export async function acquireSource(db: D1Database, user: string, id: string) {
   const result = await db
@@ -13,7 +14,7 @@ export async function acquireSource(db: D1Database, user: string, id: string) {
       new Date().toISOString(),
       id,
       user,
-      new Date(Date.now() - 120000).toISOString(),
+      sourceLeaseCutoff(),
     )
     .run();
   return result.meta.changes > 0;
@@ -25,31 +26,8 @@ export async function ingest(
   text: string,
 ) {
   const events = parseCalendar(text);
-  const overlap = await db
-    .prepare(
-      "SELECT id FROM items WHERE user_id=? AND source_id IS NOT NULL AND source_id!=? AND external_id IN (SELECT value FROM json_each(?)) LIMIT 1",
-    )
-    .bind(user, source, JSON.stringify(events.map((e) => e.external_id)))
-    .first();
-  if (overlap)
-    throw new Error(
-      "These events already belong to another calendar. Connect the feed by replacing its existing file source; no events were imported.",
-    );
+  const rows = await classifyCalendar(db, user, source, events);
   const now = new Date().toISOString();
-  const existing = (
-    await db
-      .prepare(
-        "SELECT id, external_id, content_hash,starts_at,all_day FROM items WHERE user_id=? AND source_id=?",
-      )
-      .bind(user, source)
-      .all<{
-        id: string;
-        external_id: string;
-        content_hash: string;
-        starts_at: string;
-        all_day: number;
-      }>()
-  ).results;
   const statements: D1PreparedStatement[] = [];
   const courses = new Map(
     (
@@ -60,7 +38,7 @@ export async function ingest(
     ).results.map((course) => [course.name.toLowerCase(), course.id]),
   );
   let changed = 0;
-  for (const e of events) {
+  for (const {event:e,old,digest,action} of rows) {
     let courseId: string | null = null;
     if (e.course_name) {
       const key = e.course_name.toLowerCase();
@@ -78,9 +56,7 @@ export async function ingest(
         courses.set(key, courseId);
       }
     }
-    const digest = await hash(JSON.stringify(e));
-    const old = existing.find((i) => i.external_id === e.external_id);
-    if (old?.content_hash === digest) {
+    if (old && action === "unchanged") {
       statements.push(
         db
           .prepare(

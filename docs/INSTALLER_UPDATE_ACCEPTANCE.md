@@ -84,3 +84,13 @@ The [offline rehearsal](../tests/manual/preflight-installed-fixture-update.ts) r
 ### Follow-up: verify course-term schema 0031
 
 The disposable-only installer rehearsals can select `exercise_term_label_migration` with data recovery (not the older 0029/0030 migration switch). Pin an exact 0030 A candidate and an exact 0031-or-later fixture B. Verify the original course is ungrouped on first B launch; set a known synthetic label explicitly through the packaged app, and verify only that course has the label in the retained B backup. A recovery still goes into a separate fresh profile and must not contain the new column or B-only data. Keep both retained backups unchanged. Local checkpoint tests do not certify actual installed packages; record the exact hosted run IDs separately after they pass.
+
+
+Both hosted rehearsals passed: [installed Ubuntu DEB](https://github.com/peteVo/unilens/actions/runs/48399427231) and [installed Windows per-user NSIS](https://github.com/peteVo/unilens/actions/runs/48399434340). A was the exact selected unsigned 0.2.0 candidate `956ef5995085023aa5f5eb911587c95c5b8702f5` from [48395148891](https://github.com/peteVo/unilens/actions/runs/48395148891). B was a separate unsigned, disposable fixture from [48398515801](https://github.com/peteVo/unilens/actions/runs/48398515801) at `e12cd3d3fadceb542d14ba306dadfccb8908090c`, with only the package version overridden to 0.2.1 for the rehearsal.
+
+| Fixture B | Independently verified installer SHA-256 |
+| --- | --- |
+| Debian x64 | `d30aba5dd946503f8f33d708be26d97455b8607ada2772cc49310b61086dc535` |
+| Windows NSIS x64 | `3968e884d83a3b0311788b45fceeb71dc1843588c84e5ea552edcd7120924dd4` |
+
+Both upgraded the existing synthetic account and course, verified the course started ungrouped, saved and backed up an explicit label only in B, and opened the same two-page 815-byte managed PDF before and after the upgrade. A was then downgraded or reinstalled and recovered into a separate fresh profile without opening B data. The original course ID and PDF were intact; the B-only course and 0031 column were absent, and both retained backup snapshots were unchanged. This is not a production release, trusted updater, physical-device run, or rollback of the upgraded profile itself.
