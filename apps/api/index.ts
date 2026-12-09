@@ -562,6 +562,30 @@ app.post("/api/courses/:id/archive", async (c) => {
   ).bind(Number(archived), new Date().toISOString(), id, c.get("user")).first<{ id:string; archived_at:string|null }>();
   return row ? c.json(row) : c.json({ error: "Course not found" }, 404);
 });
+// Explicit selections only. A stale, missing or differently owned course causes no writes.
+const archiveBatchInput = z.strictObject({
+  archived: z.boolean(),
+  selection: z.array(z.strictObject({ id: z.string().min(1).max(100), expectedArchivedAt: z.iso.datetime().nullable() })).min(1).max(20),
+}).refine(({ archived, selection }) => new Set(selection.map(row => row.id)).size === selection.length &&
+  selection.every(row => (row.expectedArchivedAt === null) === archived), "Invalid course selection");
+app.post("/api/courses/archive-batch", async (c) => {
+  const { archived, selection } = archiveBatchInput.parse(await c.req.json());
+  const owner = c.get("user"), selected = JSON.stringify(selection);
+  // The count and mutation happen in one SQLite statement, never in separate awaitable steps.
+  const next = archived ? new Date().toISOString() : null;
+  const changed = await c.env.DB.prepare(`WITH picked AS MATERIALIZED (
+    SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.expectedArchivedAt') AS previous FROM json_each(?)
+  ), ready AS MATERIALIZED (
+    SELECT COUNT(*) AS count FROM courses AS owned JOIN picked ON owned.id=picked.id AND owned.archived_at IS picked.previous
+      WHERE owned.user_id=?
+  )
+  UPDATE courses SET archived_at=? WHERE user_id=? AND id IN (SELECT id FROM picked)
+    AND (SELECT count FROM ready)=?
+  RETURNING id,archived_at`).bind(selected,owner,next,owner,selection.length).all<{ id: string; archived_at: string | null }>();
+  if (changed.results.length !== selection.length)
+    return c.json({ error: "The selected courses changed or are unavailable. Review the selection again." },409);
+  return c.json({ courses: changed.results });
+});
 app.delete("/api/courses/:id", async (c) => {
   const user = c.get("user");
   const courseId = c.req.param("id");
