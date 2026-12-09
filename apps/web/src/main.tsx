@@ -59,6 +59,7 @@ import { useReminders } from "./reminders";
 import { MaterialDates } from "./MaterialDates";
 import { DesktopDiagnostics, DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { DesktopModels } from "./DesktopModels";
+import { UniversityCalendars } from "./UniversityCalendars";
 import { DesktopCloud } from "./DesktopCloud";
 import type { LibraryCitation } from "./Library";
 import type { StudyDraft } from "./StudyEditor";
@@ -1413,6 +1414,7 @@ function App() {
                         {t.import}
                       </button>
                     </div>
+                    {email && <UniversityCalendars key={email} api={api} refreshWorkspace={load} />}
                     {data.sources.map((s) => (
                       <article
                         className="source-detail"
@@ -1441,15 +1443,13 @@ function App() {
                             <p className="warning-text">{tx(s.error)}</p>
                           )}
                         </div>
-                        {(s.kind === "feed" || (s.kind === "connector" && s.status === "connected")) && (
+                        {s.kind === "feed" && (
                           <button
                             className="secondary"
                             disabled={busy || isDemo}
                             onClick={() =>
                               act(
-                                () => api(s.kind === "connector"
-                                  ? "/connectors/" + s.id.slice("connector-ics-".length) + "/sync"
-                                  : "/sources/" + s.id + "/sync", "POST"),
+                                () => api("/sources/" + s.id + "/sync", "POST"),
                                 "Calendar checked",
                               )
                             }
@@ -1458,9 +1458,9 @@ function App() {
                             {tx("Check now")}
                           </button>
                         )}
-                        <button
+                        {s.kind !== "connector" && <button
                           className="text-button danger"
-                          disabled={busy || isDemo || (s.kind === "connector" && s.status !== "connected")}
+                          disabled={busy || isDemo}
                           onClick={() => {
                             if (
                               confirm(
@@ -1470,15 +1470,13 @@ function App() {
                               )
                             )
                               act(
-                                () => s.kind === "connector"
-                                  ? api("/connectors/" + s.id.slice("connector-ics-".length) + "/revoke", "POST")
-                                  : api("/sources/" + s.id, "DELETE"),
+                                () => api("/sources/" + s.id, "DELETE"),
                                 "Source disconnected",
                               );
                           }}
                         >
                           {tx("Disconnect")}
-                        </button>
+                        </button>}
                       </article>
                     ))}
                   </>

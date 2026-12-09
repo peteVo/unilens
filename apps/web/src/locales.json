@@ -4485,5 +4485,97 @@
   "Local Ollama with cloud features disabled is not responding.": {
     "de": "Lokales Ollama ohne Cloud-Funktionen antwortet nicht.",
     "vi": "Ollama cục bộ ở chế độ tắt đám mây không phản hồi."
+  },
+  "University calendar connections": {
+    "de": "Universitätskalender-Verbindungen",
+    "vi": "Kết nối lịch trường đại học"
+  },
+  "Read-only access covers published events, not submissions, grades, or course files.": {
+    "de": "Der Lesezugriff umfasst veröffentlichte Termine, keine Abgaben, Noten oder Kursdateien.",
+    "vi": "Quyền chỉ đọc chỉ áp dụng cho sự kiện đã công bố, không gồm bài nộp, điểm hay tệp khóa học."
+  },
+  "Could not load calendar connections.": {
+    "de": "Kalenderverbindungen konnten nicht geladen werden.",
+    "vi": "Không thể tải kết nối lịch."
+  },
+  "Add a university calendar": {
+    "de": "Universitätskalender hinzufügen",
+    "vi": "Thêm lịch trường đại học"
+  },
+  "Institution": {
+    "de": "Hochschule",
+    "vi": "Cơ sở đào tạo"
+  },
+  "Other university": {
+    "de": "Andere Hochschule",
+    "vi": "Trường đại học khác"
+  },
+  "Calendar name": {
+    "de": "Kalendername",
+    "vi": "Tên lịch"
+  },
+  "Private HTTPS calendar URL": {
+    "de": "Private HTTPS-Kalenderadresse",
+    "vi": "URL HTTPS riêng tư của lịch"
+  },
+  "The URL is stored encrypted and will not be shown again.": {
+    "de": "Die Adresse wird verschlüsselt gespeichert und nicht erneut angezeigt.",
+    "vi": "URL được lưu dưới dạng mã hóa và sẽ không hiển thị lại."
+  },
+  "Allow UniLens to read and import this calendar.": {
+    "de": "UniLens darf diesen Kalender lesen und importieren.",
+    "vi": "Cho phép UniLens đọc và nhập lịch này."
+  },
+  "Save calendar connection": {
+    "de": "Kalenderverbindung speichern",
+    "vi": "Lưu kết nối lịch"
+  },
+  "University calendar sync is disabled in this workspace. You can still import a calendar file.": {
+    "de": "Die Synchronisierung von Universitätskalendern ist hier deaktiviert. Du kannst weiterhin eine Kalenderdatei importieren.",
+    "vi": "Đồng bộ lịch trường đại học đang tắt trong không gian này. Bạn vẫn có thể nhập tệp lịch."
+  },
+  "The calendar request failed. Check your connection or settings and try again.": {
+    "de": "Die Kalenderanfrage ist fehlgeschlagen. Prüfe Verbindung oder Einstellungen und versuche es erneut.",
+    "vi": "Yêu cầu lịch không thành công. Hãy kiểm tra kết nối hoặc cài đặt rồi thử lại."
+  },
+  "The request succeeded, but the workspace could not refresh. Reload to see the latest records.": {
+    "de": "Die Anfrage war erfolgreich, aber der Arbeitsbereich konnte nicht aktualisiert werden. Lade die Seite neu.",
+    "vi": "Yêu cầu thành công nhưng không thể làm mới không gian làm việc. Hãy tải lại để xem dữ liệu mới."
+  },
+  "Calendar saved. Choose Sync calendar to import events.": {
+    "de": "Kalender gespeichert. Wähle „Kalender synchronisieren“, um Termine zu importieren.",
+    "vi": "Đã lưu lịch. Chọn Đồng bộ lịch để nhập sự kiện."
+  },
+  "Calendar synced. Events already managed by another source were skipped.": {
+    "de": "Kalender synchronisiert. Termine aus anderen Quellen wurden übersprungen.",
+    "vi": "Đã đồng bộ lịch. Đã bỏ qua sự kiện do nguồn khác quản lý."
+  },
+  "Calendar synced. Only published events were checked.": {
+    "de": "Kalender synchronisiert. Nur veröffentlichte Termine wurden geprüft.",
+    "vi": "Đã đồng bộ lịch. Chỉ kiểm tra sự kiện đã công bố."
+  },
+  "Calendar connection revoked": {
+    "de": "Kalenderverbindung widerrufen",
+    "vi": "Đã thu hồi kết nối lịch"
+  },
+  "Calendar check failed. Earlier imports are retained.": {
+    "de": "Kalenderprüfung fehlgeschlagen. Frühere Importe bleiben erhalten.",
+    "vi": "Kiểm tra lịch không thành công. Dữ liệu nhập trước đó vẫn được giữ."
+  },
+  "Never synced": {
+    "de": "Noch nie synchronisiert",
+    "vi": "Chưa từng đồng bộ"
+  },
+  "Calendar information may be outdated.": {
+    "de": "Die Kalenderdaten sind möglicherweise veraltet.",
+    "vi": "Thông tin lịch có thể đã cũ."
+  },
+  "Sync calendar": {
+    "de": "Kalender synchronisieren",
+    "vi": "Đồng bộ lịch"
+  },
+  "Remove revoked connection": {
+    "de": "Widerrufene Verbindung entfernen",
+    "vi": "Xóa kết nối đã thu hồi"
   }
 }

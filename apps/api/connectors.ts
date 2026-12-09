@@ -110,6 +110,8 @@ export const universityConnectors = new Hono<ConnectorsEnv>();
 universityConnectors.get("/institutions", (c) =>
   c.json({
     institutions: supportedInstitutions,
+    sync_available: Boolean(c.env.CONNECTOR_FETCH || c.env.ENABLE_LIVE_CONNECTORS === "1")
+      && Boolean(c.env.FEED_SECRET && c.env.FEED_SECRET.length >= 32),
     authorization_gate:
       "Live university access is disabled by default and requires explicit owner authorization (ENABLE_LIVE_CONNECTORS=1) and user consent. UniLens never bypasses SSO, scrapes private portals, or submits coursework.",
   }),

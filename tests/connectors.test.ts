@@ -125,6 +125,7 @@ describe("M23 university integration framework", () => {
       const instData = (await instRes.json()) as { institutions: { id: string }[]; authorization_gate: string };
       expect(instData.institutions.some((i) => i.id === "rwth-aachen")).toBe(true);
       expect(instData.authorization_gate).toContain("never bypasses SSO");
+      expect(instData).toMatchObject({ sync_available: false });
 
       // Create consented Moodle API connector
       const createdRes = await gatedApi.fetch("/api/connectors", {
@@ -162,6 +163,8 @@ describe("M23 university integration framework", () => {
 
       // Synthetic connector sync succeeds cleanly using POST body (not URL query) and marks partial coverage
       const synthApi = createConnectorApp(db, { fetcher: syntheticFetcher });
+      expect(await (await synthApi.fetch("/api/connectors/institutions")).json())
+        .toMatchObject({ sync_available: true });
       const syncRes = await synthApi.fetch(`/api/connectors/${created.id}/sync`, { method: "POST" });
       expect(syncRes.status).toBe(200);
       const synced = (await syncRes.json()) as {

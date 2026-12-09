@@ -444,3 +444,16 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Synthetic connector API coverage verifies creation, workspace item provenance, repeat sync, overlap handling and revocation during fetch. Manual resync and revoke are wired into the Sources view for an existing imported connector.
 - On omarchy (Node 26.13.1, pnpm 11.25.0), `pnpm build` passed and `pnpm test` reported 219 passed, 1 skipped across 37 files; `git diff --check` passed. Hosted Windows/Linux checks, a complete graphical workflow, packaged binaries and live services are not represented by these results.
 - D008 remains open for course/Moodle mapping, graphical setup and first sync, and outstanding network/security verification. D009 is unchanged.
+
+### Next development queue — M32 through M35
+
+1. **M32 calendar setup:** Add a Sources panel that displays sync policy, saves only with consent, and supports first sync, retry, and revocation without re-displaying a private URL. Verify default-disabled behavior, account scoping, and graphical state changes on synthetic data.
+2. **M32 coursework:** Define stable institution/course/assignment identities and additive, tenant-scoped mapping into existing records. Start with synthetic upstream fixtures and safe partial/failure behavior; leave live fetch and private transport gated until reviewed.
+3. **M32 device access / M33 recovery:** Inventory unclosed transport, trust and rollback gates. Implement reversible local/synthetic slices first; do not expose the internal desktop server or weaken signing.
+4. **M34–M35:** Verify supported packaged workflows and record what the evidence does not establish. Keep owner-only decisions in HANDOFF.md rather than pausing unrelated work.
+
+### 2026-12-09 — M32 university calendar setup slice
+
+- Sources offers consent, creation, first sync, retry, and revoke. The default-disabled UI leaves calendar-file import available. The private URL is not displayed on saved records.
+- `pnpm build`, `pnpm test` (219 passed, 1 skipped), and the targeted Chromium run of `tests/e2e/university-calendars.spec.ts` (2 passed) on omarchy. Browser requests used synthetic fixtures; the separate API tests ran on native SQLite. The prior import commit passed [Checks #112](https://github.com/peteVo/unilens/actions/runs/48300404455). Live services, packaged desktop and the setup commit’s hosted jobs are separate.
+- Parked owner-only decisions in HANDOFF.md. Continue with fixture-backed Moodle import and private device access without enabling live access.

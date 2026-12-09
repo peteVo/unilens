@@ -20,6 +20,10 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORC
 
 The first M32 slice imports ICS events into workspace items with a dedicated source, stable identity, cross-source deduplication and consent checks at commit time. Sources can resync or revoke after initial API sync; revocation preserves prior records. On omarchy, Node 26.13.1 and pnpm 11.25.0: `pnpm build` passed, `pnpm test` passed (219 passed, 1 skipped, 37 files). Exact-commit hosted CI and graphical first-sync are not yet verified. Next: finish connector setup UI, course mapping and Moodle ingestion using synthetic data, then private device access.
 
+### M32 calendar setup checkpoint (2026-12-09)
+
+Sources now has a consent-gated university calendar form, first sync, retry, and disconnect. Disabled environments explain the policy and still support file import. On omarchy, `pnpm build` and `pnpm test` passed (219 passed, 1 skipped); the two Chromium browser tests passed with a synthetic API. This is not a live upstream, packaged desktop, or physical-device result. Prior import commit `7c0427d` passed [Windows and Ubuntu Checks #112](https://github.com/peteVo/unilens/actions/runs/48300404455); setup commit CI is separate. Next: derive stable Moodle course/event/assignment mapping and build fixture-backed import without enabling live access.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
@@ -37,6 +41,12 @@ The first M32 slice imports ICS events into workspace items with a dedicated sou
 | M33–M35 | Trusted updates/recovery, usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
 
 Prior local report (ThinkPad): 217 passed/1 skip (37 files), native parity 68/68, native desktop 8/8, strict TypeScript/Vite/API bundle passed; those local results do not override the hosted regressions. M15 old ignored artifacts at apps/desktop/release/phase2-alpha-699fa3c/ are not proof for current code. Latest entry JS reported 264.28 kB / 79.80 kB gzip, not full installed size/RAM.
+
+## Owner decisions to batch later
+
+- **License and publication:** Choose a root license and separately approve any public release or store submission.
+- **Trust and device verification:** Decide on production signing/key custody and arrange clean Windows/Linux installs and a physical phone pairing check. Continue synthetic tests without waiting.
+- **Real integrations and audit:** Authorize any live university test, private material, paid inference, or independent external audit separately. Keep live access off by default and use synthetic or public fixtures meanwhile.
 
 ## Outstanding owner/external gates
 
