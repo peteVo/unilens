@@ -48,6 +48,9 @@ for (const language of ["en","de","vi"] as const) test(`unverified first-run imp
   await expect.poll(()=>imports).toBe(2); await expect(choose).toBeEnabled();
   await expect(setup.getByRole("alert")).toHaveText(t("This backup could not be verified and opened."));
   await page.keyboard.press("Space"); await expect.poll(()=>imports).toBe(3);
+  // The host callback count advances before the renderer receives cancellation.
+  // Wait for the import to settle, not just for the alert to clear at start.
+  await expect(choose).toBeEnabled();
   await expect(setup.getByRole("alert")).toHaveCount(0); await expect(choose).toBeFocused();
   await page.keyboard.press("Enter"); await expect(setup.getByRole("alert")).toHaveText(t("Another backup import is in progress. Try again when it finishes."));
   await page.keyboard.press("Enter"); await expect(restart).toBeFocused();
