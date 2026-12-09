@@ -4681,5 +4681,105 @@
   "University sync is disabled in this workspace. You can still import a calendar file.": {
     "de": "Die Synchronisierung mit der Hochschule ist hier deaktiviert. Du kannst weiterhin eine Kalenderdatei importieren.",
     "vi": "Đồng bộ với trường đại học đang tắt trong không gian này. Bạn vẫn có thể nhập tệp lịch."
+  },
+  "Paired devices": {
+    "de": "Gekoppelte Geräte",
+    "vi": "Thiết bị đã ghép nối"
+  },
+  "Paired devices have read-only workspace access. Adding a device does not turn on private networking.": {
+    "de": "Gekoppelte Geräte haben nur Lesezugriff. Das Hinzufügen schaltet das private Netzwerk nicht ein.",
+    "vi": "Thiết bị ghép nối chỉ được đọc không gian làm việc. Thêm thiết bị không bật mạng riêng."
+  },
+  "Could not load paired devices.": {
+    "de": "Gekoppelte Geräte konnten nicht geladen werden.",
+    "vi": "Không thể tải thiết bị đã ghép nối."
+  },
+  "Private device sync is off in this workspace. You can still revoke previously paired devices.": {
+    "de": "Die private Gerätesynchronisierung ist hier aus. Du kannst früher gekoppelten Geräten weiterhin den Zugriff entziehen.",
+    "vi": "Đồng bộ thiết bị riêng tư đang tắt. Bạn vẫn có thể thu hồi quyền của các thiết bị đã ghép nối."
+  },
+  "Pair another device": {
+    "de": "Weiteres Gerät koppeln",
+    "vi": "Ghép nối thiết bị khác"
+  },
+  "Device name": {
+    "de": "Gerätename",
+    "vi": "Tên thiết bị"
+  },
+  "Device permissions": {
+    "de": "Geräteberechtigungen",
+    "vi": "Quyền của thiết bị"
+  },
+  "Read-only workspace": {
+    "de": "Arbeitsbereich nur lesen",
+    "vi": "Chỉ đọc không gian làm việc"
+  },
+  "Read-only workspace and deadline alerts": {
+    "de": "Arbeitsbereich nur lesen und Fristerinnerungen",
+    "vi": "Chỉ đọc không gian làm việc và nhận nhắc hạn"
+  },
+  "Expires after (days)": {
+    "de": "Läuft ab nach (Tagen)",
+    "vi": "Hết hạn sau (ngày)"
+  },
+  "Create pairing token": {
+    "de": "Kopplungstoken erstellen",
+    "vi": "Tạo mã ghép nối"
+  },
+  "Your pairing token": {
+    "de": "Dein Kopplungstoken",
+    "vi": "Mã ghép nối của bạn"
+  },
+  "Save it only on the device you are pairing. It will not be shown again after you dismiss it or leave this page.": {
+    "de": "Speichere es nur auf dem Gerät, das du koppelst. Nach dem Schließen oder Verlassen der Seite wird es nicht erneut angezeigt.",
+    "vi": "Chỉ lưu mã trên thiết bị đang ghép nối. Sau khi đóng hoặc rời trang, mã sẽ không hiển thị lại."
+  },
+  "Pairing token": {
+    "de": "Kopplungstoken",
+    "vi": "Mã ghép nối"
+  },
+  "Copy pairing token": {
+    "de": "Kopplungstoken kopieren",
+    "vi": "Sao chép mã ghép nối"
+  },
+  "Pairing token copied.": {
+    "de": "Kopplungstoken kopiert.",
+    "vi": "Đã sao chép mã ghép nối."
+  },
+  "Could not copy the token. Select and copy it manually.": {
+    "de": "Das Token konnte nicht kopiert werden. Markiere und kopiere es manuell.",
+    "vi": "Không thể sao chép mã. Hãy chọn và sao chép thủ công."
+  },
+  "Dismiss pairing token": {
+    "de": "Kopplungstoken schließen",
+    "vi": "Đóng mã ghép nối"
+  },
+  "The device request failed. Check your connection and try again.": {
+    "de": "Die Geräteanfrage ist fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "vi": "Yêu cầu thiết bị không thành công. Hãy kiểm tra kết nối rồi thử lại."
+  },
+  "Device revoked": {
+    "de": "Gerätezugriff widerrufen",
+    "vi": "Đã thu hồi quyền thiết bị"
+  },
+  "Device active": {
+    "de": "Gerät aktiv",
+    "vi": "Thiết bị đang hoạt động"
+  },
+  "Device expired": {
+    "de": "Gerätezugriff abgelaufen",
+    "vi": "Quyền thiết bị đã hết hạn"
+  },
+  "Expires {0}": {
+    "de": "Läuft am {0} ab",
+    "vi": "Hết hạn ngày {0}"
+  },
+  "Revoke access for this device?": {
+    "de": "Zugriff für dieses Gerät widerrufen?",
+    "vi": "Thu hồi quyền truy cập của thiết bị này?"
+  },
+  "Revoke device": {
+    "de": "Gerätezugriff widerrufen",
+    "vi": "Thu hồi quyền thiết bị"
   }
 }

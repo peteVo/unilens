@@ -148,6 +148,12 @@ describe("M24 optional private cross-device access", () => {
       expect(prof.authoritative).toBe("local_desktop");
       expect((await call("/api/device-sync", { headers: { Authorization: "Bearer uld_fake" } }, false)).status).toBe(503);
 
+      expect((await call("/api/devices/pair", {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ device_name: "Synthetic disabled", scope: "read_only", ttl_days: 30 }),
+      })).status).toBe(503);
+
       // Pin server clock to daytime 2026-11-10T13:00:00.000Z (14:00 Berlin) for deterministic sync
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-11-10T13:00:00.000Z"));

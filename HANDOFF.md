@@ -48,6 +48,10 @@ The optional read-only device endpoint now supports `after=0` and per-workspace 
 
 Authenticated `/api/device-sync/snapshot` now pages courses and items separately by stable ID, up to 100 rows per page. Synthetic tests page through 204 courses and 509 items, validate tenant isolation and revocation, and check disabled/cookie-only rejection. On omarchy, the build, 220 unit tests (1 skipped), 8 native desktop contract tests and the local D1 migration chain passed. The previous graphical Moodle setup commit `e35db14` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48318338054), including both browser suites. No networking was enabled and there is no phone client yet. Next: pairing controls and a synthetic phone client that keeps read-only device credentials out of persistent storage.
 
+### M32 paired-device settings checkpoint (2026-12-09)
+
+Settings → Paired devices lists and revokes devices even while sync is off, and issues time-limited, read-only tokens only if private sync was already enabled. The token is shown once in memory and cleared when dismissed or leaving Settings. The server now blocks token issuance with sync disabled. On omarchy, the build, 220 unit tests (1 skipped) and 2 synthetic Chromium pairing scenarios passed. The earlier device change commit `cf10edf` passed [Windows/Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48318881917), including both browser suites. Next: a synthetic same-origin read-only phone view with in-memory token and bounded snapshot paging; private TLS transport, physical pairing and release remain separate gates.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

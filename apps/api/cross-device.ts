@@ -101,6 +101,9 @@ deviceManagement.get("/", async (c) => {
 });
 
 deviceManagement.post("/pair", async (c) => {
+  if (c.env.PRIVATE_SYNC_ENABLED !== "1") {
+    return c.json({ error: "Private cross-device sync is disabled." }, 503);
+  }
   const input = pairDeviceInput.parse(await c.req.json());
   const user = c.get("user");
   const db = c.env.DB;

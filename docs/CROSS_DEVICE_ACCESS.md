@@ -10,7 +10,7 @@ UniLens is **local-first with the desktop workspace as the single authoritative 
 
 ## Per-Device Pairing & Revocation
 
-1. On the authoritative desktop session, `POST /api/devices/pair` issues a random 256-bit `uld_...` bearer token shown **once** (`Cache-Control: no-store`).
+1. On the authoritative desktop session, **Settings → Paired devices** lists and revokes devices. If private sync is already enabled, it can also create a time-limited, read-only token. `POST /api/devices/pair` rejects issuance when sync is disabled and otherwise returns a random 256-bit `uld_...` bearer token once (`Cache-Control: no-store`). The screen keeps it only until the user dismisses it or leaves; it does not persist the token in browser storage.
 2. SQLite stores only the SHA-256 `token_hash` in `paired_devices` (max 10 active devices per account, TTL 1–90 days).
 3. `POST /api/devices/:id/revoke` immediately invalidates a single lost or retired device without interrupting other paired devices or primary sessions; `POST /api/devices/revoke-all` revokes all devices immediately.
 4. Read-only MCP Bearer tokens cannot manage or pair devices (`403`).

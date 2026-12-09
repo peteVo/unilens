@@ -59,6 +59,7 @@ import { useReminders } from "./reminders";
 import { MaterialDates } from "./MaterialDates";
 import { DesktopDiagnostics, DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { DesktopModels } from "./DesktopModels";
+import { PrivateDevices } from "./PrivateDevices";
 import { UniversityCalendars } from "./UniversityCalendars";
 import { DesktopCloud } from "./DesktopCloud";
 import type { LibraryCitation } from "./Library";
@@ -1575,6 +1576,7 @@ function App() {
                         </select>
                       </label>
                       {!isDemo && <Recovery />}
+                      {!isDemo && <PrivateDevices key={email} api={api} />}
                       {!isDemo &&
                         ["127.0.0.1", "localhost", "[::1]"].includes(
                           location.hostname,

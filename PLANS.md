@@ -493,3 +493,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Added bounded, account-scoped keyset paging using immutable IDs and matching indexes. Kept the optional device sync flag off and existing endpoint contracts unchanged.
 - On omarchy: build, full unit tests (220 passed, 1 skipped), native desktop contract checks (8 passed) and temporary local D1 migrations passed; fixture covers 204 courses and 509 items with a second tenant. [Moodle setup CI](https://github.com/peteVo/unilens/actions/runs/48318338054) passed on Windows and Ubuntu, including both browser suites.
 - Next: graphical pairing and a synthetic phone view, then a reviewed private transport that never exposes the desktop gateway. Physical phone and live network tests remain separate owner gates.
+
+### 2026-12-09 — M32 paired-device settings slice
+
+- Added gated graphical pairing, one-time token display/copy, expiration/scope controls, and independent revocation while sync is off. No network exposure changed.
+- Omarchy: `pnpm build`, `pnpm test` (220 passed, 1 skipped) and Chromium `tests/e2e/private-devices.spec.ts` (2 passed). Browser requests and tokens were synthetic. Earlier change-paging commit `cf10edf` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48318881917), including browser regression and isolated registration/recovery.
+- Next: a same-origin phone view using a session-only credential in memory and scoped read-only snapshot/change API; add synthetic client coverage and keep private transport off until the boundary is verified.
