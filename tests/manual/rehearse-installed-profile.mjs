@@ -5,6 +5,7 @@
 // Recovery variant: append --with-recovery to BOTH commands. Then, only after A is reinstalled:
 // node tests/manual/rehearse-installed-profile.mjs --disposable-guest restore-a ABSOLUTE_INSTALLED_EXE RUN_ID
 // Optional PDF variant: append --with-managed-pdf after the other flags in all three phases.
+// Actual migration variant: append --with-migration-proof last; only for pinned A/B builds with known different schema.
 // Never upload the synthetic profile, checkpoints or secrets. Only the small JSON results are evidence.
 // Never supply a profile path. Discard the guest afterwards; no recursive cleanup or installer runs here.
 import assert from "node:assert/strict";
@@ -44,10 +45,10 @@ async function checkTree(profile) {
 
 async function readLedger(file) {
   const stat = await lstat(file);
-  assert(stat.isFile() && stat.nlink === 1 && stat.size > 0 && stat.size <= 1024);
+  assert(stat.isFile() && stat.nlink === 1 && stat.size > 0 && stat.size <= 2048);
   const handle = await open(file, "r");
   try {
-    const buffer = Buffer.alloc(1025);
+    const buffer = Buffer.alloc(2049);
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     assert.equal(bytesRead, stat.size);
     return JSON.parse(buffer.subarray(0, bytesRead).toString("utf8"));
@@ -94,7 +95,7 @@ async function readOnlyManagedPdf(directory, pdf) {
   return data;
 }
 
-export async function inspectCheckpoint(directory, email, expectedCourses, pdf) {
+export async function inspectCheckpoint(directory, email, expectedCourses, pdf, migration = "not-checked") {
   await directoryId(directory);
   assert.deepEqual((await readdir(directory)).sort(), (pdf ? [...Object.keys(limits), "files"] : Object.keys(limits)).sort());
   const fingerprints = {};
@@ -117,6 +118,21 @@ export async function inspectCheckpoint(directory, email, expectedCourses, pdf) 
     const uri = pathToFileURL(path.join(directory, "workspace.sqlite"));
     uri.search = "?mode=ro&immutable=1";
     check.prepare("ATTACH DATABASE ? AS held").run(uri.href);
+    if (migration !== "not-checked") {
+      assert(migration === "original-schema" || migration === "migrated-schema");
+      const newer = migration === "migrated-schema";
+      const names = ["0029_desktop_reminder_receipts.sql", "0030_course_archive.sql"];
+      const applied = check.prepare("SELECT name FROM held.d1_migrations WHERE name IN (?,?) ORDER BY name").all(...names);
+      assert.deepEqual(applied.map(r => r.name), newer ? names : []);
+      const archiveField = check.prepare("PRAGMA held.table_info(courses)").all().find(r => r.name === "archived_at");
+      const receiptTable = check.prepare("SELECT name FROM held.sqlite_schema WHERE type='table' AND name='desktop_reminder_receipts'").get();
+      assert.equal(Boolean(archiveField), newer);
+      assert.equal(Boolean(receiptTable), newer);
+      if (newer) {
+        assert.equal(check.prepare("SELECT count(*) AS n FROM held.courses WHERE archived_at IS NOT NULL").get().n, 0);
+        assert.equal(check.prepare("SELECT count(*) AS n FROM held.desktop_reminder_receipts").get().n, 0);
+      }
+    }
     const users = check.prepare("SELECT email FROM held.users LIMIT 2").all();
     assert.deepEqual(users.map(u => u.email), [email]);
     const courses = check.prepare("SELECT c.id,c.name,u.email FROM held.courses c LEFT JOIN held.users u ON u.id=c.user_id ORDER BY c.id LIMIT 3").all();
@@ -136,7 +152,7 @@ export async function inspectCheckpoint(directory, email, expectedCourses, pdf) 
   return fingerprints;
 }
 
-export async function holdCheckpoint(profile, iso, destination, email, courses, pdf) {
+export async function holdCheckpoint(profile, iso, destination, email, courses, pdf, migration) {
   assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso));
   const backups = path.join(profile, "backups"), source = path.join(backups, iso.replaceAll(":", "-"));
   await directoryId(backups); await directoryId(source);
@@ -149,10 +165,12 @@ export async function holdCheckpoint(profile, iso, destination, email, courses, 
     await mkdir(files, { mode: 0o700 }); await mkdir(shard, { mode: 0o700 });
     await writeFile(path.join(shard, pdf.sha256 + ".pdf"), data, { flag: "wx", mode: 0o600 });
   }
-  return inspectCheckpoint(destination, email, courses, pdf);
+  return inspectCheckpoint(destination, email, courses, pdf, migration);
 }
 
 async function run(args) {
+  const migrationProof = args.at(-1) === "--with-migration-proof";
+  if (migrationProof) args = args.slice(0, -1);
   const managedPdf = args.at(-1) === "--with-managed-pdf";
   if (managedPdf) args = args.slice(0, -1);
   const recovery = args.at(-1) === "--with-recovery";
@@ -160,7 +178,8 @@ async function run(args) {
   const [consent, phase, exe, priorId] = args;
   const restore = phase === "restore-a";
   const seed = phase === "seed-a";
-  assert(!managedPdf || recovery || restore);
+  assert(!(managedPdf || migrationProof) || recovery || restore);
+  const schemaA = migrationProof ? "original-schema" : undefined, schemaB = migrationProof ? "migrated-schema" : undefined;
   assert(consent === "--disposable-guest" && (seed ? args.length === 3 : (phase === "verify-b" || (restore && !recovery)) && args.length === 4 && uuid.test(priorId)));
   assert(["linux", "win32"].includes(process.platform) && process.arch === "x64");
   assert(!process.getuid || process.getuid() !== 0);
@@ -201,16 +220,18 @@ async function run(args) {
     assert(before.version === "0.2.0" && uuid.test(before.courseId));
     if (restore || recovery) {
       assert.equal(Boolean(before.pdf), managedPdf);
-      assert.deepEqual(await inspectCheckpoint(checkpointA, email, [{ id: before.courseId, name: course }], before.pdf), before.backup);
+      assert.equal(Boolean(before.schema), migrationProof);
+      assert.deepEqual(await inspectCheckpoint(checkpointA, email, [{ id: before.courseId, name: course }], before.pdf, schemaA), before.backup);
     }
     if (restore) {
       after = await readLedger(bLedger);
       assert.deepEqual(after.ownership, ownership);
       assert.deepEqual(after.pdf, before.pdf);
+      assert.equal(after.schema, schemaB);
       assert(after.version === "0.2.1" && after.courseId === before.courseId && uuid.test(after.bOnlyCourseId) && after.bOnlyCourseId !== before.courseId);
       assert.deepEqual(await inspectCheckpoint(checkpointB, email, [
         { id: before.courseId, name: course }, { id: after.bOnlyCourseId, name: bCourse },
-      ], after.pdf), after.backup);
+      ], after.pdf, schemaB), after.backup);
     } else await checkTree(profile);
     // Single attempt. A failed/interrupted B run is not silently retried on mutated data.
     await writeFile(path.join(root, restore ? "restore-started" : "verify-started"), format, { flag: "wx", mode: 0o600 });
@@ -402,16 +423,18 @@ async function run(args) {
   stage = "retaining and verifying fixture recovery evidence";
   const courses = [{ name: course, id: courseId }];
   if (bOnlyCourseId) courses.push({ name: bCourse, id: bOnlyCourseId });
-  const backup = recovery ? await holdCheckpoint(profile, backupTime, seed ? checkpointA : checkpointB, email, courses, pdf) : undefined;
-  if (seed || recovery) await writeFile(seed ? ledger : bLedger, JSON.stringify({ ownership, version, courseId, bOnlyCourseId, backup, pdf }), { flag: "wx", mode: 0o600 });
+  const schema = seed || restore ? schemaA : schemaB;
+  const backup = recovery ? await holdCheckpoint(profile, backupTime, seed ? checkpointA : checkpointB, email, courses, pdf, schema) : undefined;
+  if (seed || recovery) await writeFile(seed ? ledger : bLedger, JSON.stringify({ ownership, version, courseId, bOnlyCourseId, backup, pdf, schema }), { flag: "wx", mode: 0o600 });
   if (restore) {
     // Re-check the retained evidence after GUI recovery; never open A on the B profile.
-    assert.deepEqual(await inspectCheckpoint(checkpointA, email, courses, pdf), before.backup);
-    assert.deepEqual(await inspectCheckpoint(checkpointB, email, [...courses, { id: after.bOnlyCourseId, name: bCourse }], pdf), after.backup);
+    assert.deepEqual(await inspectCheckpoint(checkpointA, email, courses, pdf, schemaA), before.backup);
+    assert.deepEqual(await inspectCheckpoint(checkpointB, email, [...courses, { id: after.bOnlyCourseId, name: bCourse }], pdf, schemaB), after.backup);
   }
   return { phase, version, runId, courseId,
     result: seed ? "synthetic-profile-seeded" : restore ? "a-checkpoint-restored-on-fresh-profile" : "same-synthetic-course-visible",
     ...(managedPdf ? { managedPdfVerified: true } : {}),
+    ...(migrationProof ? { verifiedSchema: schema } : {}),
     ...(recovery ? { checkpoint: seed ? "a-only" : "a-plus-b", bOnlyCourseId } : {}),
     ...(restore ? { bOnlyCourseId: after.bOnlyCourseId, bOnlyAbsent: true, retainedCheckpointsUnchanged: true } : {}),
     scope: "Synthetic packaged app/profile observation; not OS inventory, whole-profile rollback or real-user recovery." };

@@ -1,7 +1,7 @@
 // node --import tsx --test tests/manual/installed-profile-checkpoint.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { openD1Database } from "../../apps/desktop/d1-adapter.mjs";
@@ -77,4 +77,38 @@ test("retains the single pinned managed PDF with its course and rejects modified
       await assert.rejects(inspectCheckpoint(held,email,expectedCourse,pdf));
     } finally { db.close(); }
   } finally { await rm(root,{recursive:true,force:true}); }
+});
+
+test("proves the same fixture database upgraded from original to the two new migrations", async () => {
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), "unilens-schema-checkpoints-"));
+  const profile = path.join(root, "profile"), backupRoot = path.join(profile, "backups");
+  const originalMigrations = path.join(root, "original-migrations"), latest = path.resolve("migrations");
+  const dirA = path.join(root, "held-a"), dirB = path.join(root, "held-b"), file = path.join(profile, "fixture.db");
+  const timeA = "2026-01-01T10:00:00.000Z", timeB = "2026-01-01T10:10:00.000Z";
+  const email = "schema-check@example.test", courses = [{ id: "c1", name: "Existing course" }];
+  const secrets = { SESSION_SECRET: "synthetic-session-only-".repeat(2), FEED_SECRET: "synthetic-feed-only-".repeat(2) };
+  let db;
+  try {
+    await mkdir(profile, {mode:0o700}); await mkdir(originalMigrations, {mode:0o700});
+    const oldFiles = (await readdir(latest)).filter(name => name.endsWith(".sql") && name < "0029");
+    assert(oldFiles.length > 0);
+    for (const name of oldFiles) await copyFile(path.join(latest,name),path.join(originalMigrations,name));
+    db = openD1Database(file,{migrationsDir:originalMigrations});
+    await db.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES ('u1',?,'fixture','fixture',?)").bind(email,timeA).run();
+    await db.prepare("INSERT INTO courses(id,user_id,name,code,color) VALUES ('c1','u1','Existing course','QA','sage')").run();
+    await createBackup(file,backupRoot,secrets,new Date(timeA));
+    const original = await holdCheckpoint(profile,timeA,dirA,email,courses,undefined,"original-schema");
+    db.close(); db = undefined;
+    db = openD1Database(file,{migrationsDir:latest});
+    await createBackup(file,backupRoot,secrets,new Date(timeB));
+    const migrated = await holdCheckpoint(profile,timeB,dirB,email,courses,undefined,"migrated-schema");
+    assert.notEqual(original["workspace.sqlite"],migrated["workspace.sqlite"]);
+    assert.deepEqual(await inspectCheckpoint(dirA,email,courses,undefined,"original-schema"),original);
+    assert.deepEqual(await inspectCheckpoint(dirB,email,courses,undefined,"migrated-schema"),migrated);
+    await assert.rejects(inspectCheckpoint(dirA,email,courses,undefined,"migrated-schema"));
+    await assert.rejects(inspectCheckpoint(dirB,email,courses,undefined,"original-schema"));
+  } finally {
+    db?.close();
+    await rm(root,{recursive:true,force:true});
+  }
 });
