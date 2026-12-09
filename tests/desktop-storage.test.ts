@@ -72,7 +72,9 @@ async function backupFixture(file: string, root: string) {
   return path.join(root, (await readdir(root))[0]);
 }
 
-test("imports a verified legacy backup into a new desktop workspace and preserves evidence and keys", async () => {
+// This performs a filesystem backup plus two full import attempts. Allow slower
+// shared Windows disks without increasing any production or suite-wide timeout.
+test("imports a verified legacy backup into a new desktop workspace and preserves evidence and keys", { timeout: 20_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-storage-"));
   try {
     const { file, pdf } = await legacyFixture(root);
