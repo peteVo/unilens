@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -55,12 +55,13 @@ jobs:
             done
           fi
           sudo apt-get remove -y unilens-desktop
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          # Preserve the hosted kernel's namespace policy. Test the extracted payload
+          # through its bundled sandbox rather than toggling a host-wide setting.
           (cd "$scratch/appimage" && "$candidate/UniLens-$version.AppImage" --appimage-extract >/dev/null)
-          if [ -f "$scratch/appimage/squashfs-root/chrome-sandbox" ]; then
-            sudo chown root:root "$scratch/appimage/squashfs-root/chrome-sandbox"
-            sudo chmod 4755 "$scratch/appimage/squashfs-root/chrome-sandbox"
-          fi
+          helper="$scratch/appimage/squashfs-root/chrome-sandbox"
+          test -f "$helper" && test ! -L "$helper" && test "$(realpath -- "$helper")" = "$helper"
+          sudo chown root:root -- "$helper"
+          sudo chmod 4755 -- "$helper"
           xvfb-run -a node apps/desktop/smoke.mjs "$scratch/appimage/squashfs-root/unilens" | tee "$candidate/smoke-linux-appimage.json"
           pnpm exec tsx scripts/desktop-artifacts.ts "$candidate" "$GITHUB_SHA" linux-appimage-x64,linux-deb-x64 --manifest desktop-candidate-linux.json --checksums SHA256SUMS-linux
           cat "$candidate/SHA256SUMS-linux"
@@ -195,7 +196,7 @@ jobs:
 
   manifest:
     needs: packages
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
