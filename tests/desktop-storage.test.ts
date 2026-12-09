@@ -96,7 +96,9 @@ test("imports a verified legacy backup into a new desktop workspace and preserve
       imported.close();
     }
     expect(JSON.parse(await readFile(path.join(destination, desktopSecretsName), "utf8"))).toEqual(secrets);
-    expect(await readFile(path.join(backup, "workspace.sqlite"))).toEqual(original);
+    // Compare every byte, without a generic deep-equality walk over a SQLite image.
+    const afterImport = await readFile(path.join(backup, "workspace.sqlite"));
+    expect(afterImport.equals(original), "source backup bytes changed during import").toBe(true);
     expect(await readdir(path.dirname(destination))).toEqual(["workspace"]);
   } finally {
     await rm(root, { recursive: true, force: true });
