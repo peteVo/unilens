@@ -536,3 +536,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Authenticate update metadata before reading candidate bytes. Check canonical filename, regular non-link file, bounded size, stable identity and streamed digest; preserve existing candidate formats and record only signed metadata. A later launcher cannot treat this result as a stable reference to a mutable file.
 - Ten focused candidate/update tests passed on integrated omarchy master; strict TypeScript passed in the implementation worktree. No execution, fetch, production signing or persistent replay state. The earlier phone preview passed [Windows/Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48355748913), including both browser suites.
+
+
+### 2026-12-09 — M33 native backup, upgrade and recovery rehearsal
+
+- Rehearsed online backup of a disposable profile at migration 0026, upgrade using the actual desktop adapter, clean rollback of a deliberately failed migration, and recovery into a separate unused directory. Verified records, change order, database integrity and matching synthetic keys. Original profile, prior trial edit and backup stay unchanged.
+- Ten related native storage/fault/recovery tests passed on integrated omarchy master; strict TypeScript passed in the isolated implementation. Installer and OS rollback, current exact hosted checks and production updater remain separate.

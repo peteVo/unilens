@@ -80,6 +80,10 @@ The preview now has a Changes view with explicit next-page, refresh and check-fo
 
 Offline staged-file verifier checks signed metadata first, then binds the local candidate's name, regular-file identity, length and SHA-256 to the approved descriptor. It does not launch, move, persist state, or authorize later execution from a mutable path. Ten focused update/candidate tests passed on omarchy, plus strict TypeScript in the implementation worktree. Next: synthetic backup/upgrade/recovery rehearsal. Transport and production updater integration remain separate.
 
+## M33 native recovery rehearsal (2026-12-09)
+
+A synthetic native profile using the actual pre-sequence schema was backed up through the production helper, upgraded into a new profile, and recovered from the original verified backup after a deliberately failed migration in the disposable trial. Account/course/change identities, equal-timestamp change ordering, database integrity and the matching synthetic encryption key were preserved. Ten shared recovery checks passed on omarchy, with strict TypeScript in the implementation worktree. This is data recovery to a fresh profile, not installer or OS rollback. [Offline metadata CI](https://github.com/peteVo/unilens/actions/runs/48356193081) for `c71d0eb` passed Windows and Ubuntu, including both browser suites.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
