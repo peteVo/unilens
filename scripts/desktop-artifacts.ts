@@ -1,6 +1,6 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { constants } from "node:fs";
-import { open, readFile, writeFile } from "node:fs/promises";
+import { constants, type BigIntStats } from "node:fs";
+import { lstat, open, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -35,24 +35,44 @@ function artifactName(target: Target, version: string) {
   }
 }
 
+function sameRegularEntry(a: BigIntStats, b: BigIntStats) {
+  return a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino &&
+    a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+}
+
 async function measureArtifact(file: string, expected?: number) {
-  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  // lstat also rejects a final-component symlink on platforms lacking O_NOFOLLOW.
+  const before = await lstat(file, { bigint: true });
+  if (!before.isFile()) throw new Error("Installer must be a regular file, not a link");
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
-    const entry = await handle.stat();
-    if (!entry.isFile() || entry.size < 1 || entry.size > byteLimit || (expected !== undefined && entry.size !== expected))
+    const entry = await handle.stat({ bigint: true });
+    if (!sameRegularEntry(before, entry)) throw new Error("Installer changed before it was read");
+    if (entry.size < 1n || entry.size > BigInt(byteLimit) ||
+        (expected !== undefined && entry.size !== BigInt(expected)))
       throw new Error("Installer size is outside the verified range");
+    const bytes = Number(entry.size);
     const hash = createHash("sha256");
     let read = 0;
-    for await (const chunk of handle.createReadStream({ autoClose: false, end: entry.size })) {
+    for await (const chunk of handle.createReadStream({ autoClose: false, end: bytes })) {
       read += chunk.length;
-      if (read > entry.size) throw new Error("Installer changed while it was read");
+      if (read > bytes) throw new Error("Installer changed while it was read");
       hash.update(chunk);
     }
-    if (read !== entry.size) throw new Error("Installer changed while it was read");
-    return { bytes: entry.size, sha256: hash.digest("hex") };
+    if (read !== bytes || !sameRegularEntry(entry, await handle.stat({ bigint: true })) ||
+        !sameRegularEntry(entry, await lstat(file, { bigint: true })))
+      throw new Error("Installer changed while it was read");
+    return { bytes, sha256: hash.digest("hex") };
   } finally {
     await handle.close();
   }
+}
+
+/** Internal building block for a descriptor selected from already-authenticated release data. */
+export async function assertDesktopArtifactFile(file: string, selected: z.infer<typeof asset>) {
+  if (path.basename(file) !== selected.filename) throw new Error("No matching installer for this target");
+  const actual = await measureArtifact(file, selected.bytes);
+  if (actual.sha256 !== selected.sha256) throw new Error("Installer SHA-256 does not match the signed release");
 }
 
 function newerVersion(candidate: string, current: string) {
@@ -94,9 +114,7 @@ export async function verifyDesktopInstaller({ metadata, signature, publicKey, t
     throw new Error("Update metadata signature is invalid");
   const parsed = release.parse(JSON.parse(metadata.toString("utf8")));
   const selected = selectNewerDesktopArtifact(parsed, target, currentVersion);
-  if (path.basename(file) !== selected.filename) throw new Error("No matching installer for this target");
-  const actual = await measureArtifact(file, selected.bytes);
-  if (actual.sha256 !== selected.sha256) throw new Error("Installer SHA-256 does not match the signed release");
+  await assertDesktopArtifactFile(file, selected);
   return { version: parsed.version, commit: parsed.commit, artifact: selected };
 }
 

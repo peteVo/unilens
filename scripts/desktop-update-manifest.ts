@@ -2,7 +2,7 @@
 // key embedded in the envelope, network I/O, installer launch, or disk writes.
 import { verify, type KeyObject } from "node:crypto";
 import { z } from "zod";
-import { desktopReleaseSchema, selectNewerDesktopArtifact, type DesktopTarget } from "./desktop-artifacts";
+import { assertDesktopArtifactFile, desktopReleaseSchema, selectNewerDesktopArtifact, type DesktopTarget } from "./desktop-artifacts";
 
 const limit = 64 * 1024;
 const maxWindowMs = 7 * 24 * 60 * 60 * 1000;
@@ -55,4 +55,17 @@ export function preflightDesktopUpdate(metadata: Uint8Array, signature: Uint8Arr
   const artifact = selectNewerDesktopArtifact(parsed.release, context.target, context.currentVersion);
   return { channel: parsed.channel, sequence: parsed.sequence, version: parsed.release.version,
     commit: parsed.release.commit, expiresAt: parsed.expires_at, artifact };
+}
+
+
+/**
+ * Verify signed policy first, then read the named candidate from a caller-controlled
+ * staging directory. This is a measurement of those bytes, not a trusted file
+ * path/handle for a future launch. No replay state is advanced or persisted.
+ */
+export async function verifyStagedDesktopUpdate(metadata: Uint8Array, signature: Uint8Array,
+  context: UpdateContext, file: string) {
+  const verified = preflightDesktopUpdate(metadata, signature, context);
+  await assertDesktopArtifactFile(file, verified.artifact);
+  return verified;
 }

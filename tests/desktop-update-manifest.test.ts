@@ -1,6 +1,9 @@
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { preflightDesktopUpdate, type UpdateContext } from "../scripts/desktop-update-manifest";
+import { preflightDesktopUpdate, verifyStagedDesktopUpdate, type UpdateContext } from "../scripts/desktop-update-manifest";
 
 function fixture() {
   const keys = generateKeyPairSync("ed25519");
@@ -70,5 +73,83 @@ describe("M33 offline update preflight (ephemeral test keys)", () => {
     for (const artifacts of [[original, original], [{ ...original, filename: "other.deb" }],
       [{ ...original, sha256: "not-a-digest" }], [{ ...original, bytes: 0 }]])
       expect(() => check({ ...metadata, release: { ...metadata.release, artifacts } })).toThrow();
+  });
+});
+
+function stagedFixture() {
+  const { metadata, ctx, keys } = fixture();
+  const content = Buffer.alloc(256 * 1024 + 19, "synthetic release bytes");
+  const artifact = metadata.release.artifacts[0];
+  artifact.bytes = content.length;
+  artifact.sha256 = createHash("sha256").update(content).digest("hex");
+  const bytes = Buffer.from(JSON.stringify(metadata));
+  const signature = sign(null, bytes, keys.privateKey);
+  const verify = (file: string, context = ctx, sig = signature) =>
+    verifyStagedDesktopUpdate(bytes, sig, context, file);
+  return { content, artifact, ctx, verify };
+}
+
+describe("M33 offline staged desktop artifact (synthetic bytes only)", () => {
+  it("measures a multi-chunk candidate against signed metadata, without altering it or returning a launch path", async () => {
+    const { content, artifact, ctx, verify } = stagedFixture();
+    const dir = await mkdtemp(path.join(os.tmpdir(), "unilens-staged-"));
+    try {
+      const file = path.join(dir, artifact.filename);
+      await writeFile(file, content);
+      expect(await verify(file)).toEqual({ channel: "beta", sequence: 14, version: "0.10.0",
+        commit: "a".repeat(40), expiresAt: "2030-01-05T00:00:00.000Z", artifact });
+      expect(await readdir(dir)).toEqual([artifact.filename]);
+      expect((await readFile(file)).equals(content)).toBe(true);
+      expect(ctx.highestAcceptedSequence).toBe(13);
+
+      await expect(verify(path.join(dir, "different-name.deb"))).rejects.toThrow(/matching installer/);
+      const altered = Buffer.from(content);
+      altered[180_000] ^= 1;
+      await writeFile(file, altered);
+      await expect(verify(file)).rejects.toThrow(/SHA-256/);
+      await writeFile(file, content.subarray(1));
+      await expect(verify(file)).rejects.toThrow(/size/);
+      await writeFile(file, Buffer.concat([content, Buffer.from("x")]));
+      await expect(verify(file)).rejects.toThrow(/size/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("rejects failed signature, channel, version, target, time or replay checks before opening the file", async () => {
+    const { artifact, ctx, verify } = stagedFixture();
+    const dir = await mkdtemp(path.join(os.tmpdir(), "unilens-staged-policy-"));
+    try {
+      const absent = path.join(dir, artifact.filename);
+      await expect(verify(absent, ctx, Buffer.alloc(64))).rejects.toThrow(/signature/);
+      await expect(verify(absent, { ...ctx, channel: "alpha" })).rejects.toThrow(/channel/);
+      await expect(verify(absent, { ...ctx, target: "windows-nsis-x64" })).rejects.toThrow(/matching installer/);
+      await expect(verify(absent, { ...ctx, currentVersion: "0.10.0" })).rejects.toThrow(/newer/);
+      await expect(verify(absent, { ...ctx, highestAcceptedSequence: 14 })).rejects.toThrow(/sequence/);
+      await expect(verify(absent, { ...ctx, nowMs: Date.parse("2030-02-01Z") })).rejects.toThrow(/validity/);
+      await expect(verify(absent)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await readdir(dir)).toEqual([]);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("rejects directories and links even when the link has the selected name", async () => {
+    const { content, artifact, verify } = stagedFixture();
+    const dir = await mkdtemp(path.join(os.tmpdir(), "unilens-staged-kind-"));
+    try {
+      const file = path.join(dir, artifact.filename);
+      await mkdir(file);
+      await expect(verify(file)).rejects.toThrow(/regular file/);
+      await rm(file, { recursive: true });
+      const target = path.join(dir, "synthetic-data");
+      await writeFile(target, content);
+      try {
+        await symlink(target, file, "file");
+      } catch (e) {
+        // Standard Windows accounts without symlink privileges can still create NTFS junctions.
+        if (process.platform !== "win32" || (e as NodeJS.ErrnoException).code !== "EPERM") throw e;
+        const subdir = path.join(dir, "synthetic-dir");
+        await mkdir(subdir);
+        await symlink(subdir, file, "junction");
+      }
+      await expect(verify(file)).rejects.toThrow(/regular file/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
