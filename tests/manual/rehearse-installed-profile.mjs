@@ -4,11 +4,12 @@
 // node tests/manual/rehearse-installed-profile.mjs --disposable-guest verify-b ABSOLUTE_INSTALLED_EXE RUN_ID
 // Recovery variant: append --with-recovery to BOTH commands. Then, only after A is reinstalled:
 // node tests/manual/rehearse-installed-profile.mjs --disposable-guest restore-a ABSOLUTE_INSTALLED_EXE RUN_ID
+// Optional PDF variant: append --with-managed-pdf after the other flags in all three phases.
 // Never upload the synthetic profile, checkpoints or secrets. Only the small JSON results are evidence.
 // Never supply a profile path. Discard the guest afterwards; no recursive cleanup or installer runs here.
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { lstat, mkdir, open, readdir, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -53,7 +54,7 @@ async function readLedger(file) {
   } finally { await handle.close(); }
 }
 
-// These tiny, course-only synthetic backups have no managed files. Keep the two full
+// These tiny synthetic backups allow at most one independently pinned PDF. Keep the two full
 // native backups outside the mutable profile, and never print file paths or secret hashes.
 const limits = { "manifest.json": 65536, "secrets.json": 8192, "workspace.sqlite": 32 * 1024 * 1024 };
 async function checkpointBytes(file, limit) {
@@ -73,9 +74,29 @@ async function checkpointBytes(file, limit) {
   } finally { await handle.close(); }
 }
 
-export async function inspectCheckpoint(directory, email, expectedCourses) {
+const pdfFixture = {
+  source: fileURLToPath(new URL("../fixtures/blank-page.pdf", import.meta.url)),
+  name: "blank-page.pdf", bytes: 815,
+  sha256: "2e72a9c6650455d800510f540b32d428698724ee0d4346599d358be43a28e02a",
+};
+
+async function readOnlyManagedPdf(directory, pdf) {
+  assert(pdf.sha256 === pdfFixture.sha256 && pdf.bytes === pdfFixture.bytes);
+  const files = path.join(directory, "files");
+  const shard = pdf.sha256.slice(0, 2), filename = pdf.sha256 + ".pdf";
+  const location = path.join(files, shard);
+  await directoryId(files); await directoryId(location);
+  assert.deepEqual(await readdir(files), [shard]);
+  assert.deepEqual(await readdir(location), [filename]);
+  const data = await checkpointBytes(path.join(location, filename), pdf.bytes);
+  assert.equal(data.length, pdf.bytes);
+  assert.equal(createHash("sha256").update(data).digest("hex"), pdf.sha256);
+  return data;
+}
+
+export async function inspectCheckpoint(directory, email, expectedCourses, pdf) {
   await directoryId(directory);
-  assert.deepEqual((await readdir(directory)).sort(), Object.keys(limits).sort());
+  assert.deepEqual((await readdir(directory)).sort(), (pdf ? [...Object.keys(limits), "files"] : Object.keys(limits)).sort());
   const fingerprints = {};
   let manifest;
   for (const [name, limit] of Object.entries(limits)) {
@@ -84,7 +105,11 @@ export async function inspectCheckpoint(directory, email, expectedCourses) {
     if (name === "manifest.json") manifest = JSON.parse(bytes.toString("utf8"));
   }
   assert.equal(manifest.sha256, fingerprints["workspace.sqlite"]);
-  assert(!manifest.managed_files);
+  if (pdf) {
+    assert.deepEqual(manifest.managed_files, { [pdf.sha256]: pdf.bytes });
+    await readOnlyManagedPdf(directory, pdf);
+    fingerprints.fixturePdf = pdf.sha256;
+  } else assert.equal(manifest.managed_files, undefined);
   // Inspect only the bounded retained backup, never the active A/B profile database.
   const { DatabaseSync } = await import("node:sqlite");
   const check = new DatabaseSync(":memory:");
@@ -97,26 +122,45 @@ export async function inspectCheckpoint(directory, email, expectedCourses) {
     const courses = check.prepare("SELECT c.id,c.name,u.email FROM held.courses c LEFT JOIN held.users u ON u.id=c.user_id ORDER BY c.id LIMIT 3").all();
     assert.deepEqual(courses.map(c => [c.id, c.name, c.email]),
       expectedCourses.map(c => [c.id, c.name, email]).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
+    if (pdf) {
+      const rows = check.prepare(`SELECT d.id,d.course_id,d.name,r.id AS revision_id,
+        r.sha256,r.byte_length,r.page_count,r.user_id=d.user_id AS same_owner
+        FROM held.library_documents d JOIN held.library_revisions r ON r.document_id=d.id
+        WHERE r.state='ready' LIMIT 2`).all();
+      assert.deepEqual(rows.map(row => ({...row})), [{
+        id: pdf.documentId, course_id: pdf.courseId, name: pdfFixture.name, revision_id: pdf.revisionId,
+        sha256: pdf.sha256, byte_length: pdf.bytes, page_count: 1, same_owner: 1,
+      }]);
+    }
   } finally { check.close(); }
   return fingerprints;
 }
 
-export async function holdCheckpoint(profile, iso, destination, email, courses) {
+export async function holdCheckpoint(profile, iso, destination, email, courses, pdf) {
   assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso));
   const backups = path.join(profile, "backups"), source = path.join(backups, iso.replaceAll(":", "-"));
   await directoryId(backups); await directoryId(source);
   await mkdir(destination, { mode: 0o700 });
   for (const [name, limit] of Object.entries(limits))
     await writeFile(path.join(destination, name), await checkpointBytes(path.join(source, name), limit), { flag: "wx", mode: 0o600 });
-  return inspectCheckpoint(destination, email, courses);
+  if (pdf) {
+    const data = await readOnlyManagedPdf(source, pdf);
+    const files = path.join(destination, "files"), shard = path.join(files, pdf.sha256.slice(0, 2));
+    await mkdir(files, { mode: 0o700 }); await mkdir(shard, { mode: 0o700 });
+    await writeFile(path.join(shard, pdf.sha256 + ".pdf"), data, { flag: "wx", mode: 0o600 });
+  }
+  return inspectCheckpoint(destination, email, courses, pdf);
 }
 
 async function run(args) {
+  const managedPdf = args.at(-1) === "--with-managed-pdf";
+  if (managedPdf) args = args.slice(0, -1);
   const recovery = args.at(-1) === "--with-recovery";
   if (recovery) args = args.slice(0, -1);
   const [consent, phase, exe, priorId] = args;
   const restore = phase === "restore-a";
   const seed = phase === "seed-a";
+  assert(!managedPdf || recovery || restore);
   assert(consent === "--disposable-guest" && (seed ? args.length === 3 : (phase === "verify-b" || (restore && !recovery)) && args.length === 4 && uuid.test(priorId)));
   assert(["linux", "win32"].includes(process.platform) && process.arch === "x64");
   assert(!process.getuid || process.getuid() !== 0);
@@ -156,15 +200,17 @@ async function run(args) {
     assert.deepEqual(before.ownership, ownership);
     assert(before.version === "0.2.0" && uuid.test(before.courseId));
     if (restore || recovery) {
-      assert.deepEqual(await inspectCheckpoint(checkpointA, email, [{ id: before.courseId, name: course }]), before.backup);
+      assert.equal(Boolean(before.pdf), managedPdf);
+      assert.deepEqual(await inspectCheckpoint(checkpointA, email, [{ id: before.courseId, name: course }], before.pdf), before.backup);
     }
     if (restore) {
       after = await readLedger(bLedger);
       assert.deepEqual(after.ownership, ownership);
+      assert.deepEqual(after.pdf, before.pdf);
       assert(after.version === "0.2.1" && after.courseId === before.courseId && uuid.test(after.bOnlyCourseId) && after.bOnlyCourseId !== before.courseId);
       assert.deepEqual(await inspectCheckpoint(checkpointB, email, [
         { id: before.courseId, name: course }, { id: after.bOnlyCourseId, name: bCourse },
-      ]), after.backup);
+      ], after.pdf), after.backup);
     } else await checkTree(profile);
     // Single attempt. A failed/interrupted B run is not silently retried on mutated data.
     await writeFile(path.join(root, restore ? "restore-started" : "verify-started"), format, { flag: "wx", mode: 0o600 });
@@ -203,7 +249,7 @@ async function run(args) {
     page.setDefaultTimeout(10000);
     return page;
   }
-  let courseId, bOnlyCourseId, backupTime;
+  let courseId, bOnlyCourseId, backupTime, pdf;
   try {
     let page = await checkedPage();
     if (restore) {
@@ -264,6 +310,44 @@ async function run(args) {
     courseId = data.courses[0].id;
     assert(uuid.test(courseId));
     if (!seed) assert.equal(courseId, before.courseId);
+    if (managedPdf) {
+      stage = "managed PDF rendering and original bytes";
+      await navigate("Library");
+      if (seed) {
+        const fixture = await checkpointBytes(pdfFixture.source, pdfFixture.bytes);
+        assert.equal(createHash("sha256").update(fixture).digest("hex"), pdfFixture.sha256);
+        await page.getByText("Import PDF", { exact: true }).click();
+        await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles(pdfFixture.source);
+        await page.getByRole("button", { name: "Save PDF", exact: true }).click();
+        await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible({ timeout: 20000 });
+      } else {
+        await page.getByRole("button", { name: /blank-page\.pdf/ }).click();
+      }
+      await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20000 });
+      const observed = await page.evaluate(async ({courseId, maxBytes}) => {
+        const listing = await fetch("/api/library?course_id=" + encodeURIComponent(courseId), {cache:"no-store"});
+        if (!listing.ok) throw Error("No fixture library");
+        const {documents} = await listing.json();
+        if (documents.length !== 1 || documents[0].revisions.length !== 1) throw Error("Unexpected fixture document inventory");
+        const doc = documents[0], rev = doc.revisions[0];
+        const part = await fetch("/api/library/revisions/" + encodeURIComponent(rev.id) + "/parts/0", {cache:"no-store"});
+        if (!part.ok || rev.byte_length !== maxBytes) throw Error("No exact original fixture");
+        const bytes = new Uint8Array(await part.arrayBuffer());
+        if (bytes.length !== maxBytes) throw Error("Wrong fixture byte length");
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        const sha256 = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+        return { documentId:doc.id, revisionId:rev.id, courseId:doc.course_id,
+          name:doc.name, sha256, indexedHash:rev.sha256, pageCount:rev.page_count };
+      }, {courseId, maxBytes:pdfFixture.bytes});
+      assert(uuid.test(observed.documentId) && uuid.test(observed.revisionId));
+      assert(observed.courseId === courseId && observed.name === pdfFixture.name && observed.pageCount === 1);
+      assert(observed.sha256 === pdfFixture.sha256 && observed.indexedHash === pdfFixture.sha256);
+      pdf = { documentId:observed.documentId, revisionId:observed.revisionId, courseId,
+        sha256:observed.sha256, bytes:pdfFixture.bytes };
+      if (!seed) assert.deepEqual(pdf, before.pdf);
+      // The B-only record still belongs to the original upgrade profile, not to the restore.
+      if (recovery && !seed) await navigate("My courses");
+    }
     if (recovery && !seed) {
       await addCourse(bCourse);
       await expect(page.getByRole("heading", { name: bCourse, exact: true })).toBeVisible();
@@ -292,15 +376,16 @@ async function run(args) {
   stage = "retaining and verifying fixture recovery evidence";
   const courses = [{ name: course, id: courseId }];
   if (bOnlyCourseId) courses.push({ name: bCourse, id: bOnlyCourseId });
-  const backup = recovery ? await holdCheckpoint(profile, backupTime, seed ? checkpointA : checkpointB, email, courses) : undefined;
-  if (seed || recovery) await writeFile(seed ? ledger : bLedger, JSON.stringify({ ownership, version, courseId, bOnlyCourseId, backup }), { flag: "wx", mode: 0o600 });
+  const backup = recovery ? await holdCheckpoint(profile, backupTime, seed ? checkpointA : checkpointB, email, courses, pdf) : undefined;
+  if (seed || recovery) await writeFile(seed ? ledger : bLedger, JSON.stringify({ ownership, version, courseId, bOnlyCourseId, backup, pdf }), { flag: "wx", mode: 0o600 });
   if (restore) {
     // Re-check the retained evidence after GUI recovery; never open A on the B profile.
-    assert.deepEqual(await inspectCheckpoint(checkpointA, email, courses), before.backup);
-    assert.deepEqual(await inspectCheckpoint(checkpointB, email, [...courses, { id: after.bOnlyCourseId, name: bCourse }]), after.backup);
+    assert.deepEqual(await inspectCheckpoint(checkpointA, email, courses, pdf), before.backup);
+    assert.deepEqual(await inspectCheckpoint(checkpointB, email, [...courses, { id: after.bOnlyCourseId, name: bCourse }], pdf), after.backup);
   }
   return { phase, version, runId, courseId,
     result: seed ? "synthetic-profile-seeded" : restore ? "a-checkpoint-restored-on-fresh-profile" : "same-synthetic-course-visible",
+    ...(managedPdf ? { managedPdfVerified: true } : {}),
     ...(recovery ? { checkpoint: seed ? "a-only" : "a-plus-b", bOnlyCourseId } : {}),
     ...(restore ? { bOnlyCourseId: after.bOnlyCourseId, bOnlyAbsent: true, retainedCheckpointsUnchanged: true } : {}),
     scope: "Synthetic packaged app/profile observation; not OS inventory, whole-profile rollback or real-user recovery." };
