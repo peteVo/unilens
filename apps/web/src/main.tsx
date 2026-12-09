@@ -1723,7 +1723,9 @@ function App() {
                                   };
                                   skipped: number;
                                 }>("/restore", "POST", data);
-                                await load();
+                                // The write already succeeded. A stale view must not offer to repeat it.
+                                try { await load(); }
+                                catch { return { ...result, refreshFailed: true }; }
                                 return result;
                               } finally {
                                 setBusy(false);
