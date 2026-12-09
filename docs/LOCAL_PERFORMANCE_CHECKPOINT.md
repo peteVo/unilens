@@ -26,3 +26,16 @@ node_modules/.bin/vitest run --no-file-parallelism --reporter=json \
 No package matching the measured revision was present in the checkout’s release directory; the available local payload was from `699fa3c`. It was not substituted. The separate [calendar workload](../scripts/measure-local-workload.ts) times a loopback Wrangler development server, not an installed app; it was not run for this network-free checkpoint.
 
 [Desktop acceptance](DESKTOP_ARCHITECTURE.md) still needs five cold clean-profile launches (median ≤3,000 ms), upload-to-visible-original-and-index latency (median ≤3,000 ms on the specified PDF), and the aggregate Electron working set (≤650 MiB) on relevant packages. **No RSS was measured here**; Node or Vitest memory would not establish the Electron budget. No actual model, academic records, Windows host or installed profile was used.
+
+## Hosted installed-binary performance follow-up
+
+[Opt-in candidate run 48365891035](https://github.com/peteVo/unilens/actions/runs/48365891035) succeeded on both platform jobs and the combined manifest at exact commit `ed292264d5ef4f95df6dfb5b4576e579c671c258`. The two performance bundles each contain five fresh-profile, sequential launches of the same installed package on one hosted runner. Their candidate manifests match the selected entries in the combined SHA-256 manifest. The offline summary required five matching distinct reports, renderer sandbox enabled and consistent bundled Electron 45.6.1 / Node 24.23.0. No personal records or real model calls.
+
+| Package | Startup samples (ms, order) | Median startup | Median PDF fixture | Max initial app working set |
+|---|---|---|---|---|
+| Linux DEB | 4426, 498, 480, 479, 489 | 489 ms | 353 ms | 599832 KiB (~586 MiB) |
+| Windows NSIS | 1926, 1105, 1156, 1195, 1157 | 1157 ms | 386 ms | 380728 KiB (~372 MiB) |
+
+Both sets met the 3,000 ms median startup/PDF and 650 MiB initial working-set targets. **The first DEB launch took 4,426 ms**, above 3,000 ms; the median does not capture that first-run cost. OS caches were not flushed, so these are hosted fresh-profile measurements, not independently cold starts or proof of a physical-machine budget. No five-launch claim is made for AppImage or Windows portable; there is no portable launch evidence. Full workload memory and clean-device repeatability remain separate. Existing end-user download instructions continue to reference their specifically selected, independently checked candidate.
+
+Reproduce the summary from the two small performance artifacts using `node --import tsx scripts/summarize-desktop-smoke.ts linux-deb-x64 capture1 capture2 capture3 capture4 capture5` (or `windows-nsis-x64`), passing the matching capture directories from the same runner. The helper does not establish provenance by itself.

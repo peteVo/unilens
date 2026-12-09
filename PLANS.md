@@ -614,3 +614,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Verified the PDF reader retains actionable keyboard focus at the first and last pages by rendering real synthetic PDF bytes with the built app at 320 CSS pixels. Two Chromium passes, strict TypeScript/Vite in the implementation worktree, and integrated localization checks.
 - Added an offline five-sample summary contract and an optional existing candidate workflow mode for actual installed DEB/NSIS smoke captures. [Exact run](https://github.com/peteVo/unilens/actions/runs/48365891035) pending; no earlier single sample is relabeled, and private networking/release remain disabled.
+
+
+### 2026-12-09 — M34 hosted five-sample package measurements
+
+- [Verified actual package run](https://github.com/peteVo/unilens/actions/runs/48365891035): five fresh-profile launches each on an installed Linux DEB and Windows NSIS artifact. Median startup 489/1157 ms, median fixture PDF 353/386 ms, max initial memory 599832/380728 KiB; the first Linux DEB startup was 4426 ms. Both median/initial component budgets passed; same-run OS caches were not flushed. [Evidence, limitations and reproduction](docs/LOCAL_PERFORMANCE_CHECKPOINT.md#hosted-installed-binary-performance-follow-up).
+- Kept the chosen verified candidate in the end-user guides unchanged. The new benchmark evidence is not a standalone physical install, launch of Windows portable, retained memory result or public release.
