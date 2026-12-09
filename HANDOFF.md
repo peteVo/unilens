@@ -128,6 +128,10 @@ The built restore screen now keeps a keyboard retry available on a failed write 
 
 At a page boundary the built PDF reader lost keyboard focus as the active Previous/Next control disabled. It now focuses the page selector only at that boundary, preserving repeated navigation through intermediate pages. Two 320 CSS pixel Chromium runs rendered an actual synthetic three-page PDF and returned to the selected catalog entry. No screen-reader or physical-device claim. The [opt-in packaged run](https://github.com/peteVo/unilens/actions/runs/48365891035) for `ed29226` passed. Five fresh profiles each yielded 489 ms median DEB and 1,157 ms median NSIS startup, with 4,426 ms for the first DEB launch. See [measurements and scope](docs/LOCAL_PERFORMANCE_CHECKPOINT.md#hosted-installed-binary-performance-follow-up). Not a release or physical cold-start result.
 
+## M34 Study review keyboard access (2026-12-09)
+
+When Reveal answer disappears, keyboard focus now moves to the answer, not a score. A deliberate grade moves focus to stable feedback, suppresses repeat submission while pending, then permits closing the empty due list. Two built Chromium scenarios passed in the implementation worktree, including the 320 CSS pixel synthetic keyboard journey and retry/history; no real AI or assistive-tech claim.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

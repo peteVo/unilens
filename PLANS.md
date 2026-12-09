@@ -620,3 +620,8 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - [Verified actual package run](https://github.com/peteVo/unilens/actions/runs/48365891035): five fresh-profile launches each on an installed Linux DEB and Windows NSIS artifact. Median startup 489/1157 ms, median fixture PDF 353/386 ms, max initial memory 599832/380728 KiB; the first Linux DEB startup was 4426 ms. Both median/initial component budgets passed; same-run OS caches were not flushed. [Evidence, limitations and reproduction](docs/LOCAL_PERFORMANCE_CHECKPOINT.md#hosted-installed-binary-performance-follow-up).
 - Kept the chosen verified candidate in the end-user guides unchanged. The new benchmark evidence is not a standalone physical install, launch of Windows portable, retained memory result or public release.
+
+
+### 2026-12-09 — M34 Study review keyboard scoring
+
+- Verified that revealing an answer does not focus a grade or write a score. Deliberate scoring uses stable feedback, suppresses a repeat Enter while busy, and lets the user exit to the empty due list. Two synthetic Chromium scenarios passed in the implementation worktree, including a 320 CSS pixel keyboard journey; integrated localization passed.
