@@ -1,10 +1,10 @@
 # Try UniLens with a test workspace
 
-These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `0813697`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48361381600) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48361382485) passed for this revision. Use non-sensitive sample files and a fresh profile.
+These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `b6bdc6c`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48383276413) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48383278176) passed for this revision. Use non-sensitive sample files and a fresh profile.
 
 ## 1. Download and verify the package
 
-1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48361381600#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
+1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48383276413#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
 2. Use a local checksum tool to calculate SHA-256 for the **extracted file**. Compare it with the matching filename in [the verified four-package table](CANDIDATE_EVIDENCE.md) or `SHA256SUMS` in the same run’s `unilens-candidate-manifest` artifact. If the digest differs, stop. A match does not make an unsigned file signed.
 3. Choose the appropriate file below. Don’t bypass an OS security warning. If the package cannot be opened normally, stop rather than disabling a protection.
 
