@@ -17,7 +17,7 @@ async function tabTo(page: Page, target: Locator, key = "Tab") {
   await expect(target).toBeFocused();
 }
 
-for (const language of ["en","de","vi"] as const) test(`My courses archives and reopens one owned course with keyboard focus and intact coursework (${language})`, async ({ page, context }) => {
+for (const language of ["en","de","vi"] as const) test(`My courses previews, confirms or refuses semester archive and preserves individual reopening (${language})`, async ({ page, context }) => {
   const origin = "http://127.0.0.1:39104", dist = path.resolve("dist");
   const db = openD1Database(":memory:", {migrationsDir:path.resolve("migrations")});
   const t = (text: string, ...args: string[]) => (language === "en" ? text : catalogue[text][language]).replace(/\{(\d+)\}/g, (_,index) => args[Number(index)]);
@@ -36,7 +36,9 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
       db.prepare("INSERT INTO courses(id,user_id,name,code,color) VALUES ('winter',?,'Methods','WS','sage'),('summer',?,'Methods','SS','blue')").bind(owner,owner),
       db.prepare("INSERT INTO items(id,user_id,course_id,title,kind,starts_at,verification) VALUES ('task',?,'winter','Winter assignment','assignment','2030-01-01T13:00:00.000Z','confirmed')").bind(owner),
     ]);
-    let refuse = true;
+    let refuse = true, holdBatch = false, loseReply = false, releaseBatch!:()=>void;
+    const batchBodies:{archived:boolean;selection:{id:string;expectedArchivedAt:null}[]}[] = [];
+    const batchStatuses:number[] = [];
     const writes: string[] = [];
     const transitions: unknown[] = [];
     await page.route("**/*",async route => {
@@ -44,11 +46,19 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
       if (url.origin !== origin) return route.abort();
       if (url.pathname.startsWith("/api/")) {
         if (!["GET","HEAD"].includes(req.method())) writes.push(url.pathname);
+        if (url.pathname.endsWith("/archive-batch")) {
+          batchBodies.push(req.postDataJSON());
+          if (holdBatch) await new Promise<void>(r=>{releaseBatch=r;});
+        }
         if (url.pathname.endsWith("/archive")) {
           transitions.push([url.pathname,req.postDataJSON()]);
           if (refuse) return route.fulfill({status:503,json:{error:"Unavailable"}});
         }
         const res = await app.request(req.url(),{method:req.method(),headers:await req.allHeaders(), body:req.postData() ?? undefined},env);
+        if (url.pathname.endsWith("/archive-batch")) {
+          batchStatuses.push(res.status);
+          if (loseReply) return route.abort(); // real commit happened, but the browser cannot know
+        }
         return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
       }
       if (url.pathname === "/") return route.fulfill({path:path.join(dist,"index.html"),contentType:"text/html"});
@@ -81,7 +91,18 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
     await tabTo(page,pick("SS")); await page.keyboard.press("Space");
     await expect(dialog.getByRole("status")).toHaveText(t("Courses in this preview: {0}","2"));
     await expect(dialog.getByRole("listitem").filter({hasText:"(SS)"})).toHaveText("Methods (SS) · " + t("Linked assignments: {0}","0"));
-    await expect(dialog.getByRole("button")).toHaveCount(1); // deliberately just Close, never an Apply action
+    const reviewButton=dialog.getByRole("button",{name:t("Review archive selection")});
+    const confirmation=page.getByRole("dialog",{name:t("Confirm course archive")});
+    const cancel=confirmation.getByRole("button",{name:t("Cancel")});
+    const confirm=confirmation.getByRole("button",{name:t("Archive selected courses ({0})","2")});
+    await expect(dialog.getByRole("button",{name:t("Archive selected courses ({0})","2")})).toHaveCount(0);
+    await tabTo(page,reviewButton); await page.keyboard.press("Enter");
+    await expect(cancel).toBeFocused(); await expect(confirm).toBeVisible();
+    await page.keyboard.press("Enter"); await expect(reviewButton).toBeFocused();
+    await page.keyboard.press("Enter"); await expect(cancel).toBeFocused();
+    await page.keyboard.press("Escape"); await expect(preview).toBeFocused();
+    expect(batchBodies).toEqual([]);
+    await page.keyboard.press("Enter"); await expect(pick("WS")).not.toBeChecked();
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(preview).toBeFocused();
     await page.keyboard.press("Enter"); await expect(pick("WS")).not.toBeChecked();
@@ -116,6 +137,55 @@ for (const language of ["en","de","vi"] as const) test(`My courses archives and 
     await expect(active).toBeFocused(); await page.keyboard.press("Enter");
     await expect(winter).toBeVisible(); await expect(summer).toBeVisible(); expect(await widthFits()).toBe(true);
     expect(transitions).toEqual([true,true,false].map(archived=>["/api/courses/winter/archive",{archived}]));
+    async function reviewBoth() {
+      await tabTo(page,preview); await page.keyboard.press("Enter");
+      for (const code of ["WS","SS"]) { await tabTo(page,pick(code)); await page.keyboard.press("Space"); }
+      await tabTo(page,reviewButton); await page.keyboard.press("Enter"); await expect(cancel).toBeFocused();
+      await expect(confirmation.getByRole("listitem")).toHaveText([/Methods/,/Methods/]);
+    }
+    // A second synthetic session changes one selected course after preview.
+    await reviewBoth();
+    await db.prepare("UPDATE courses SET archived_at='2030-01-01T00:00:00.000Z' WHERE id='summer'").run();
+    await tabTo(page,confirm); await page.keyboard.press("Enter");
+    await expect(confirmation.getByRole("alert")).toHaveText(t("This selection changed. No courses were archived by this request. Reload the page before reviewing again."));
+    await expect(confirm).toHaveCount(0); await expect(confirmation.getByRole("button",{name:t("Close")})).toBeFocused();
+    expect(await db.prepare("SELECT archived_at FROM courses WHERE id='winter'").first("archived_at")).toBeNull();
+    await page.keyboard.press("Enter"); await expect(preview).toBeFocused();
+    await page.reload(); await courses();
+    await tabTo(page,archived); await page.keyboard.press("Enter");
+    await tabTo(page,btn(t("Reopen course: {0}","Methods (SS)"))); await page.keyboard.press("Enter");
+    await expect(active).toBeFocused(); await page.keyboard.press("Enter");
+    await reviewBoth(); await tabTo(page,confirm);
+    holdBatch=true;
+    try {
+      await page.keyboard.press("Enter"); await expect(confirmation.getByRole("status")).toHaveText(t("Archiving selected courses…"));
+      await page.keyboard.press("Space"); await page.keyboard.press("Escape"); await expect(confirmation).toBeVisible();
+    } finally {holdBatch=false;releaseBatch?.();}
+    await expect(confirmation).toHaveCount(0); await expect(preview).toBeFocused();
+    await expect(page.getByRole("status")).toHaveText(t("Courses archived: {0}. You can reopen them individually in Archived courses.","2"));
+    expect(batchStatuses).toEqual([409,200]);
+    expect(batchBodies).toHaveLength(2);
+    for(const body of batchBodies) {
+      expect(body.archived).toBe(true);
+      expect(body.selection.map(c=>c.id).sort()).toEqual(["summer","winter"]);
+      expect(body.selection.every(c=>c.expectedArchivedAt===null)).toBe(true);
+    }
+    await expect(winter).toHaveCount(0); await expect(summer).toHaveCount(0);
+    await tabTo(page,archived); await page.keyboard.press("Enter"); await expect(winter).toBeVisible(); await expect(summer).toBeVisible();
+    await tabTo(page,btn(t("Reopen course: {0}","Methods (WS)"))); await page.keyboard.press("Enter");
+    await expect(winter).toHaveCount(0); await expect(summer).toBeVisible();
+    if (language === "en") {
+      await tabTo(page,preview); await page.keyboard.press("Enter"); await tabTo(page,pick("WS")); await page.keyboard.press("Space");
+      await tabTo(page,reviewButton); await page.keyboard.press("Enter"); await expect(cancel).toBeFocused();
+      loseReply=true;
+      await tabTo(page,confirmation.getByRole("button",{name:t("Archive selected courses ({0})","1")})); await page.keyboard.press("Enter");
+      await expect(confirmation.getByRole("alert")).toHaveText(t("The archive result could not be confirmed. Reload the page and check Archived courses before trying again."));
+      await expect(confirmation.getByRole("button")).toHaveCount(1);
+      await expect(confirmation.getByRole("button",{name:t("Close")})).toBeFocused();
+      await page.keyboard.press("Enter"); await expect(preview).toBeFocused();
+      expect(batchStatuses).toEqual([409,200,200]); expect(batchBodies).toHaveLength(3);
+      expect(await db.prepare("SELECT count(*) AS n FROM courses WHERE user_id=? AND archived_at IS NOT NULL").bind(owner).first("n")).toBe(2);
+    }
     expect(await db.prepare("SELECT course_id, starts_at FROM items WHERE id='task'").first()).toEqual({course_id:"winter",starts_at:"2030-01-01T13:00:00.000Z"});
   } finally { await page.unrouteAll({behavior:"wait"}); db.close(); }
 });

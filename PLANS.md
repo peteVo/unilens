@@ -39,6 +39,10 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
+### Latest M37 verification: confirmed semester rollover
+
+Preview and selection remain read-only. A second confirmation lists the exact courses and archives at most 20 in one transaction. If the selection changed, nothing is partially archived; if the response is lost, check Archived courses rather than repeating the write. Existing individual reopen remains available. Dates, files and study history do not move. Term grouping can be evaluated separately.
+
 ## Milestones
 
 | ID | Work | Dependencies | Acceptance gate |

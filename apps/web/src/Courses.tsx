@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import type { Course, Item } from "../../../packages/core";
+import type { ArchiveSelection } from "./rollover-action";
 import { RolloverPreview } from "./RolloverPreview";
 import { useText } from "./text";
 
-export function Courses({ courses, items, signedIn, onTasks, onLibrary, onEdit, onArchive }: {
+export function Courses({ courses, items, signedIn, onTasks, onLibrary, onEdit, onArchive, onArchiveBatch }: {
   courses: Course[]; items: Item[]; signedIn: boolean;
   onTasks: (c: Course) => void; onLibrary: (c: Course) => void; onEdit: (c: Course) => void;
+  onArchiveBatch: ArchiveSelection;
   onArchive: (c: Course, archived: boolean) => Promise<void>;
 }) {
   const tx = useText();
@@ -41,7 +43,8 @@ export function Courses({ courses, items, signedIn, onTasks, onLibrary, onEdit, 
       </button>)}
     </div>
     <p className="muted small">{tx("Find archived courses using the Archived courses filter here or in search. Dates, files and study history stay in place.")}</p>
-    {signedIn && <RolloverPreview courses={courses} items={items} />}
+    {signedIn && <RolloverPreview courses={courses} items={items} onArchive={onArchiveBatch}
+      onDone={n => {setError(""); setNotice(tx("Courses archived: {0}. You can reopen them individually in Archived courses.",n));}} />}
     <p role="status" className="small">{notice}</p>
     {error && <p className="alert error" role="alert">{error}</p>}
     <div className="course-grid">

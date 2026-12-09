@@ -52,6 +52,7 @@ import {
   type DocumentPage,
 } from "../../../packages/core/deadlines";
 import { messages } from "./i18n";
+import { archiveConfirmedSelection } from "./rollover-action";
 import { Courses } from "./Courses";
 import { Actions } from "./Actions";
 import { SearchResults } from "./SearchResults";
@@ -1205,6 +1206,9 @@ function App() {
                       requestAnimationFrame(() => document.getElementById("main")?.focus());
                     }}
                     onEdit={c => { if (!needAccount()) { setEditingCourse(c); setModal("course"); } }}
+                    onArchiveBatch={ids => archiveConfirmedSelection(ids, marks => setData(prev => ({
+                      ...prev, courses:prev.courses.map(c => marks.has(c.id) ? {...c, archived_at:marks.get(c.id)!} : c),
+                    })))}
                     onArchive={async (c, archived) => {
                       setBusy(true);
                       try {

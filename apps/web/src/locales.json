@@ -1,4 +1,40 @@
 {
+  "Courses archived: {0}. You can reopen them individually in Archived courses.": {
+    "de": "Archivierte Kurse: {0}. Unter „Archivierte Kurse“ kannst du jeden Kurs wieder öffnen.",
+    "vi": "Đã lưu trữ {0} học phần. Bạn có thể mở lại từng học phần trong mục học phần đã lưu trữ."
+  },
+  "Confirm course archive": {
+    "de": "Archivierung bestätigen",
+    "vi": "Xác nhận lưu trữ học phần"
+  },
+  "Archive these courses? Dates, files, and study history stay in place. You can reopen each course individually.": {
+    "de": "Diese Kurse archivieren? Termine, Dateien und Lernverlauf bleiben erhalten. Du kannst jeden Kurs einzeln wieder öffnen.",
+    "vi": "Lưu trữ các học phần này? Ngày tháng, tệp và lịch sử học tập vẫn được giữ nguyên. Bạn có thể mở lại từng học phần."
+  },
+  "This selection changed. No courses were archived by this request. Reload the page before reviewing again.": {
+    "de": "Diese Auswahl hat sich geändert. Durch diese Anfrage wurde kein Kurs archiviert. Lade die Seite vor der erneuten Prüfung neu.",
+    "vi": "Lựa chọn này đã thay đổi. Yêu cầu này không lưu trữ học phần nào. Hãy tải lại trang trước khi xem lại."
+  },
+  "The archive result could not be confirmed. Reload the page and check Archived courses before trying again.": {
+    "de": "Das Ergebnis konnte nicht bestätigt werden. Lade die Seite neu und prüfe die archivierten Kurse, bevor du es erneut versuchst.",
+    "vi": "Không thể xác nhận kết quả lưu trữ. Hãy tải lại trang và kiểm tra các học phần đã lưu trữ trước khi thử lại."
+  },
+  "Archive selected courses ({0})": {
+    "de": "Ausgewählte Kurse archivieren ({0})",
+    "vi": "Lưu trữ các học phần đã chọn ({0})"
+  },
+  "Archiving selected courses…": {
+    "de": "Ausgewählte Kurse werden archiviert…",
+    "vi": "Đang lưu trữ các học phần đã chọn…"
+  },
+  "Review up to 20 courses at a time to archive them.": {
+    "de": "Wähle höchstens 20 Kurse auf einmal zur Archivierung aus.",
+    "vi": "Chọn tối đa 20 học phần cho mỗi lần lưu trữ."
+  },
+  "Review archive selection": {
+    "de": "Auswahl für die Archivierung prüfen",
+    "vi": "Xem lại các học phần đã chọn để lưu trữ"
+  },
   "Preview semester rollover": {
     "de": "Semesterwechsel ansehen",
     "vi": "Xem trước khi chuyển học kỳ"
