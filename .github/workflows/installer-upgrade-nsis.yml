@@ -150,11 +150,13 @@ jobs:
             $info = (Get-Item -LiteralPath $exe).VersionInfo
             $fileVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
             if ($fileVersion -cne $version) { throw 'Installed executable version mismatch' }
+            Write-Host "Installed file and HKCU registration version: $version."
             "Installed file and HKCU registration version: $version." >> $env:GITHUB_STEP_SUMMARY
             return $r[0].PSChildName
           }
           function WaitOwned([string]$file, [string[]]$arguments) {
             $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+            Write-Host "Owned setup or uninstall process created."
             try {
               if (!$p.WaitForExit(90000)) { throw 'Timed out; abandon disposable runner rather than kill unrelated processes' }
               if ($p.ExitCode -ne 0) { throw 'Installer or uninstaller did not exit successfully' }
@@ -162,10 +164,12 @@ jobs:
           }
           function InstallPinned([string]$file, [string]$pin) {
             Regular $file
+            Write-Host "Checking held setup bytes before launching owned process."
             $held = [IO.File]::Open($file, 'Open', 'Read', 'Read')
             try {
               if ((Get-FileHash -InputStream $held -Algorithm SHA256).Hash -ine $pin) { throw 'Installer pin changed' }
               # The existing candidate smoke uses the same silent per-user setup with /D last.
+              Write-Host "Launching the matched per-user setup."
               WaitOwned $file @('/S', "/D=$install")
             } finally { $held.Dispose() }
           }
@@ -186,9 +190,24 @@ jobs:
               $env:TEMP = Join-Path $env:REHEARSAL 'profiles'; $env:TMP = $env:TEMP
               $argv = @('tests/manual/rehearse-installed-profile.mjs', '--disposable-guest', $phase, $exe)
               if ($id) { $argv += $id }
-              $result = & node @argv
-              if ($LASTEXITCODE -ne 0) { throw 'Installed profile observation failed' }
-              return ($result | ConvertFrom-Json)
+              Write-Host "Starting the disposable app observation: $phase."
+              $settings = [Diagnostics.ProcessStartInfo]::new((Get-Command node.exe -CommandType Application).Source)
+              $settings.UseShellExecute = $false
+              $settings.RedirectStandardOutput = $true
+              $settings.RedirectStandardError = $true
+              foreach ($arg in $argv) { $settings.ArgumentList.Add($arg) }
+              $proc = [Diagnostics.Process]::Start($settings)
+              try {
+                $out = $proc.StandardOutput.ReadToEndAsync()
+                $err = $proc.StandardError.ReadToEndAsync()
+                if (!$proc.WaitForExit(90000) -or !$out.Wait(5000) -or !$err.Wait(5000)) { throw 'Installed app observation exceeded its deadline; discard the runner' }
+                if ($proc.ExitCode -ne 0) {
+                  if ($err.Result -match '(Installed-profile rehearsal did not pass: [a-z -]+\.)') { Write-Host $Matches[1] }
+                  throw 'Installed profile observation failed'
+                }
+                Write-Host "Observed disposable app phase: $phase."
+                return ($out.Result | ConvertFrom-Json)
+              } finally { $proc.Dispose() }
             } finally { $env:TEMP = $oldTemp; $env:TMP = $oldTmp }
           }
           if (@(Records $hkcu).Count -or @(Records $hklm).Count -or (Test-Path -LiteralPath $location) -or

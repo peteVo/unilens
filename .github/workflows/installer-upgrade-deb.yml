@@ -130,10 +130,10 @@ jobs:
         run: |
           set -euo pipefail
           pnpm exec playwright install-deps chromium
-          xvfb-run -a -e /dev/stderr env TMPDIR="$REHEARSAL/profiles" node -e '
+          xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node -e '
             const assert = require("node:assert/strict");
             assert.match(process.env.DISPLAY, /^:[0-9]+$/);
-            assert.equal(require("node:os").tmpdir(), process.env.TMPDIR);
+            assert.notEqual(require("node:os").tmpdir(), process.env.UNILENS_REHEARSAL_SCRATCH);
             console.log("Virtual display wrapper and isolated app temp were observed.");
             '
 
@@ -155,12 +155,13 @@ jobs:
           exe=/opt/UniLens/unilens
           args=()
           if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
-          if xvfb-run -a -e /dev/stderr env TMPDIR="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
+          if xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest seed-a "$exe" "${args[@]}" > "$REHEARSAL/seed.json"; then
             echo 'seed-a: display and harness exited successfully.'
           else
             rc=$?
             printf '%s: display or harness exit %s; report bytes: %s\n' 'seed-a' "$rc" "$(wc -c < "$REHEARSAL/seed.json")" >&2
+            jq -ce 'if type=="object" then {phase,version,result,checkpoint} else {reportType:type} end' "$REHEARSAL/seed.json" 2>/dev/null || true
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/seed.json"
@@ -183,12 +184,13 @@ jobs:
           printf 'B installed over A: %s\n' "$current" | tee -a "$GITHUB_STEP_SUMMARY"
           args=()
           if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
-          if xvfb-run -a -e /dev/stderr env TMPDIR="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
+          if xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest verify-b /opt/UniLens/unilens "$run_id" "${args[@]}" > "$REHEARSAL/verified.json"; then
             echo 'verify-b: display and harness exited successfully.'
           else
             rc=$?
             printf '%s: display or harness exit %s; report bytes: %s\n' 'verify-b' "$rc" "$(wc -c < "$REHEARSAL/verified.json")" >&2
+            jq -ce 'if type=="object" then {phase,version,result,checkpoint} else {reportType:type} end' "$REHEARSAL/verified.json" 2>/dev/null || true
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/verified.json"
@@ -217,12 +219,13 @@ jobs:
         run: |
           set -euo pipefail
           run_id="$(jq -er '.runId' "$REHEARSAL/seed.json")"
-          if xvfb-run -a -e /dev/stderr env TMPDIR="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
+          if xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest restore-a /opt/UniLens/unilens "$run_id" > "$REHEARSAL/restored.json"; then
             echo 'restore-a: display and harness exited successfully.'
           else
             rc=$?
             printf '%s: display or harness exit %s; report bytes: %s\n' 'restore-a' "$rc" "$(wc -c < "$REHEARSAL/restored.json")" >&2
+            jq -ce 'if type=="object" then {phase,version,result,checkpoint} else {reportType:type} end' "$REHEARSAL/restored.json" 2>/dev/null || true
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/restored.json"

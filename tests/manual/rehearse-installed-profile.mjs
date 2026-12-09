@@ -126,7 +126,19 @@ async function run(args) {
   assert(path.isAbsolute(exe) && !/^(?:\\\\|\/\/)/.test(exe) && path.basename(exe) === expectedName);
   assert((await lstat(exe)).isFile() && path.relative(exe, await realpath(exe)) === "");
   const runId = seed ? randomUUID() : priorId;
-  const root = path.join(await realpath(os.tmpdir()), "unilens-installer-rehearsal-" + runId);
+  const selectedBase = process.env.UNILENS_REHEARSAL_SCRATCH;
+  let base = await realpath(os.tmpdir());
+  if (selectedBase !== undefined) {
+    // The hosted Linux orchestrator keeps its private profile base separate from
+    // Xvfb and Electron temporary files. This is a scratch parent, never a profile.
+    assert(process.platform === "linux" && path.isAbsolute(selectedBase));
+    await directoryId(selectedBase);
+    assert(path.basename(selectedBase) === "profiles");
+    assert(/^unilens-deb-rehearsal\.[a-zA-Z0-9]{8}$/.test(path.basename(path.dirname(selectedBase))));
+    await directoryId(path.dirname(selectedBase));
+    base = selectedBase;
+  }
+  const root = path.join(base, "unilens-installer-rehearsal-" + runId);
   const profile = path.join(root, "profile"), ledger = path.join(root, "seed-evidence.json");
   if (seed) {
     // Non-recursive creation is exclusive: never adopt a pre-existing directory.
