@@ -567,3 +567,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Connect the default-off classifier to the dedicated device router in-process. Reconstruct only allowed reads using the device bearer; do not forward desktop cookies or gateway credentials. Minimize response fields/bytes and do not log failing backend diagnostics on this boundary.
 - Nine focused native API and policy/adapter tests passed on integrated omarchy master. Strict TypeScript passed in the implementation worktree. No listener or production gateway integration, no actual device/transport acceptance.
+
+
+### 2026-12-09 — M34 keyboard/narrow preview and M35 candidate evidence
+
+- Reproduced focus loss on pairing in the built preview, then verified keyboard access through connect, loading, tab changes, pagination, revocation and disconnect, at 320 CSS pixels. Strict TypeScript/Vite and 11 Chromium cases passed in the implementation worktree; integrated localization checks passed. Physical assistive-tech acceptance is separate.
+- [Exact packaged evidence](docs/CANDIDATE_EVIDENCE.md) for `3cebdbd`: Linux AppImage/DEB and Windows installer passed smoke; Windows portable executable structure was verified but not launched. Downloaded four-target hash manifest matched SHA256SUMS. No release or installation on a personal workspace.

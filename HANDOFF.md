@@ -100,6 +100,10 @@ Five serial trials passed existing graph/retrieval component guards. Median whol
 
 The offline classifier now has an in-process adapter that reconstructs only the two allowed reads, uses the existing device authorization routes (no gateway credentials), limits the returned data and turns rejected or failed reads into the same no-store response. Nine local policy, adapter and native API tests passed, including separate accounts, revoked/expired devices, bounded results and no network calls. Nothing binds or serves this adapter. Private host/TLS selection, alerts, transport and a physical pairing pilot remain open.
 
+## M34 phone preview keyboard and narrow-screen access (2026-12-09)
+
+The built preview lost focus after keyboard pairing. Focus now remains on meaningful controls through connect, switched views, pending reads, page transitions, errors and disconnect. Chromium verified the keyboard-only journey at 320 CSS pixels, including a long title without horizontal overflow. Strict TypeScript/Vite and 11 targeted scenarios passed in the implementation worktree. This is not a physical phone or screen-reader result. Next: default-off checks in the packaged smoke journey.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
