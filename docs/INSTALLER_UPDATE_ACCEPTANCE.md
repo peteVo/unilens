@@ -1,6 +1,6 @@
 # Installer upgrade and rollback: two-version acceptance gate
 
-**Decision: open.** A clean install followed by an uninstall is not an upgrade. M33 needs two real, differently versioned packages on **each** installer platform, plus an independent recovery of the pre-upgrade data. This is a proposed disposable-host test, not an instruction to change an installed workstation.
+**Hosted synthetic upgrade and recovery passed on both platforms. Production distribution and real-device acceptance remain open.** The evidence below distinguishes package return, independent workspace restore, and an actual database schema upgrade. These are disposable-host tests, not instructions to change an installed workstation.
 
 ## What we have
 
@@ -69,3 +69,14 @@ A NSIS SHA-256 is `ffc3c53cc8150dffe12fff6af4f789e2923502fd6411d664f21b92ff3d0f1
 
 
 A separate opt-in schema variant checks that the early A recovery point has neither of the two new migrations, that the newer B workspace ran both migrations while preserving the existing synthetic identity and document, and that fresh A uses the original backup rather than opening B data. Both migration marks and the resulting table/column are checked from native snapshots. It still does not ship an automatic updater or assert backwards compatibility for opening a newer workspace with A.
+
+
+### Verified installed schema upgrade and independent recovery
+
+[Ubuntu 24.04 run 48382159568](https://github.com/peteVo/unilens/actions/runs/48382159568) and [Windows x64 run 48382211785](https://github.com/peteVo/unilens/actions/runs/48382211785), both at `8f795f9`, used the original verified A and the **distinct** [fixture build 48381449337](https://github.com/peteVo/unilens/actions/runs/48381449337) from `cf9f9a0` plus the disposable 0.2.1 version override. New B DEB SHA-256: `5da8ff0729c09985404831b57bb7a4077ea1f904e9f8cb4ee2b652993c19e397`; new B NSIS SHA-256: `fb5c03ebf366e6abe37d0212bb57d8617c987374e9e1fdd30348dee30bece566`. Both artifact archives and installer files were independently hashed. The Linux payload contained byte-identical copies of the two reviewed migration files.
+
+The installed B preserved the original account, course ID and exact pinned PDF on each platform. Only its retained snapshot had the reminder-receipt and course-archive migrations, including the applied schema; the A backup did not. After exact A package return, a new separate A workspace recovered the same original course and PDF with the original schema, without B-only data. A never opened the B profile; both snapshots retained their fingerprints. This is not a backward-schema guarantee, automatic rollback, production signing, a public update channel or physical-machine acceptance.
+
+### Separate test-key readiness on the actual fixture bytes
+
+The [offline rehearsal](../tests/manual/preflight-installed-fixture-update.ts) ran locally on both exact fixture installers above. For each it verified a temporary Ed25519 test signature over the independently pinned bytes, confirmed an independently seeded synthetic recovery point in another scratch workspace, and recorded `prepared` with `installAuthorized: false`. A false checksum was rejected on the same DEB bytes. No installer was launched by this check; it ran separately from the hosted installer evidence. No production key or signature was involved.
