@@ -32,7 +32,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
 | M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; D016 fixed and hosted-verified, local integrated connector tests awaiting CI and network review, read-only phone preview local; change/alert behavior and private transport remain open |
-| M33 | Pending — trusted updates, migration and recovery |
+| M33 | In progress — test-key signed metadata preflight; artifact acquisition/verification workflow, migration and recovery remain open |
 | M34 | Pending — usability, real AI evaluation, security and performance |
 | M35 | Pending — integrated functional acceptance and accurate user documentation |
 | M36–M38 | Planned after M35 — repeatable release evidence, semester maintenance and long-session reliability |
@@ -519,3 +519,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Separate same-origin browser preview with an ephemeral bearer, explicit paged courses/items, bounded request/body and no cookies, redirects, referrer or persistent workspace cache. Default-off transport and the restricted desktop gateway remain unchanged.
 - Strict TypeScript/Vite and nine focused Chromium scenarios passed on omarchy, including paging, terminal authorization errors, reload, timeout and disconnect during a pending read. Hosted and physical evidence are separate. Change/alert UI and private boundary review remain on M32.
+
+
+### 2026-12-09 — M33 signed metadata preflight and localization coverage
+
+- Added bounded, versioned signed-update metadata checked offline with externally supplied Ed25519 trust anchor, expected target/channel, version, freshness and replay sequence. This verifies metadata, not downloaded bytes or the installation process; no production wiring.
+- On integrated omarchy master: strict TypeScript and nine local tests passed across update preflight, existing candidate/installer helpers and language coverage for university, paired devices and phone preview. [Connector CI for `fc4e19b`](https://github.com/peteVo/unilens/actions/runs/48354740924) passed the Windows and Ubuntu matrix and both browser suites; live network review is separate.
