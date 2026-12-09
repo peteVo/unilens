@@ -156,6 +156,10 @@ The dedicated read adapter passed a test over actual TLS on a random loopback po
 
 Added a [manual pilot script](tests/manual/windows-portable-acceptance.ps1) that requires a disposable non-admin Windows host and independently verified commit/file digest. It does not launch a process. An optional bounded operator observation records only reported UI startup and closure, not wrapper exit, process cleanup or sandbox attestation. Static checks on omarchy passed; PowerShell execution and real portable acceptance remain open.
 
+## M33 two-version installer acceptance plan (2026-12-09)
+
+The [installer plan](docs/INSTALLER_UPDATE_ACCEPTANCE.md) identifies both verified package sets as 0.2.0: different commits and hashes do not test a version upgrade. The plan requires a genuinely newer fixture on disposable Linux/Windows hosts and separates same-profile upgrade, package return and independently verified older data recovery. No installer ran. Windows CI now parses the portable preflight script without executing it; the actual portable launcher still needs a proper Windows observation.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
