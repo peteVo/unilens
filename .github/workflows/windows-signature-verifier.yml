@@ -1,0 +1,21 @@
+name: Windows signature verifier self-test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/windows-signature-verifier.yml'
+      - 'scripts/verify-windows-candidate-signature.ps1'
+      - 'tests/manual/windows-signature-verifier.test.ps1'
+permissions:
+  contents: read
+jobs:
+  verify-fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise Windows trust and artifact identity against non-release fixtures
+        shell: pwsh
+        run: ./tests/manual/windows-signature-verifier.test.ps1
