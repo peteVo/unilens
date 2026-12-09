@@ -4402,6 +4402,8 @@
     "de": "Desktop-Diagnose",
     "vi": "Chẩn đoán ứng dụng máy tính"
   },
+  "Build metadata: not recorded.": {"de":"Build-Metadaten: nicht erfasst.","vi":"Thông tin bản dựng: không được ghi lại."},
+  "Recorded build: commit {0}, run {1}, attempt {2}. This does not verify the publisher.": {"de":"Erfasster Build: Commit {0}, Lauf {1}, Versuch {2}. Dies bestätigt nicht die Identität des Herausgebers.","vi":"Bản dựng đã ghi: commit {0}, lượt chạy {1}, lần thử {2}. Thông tin này không xác minh nhà phát hành."},
   "Checking diagnostics…": {"de": "Diagnose läuft…", "vi": "Đang kiểm tra thông tin chẩn đoán…"},
   "Diagnostics ready.": {"de": "Diagnosedaten verfügbar.", "vi": "Đã có thông tin chẩn đoán."},
   "Refresh diagnostics": {

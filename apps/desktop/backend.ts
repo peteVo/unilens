@@ -1,3 +1,4 @@
+export { readPackagedBuild } from "./recorded-build";
 export { default } from "../api/index";
 export { createBackup } from "../../scripts/backup";
 export { createDesktopModelTransfers, inspectDesktopModels, testDesktopModel, verifyDesktopModel } from "./local-models";

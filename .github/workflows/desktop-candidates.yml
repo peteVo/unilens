@@ -2,6 +2,10 @@ name: Desktop candidates
 on:
   workflow_dispatch:
     inputs:
+      include_build_identity:
+        description: Record this exact unsigned candidate source in package metadata
+        type: boolean
+        default: false
       capture_performance:
         description: "Capture five fresh-profile DEB and NSIS smoke runs (OS caches not flushed)"
         type: boolean
@@ -18,6 +22,8 @@ jobs:
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
       CAPTURE_PERFORMANCE: ${{ inputs.capture_performance && '1' || '0' }}
+      INCLUDE_BUILD_IDENTITY: ${{ inputs.include_build_identity && '1' || '0' }}
+      RUNNER_ENVIRONMENT: ${{ runner.environment }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +33,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @unilens/desktop test
       - run: pnpm exec vitest run tests/desktop-release.test.ts tests/desktop-storage.test.ts tests/desktop-models.test.ts
+      - name: Record unsigned source identity in the disposable build manifest
+        if: inputs.include_build_identity
+        run: node --import tsx scripts/stage-unsigned-candidate-identity.ts stage --unsigned-hosted-candidate
       - name: Build and verify Linux package payloads
         if: runner.os == 'Linux'
         shell: bash
@@ -40,6 +49,9 @@ jobs:
           mkdir "$scratch/appimage"
           sudo apt-get update
           sudo apt-get install -y "$candidate/unilens-desktop_${version}_amd64.deb"
+          if [[ "$INCLUDE_BUILD_IDENTITY" == 1 ]]; then
+            node --import tsx scripts/stage-unsigned-candidate-identity.ts check-asar --unsigned-hosted-candidate /opt/UniLens/resources/app.asar
+          fi
           xvfb-run -a node apps/desktop/smoke.mjs "/opt/UniLens/unilens" | tee "$candidate/smoke-linux-deb.json"
           repeat_failed=0
           if [[ "$CAPTURE_PERFORMANCE" == 1 ]]; then
@@ -62,6 +74,9 @@ jobs:
           test -f "$helper" && test ! -L "$helper" && test "$(realpath -- "$helper")" = "$helper"
           sudo chown root:root -- "$helper"
           sudo chmod 4755 -- "$helper"
+          if [[ "$INCLUDE_BUILD_IDENTITY" == 1 ]]; then
+            node --import tsx scripts/stage-unsigned-candidate-identity.ts check-asar --unsigned-hosted-candidate "$scratch/appimage/squashfs-root/resources/app.asar"
+          fi
           xvfb-run -a node apps/desktop/smoke.mjs "$scratch/appimage/squashfs-root/unilens" | tee "$candidate/smoke-linux-appimage.json"
           pnpm exec tsx scripts/desktop-artifacts.ts "$candidate" "$GITHUB_SHA" linux-appimage-x64,linux-deb-x64 --manifest desktop-candidate-linux.json --checksums SHA256SUMS-linux
           cat "$candidate/SHA256SUMS-linux"
@@ -113,6 +128,10 @@ jobs:
           $result = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installed") -PassThru -Wait
           if ($result.ExitCode -ne 0) { throw 'Windows installer failed' }
           $exe = Get-Item -LiteralPath (Join-Path $installed 'UniLens.exe')
+          if ($env:INCLUDE_BUILD_IDENTITY -eq '1') {
+            node --import tsx scripts/stage-unsigned-candidate-identity.ts check-asar --unsigned-hosted-candidate (Join-Path $installed 'resources/app.asar')
+            if ($LASTEXITCODE -ne 0) { throw 'Installed Windows build identity did not match' }
+          }
           $smokeOut = Join-Path $releaseDir 'smoke-windows-nsis.json'
           node apps/desktop/smoke.mjs $exe.FullName | Tee-Object -FilePath $smokeOut
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke failed' }

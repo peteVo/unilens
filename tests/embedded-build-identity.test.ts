@@ -24,3 +24,18 @@ it("refuses malformed, partial or free-form identities instead of displaying unt
   expect(check(packaged({unilensBuild:identity}),{...index,commit:"master"})).toStrictEqual({status:"invalid"});
   expect(()=>make({...index,commit:"master"})).toThrow("Invalid candidate build context");
 });
+
+it("allows staging only for the approved hosted candidate workflow and exact checkout", async () => {
+  const {packageBuildContext}=await import("../scripts/stage-unsigned-candidate-identity");
+  const commit="b".repeat(40);
+  const env={GITHUB_ACTIONS:"true",RUNNER_ENVIRONMENT:"github-hosted",GITHUB_EVENT_NAME:"workflow_dispatch",
+    GITHUB_WORKFLOW:"Desktop candidates",GITHUB_SHA:commit,GITHUB_REPOSITORY:"peteVo/unilens",GITHUB_RUN_ID:"12345",GITHUB_RUN_ATTEMPT:"1"};
+  const manifest={name:"@unilens/desktop",version:"0.2.0"};
+  expect(packageBuildContext(env,commit,manifest)).toEqual({schemaVersion:1,repository:"peteVo/unilens",version:"0.2.0",
+    commit,runId:"12345",attempt:1});
+  expect(()=>packageBuildContext(env,"a".repeat(40),manifest)).toThrow();
+  expect(()=>packageBuildContext({...env,RUNNER_ENVIRONMENT:"self-hosted"},commit,manifest)).toThrow();
+  expect(()=>packageBuildContext({...env,GITHUB_EVENT_NAME:"pull_request"},commit,manifest)).toThrow();
+  expect(()=>packageBuildContext({...env,GITHUB_WORKFLOW:"Checks"},commit,manifest)).toThrow();
+  expect(()=>packageBuildContext({...env,GITHUB_RUN_ATTEMPT:"001"},commit,manifest)).toThrow();
+});

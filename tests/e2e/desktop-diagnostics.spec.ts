@@ -30,7 +30,9 @@ for (const language of ["en","de","vi"] as const) test(`desktop diagnostics repo
     reads++;
     if (reads === 1) return null;
     if (reads === 3) { await held; throw Error("synthetic refusal"); }
-    return {appVersion: reads===2 ? "0.2.0" : "0.2.1",platform:"linux",packaged:true,sandboxEnabled:true,
+    return {appVersion: reads===2 ? "0.2.0" : "0.2.1",
+      ...(reads === 4 ? {buildIdentity:{schemaVersion:1,repository:"peteVo/unilens",version:"0.2.1",commit:"ab".repeat(20),runId:"12345",attempt:2}} : {}),
+      platform:"linux",packaged:true,sandboxEnabled:true,
       trayAvailable:true,keyringAvailable:false,storageGiB:1,managedBytes:0,databaseBytes:2000,freeDiskGiB:1,memoryGiB:4,ollamaState:"not-installed"};
   });
   await context.route("**/*", async route => {
@@ -53,6 +55,7 @@ for (const language of ["en","de","vi"] as const) test(`desktop diagnostics repo
   await expect(status).toHaveText(t("Diagnostics unavailable."));
   await reach(page,retry); await page.keyboard.press("Enter");
   await expect(section.getByRole("list")).toContainText("0.2.0");
+  await expect(section.getByText(t("Build metadata: not recorded."))).toBeVisible();
   await expect(retry).toBeFocused(); await page.keyboard.press("Enter");
   try {
     await expect(status).toHaveText(t("Checking diagnostics…"));
@@ -65,5 +68,8 @@ for (const language of ["en","de","vi"] as const) test(`desktop diagnostics repo
   await expect(section.getByRole("list")).toContainText("0.2.1");
   await expect(retry).toBeFocused();
   await expect(status).toHaveText(t("Diagnostics ready."));
+  const recorded = t("Recorded build: commit {0}, run {1}, attempt {2}. This does not verify the publisher.")
+    .replace("{0}","ab".repeat(20)).replace("{1}","12345").replace("{2}","2");
+  await expect(section.getByText(recorded,{exact:true})).toBeVisible();
   expect(reads).toBe(4);
 });

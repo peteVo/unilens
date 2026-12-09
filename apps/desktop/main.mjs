@@ -81,7 +81,7 @@ async function start() {
   const profile = app.getPath("userData");
   const { default: api, applyDesktopWorkspaceLimits, createBackup, createDesktopModelTransfers, createManagedFileStore, databaseSizeOrZero, desktopDatabaseName,
     desktopFilesDirName, desktopSecretsName, importLegacyWorkspace,
-    inspectDesktopModels, parseDesktopSecrets, requireLocalOllama, testDesktopModel, verifyDesktopModel } = await import("./build/api.mjs");
+    inspectDesktopModels, parseDesktopSecrets, readPackagedBuild, requireLocalOllama, testDesktopModel, verifyDesktopModel } = await import("./build/api.mjs");
   const importedDirectory = path.join(profile, "imported-workspace");
   const defaultDirectory = existsSync(path.join(profile, desktopDatabaseName)) ? profile : path.join(profile, "workspace");
   const directory = existsSync(path.join(importedDirectory, desktopDatabaseName)) ? importedDirectory : defaultDirectory;
@@ -176,6 +176,7 @@ async function start() {
     ]);
     return {
       appVersion: app.getVersion(),
+      buildIdentity: readPackagedBuild(app.isPackaged && app.getAppPath() === path.join(process.resourcesPath, "app.asar"), process.resourcesPath, app.getVersion()),
       platform: process.platform,
       packaged: app.isPackaged,
       sandboxEnabled: !app.commandLine.hasSwitch("no-sandbox"),

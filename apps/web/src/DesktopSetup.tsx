@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { recordedBuild, type EmbeddedBuildIdentity } from "../../../packages/core/build-identity";
 import type { Preferences } from "../../../packages/core/index";
 import type { DesktopModelStatus, DesktopModelTestResult, DesktopModelTransfer, DesktopRuntimeState } from "../../desktop/local-models";
 import type { DesktopCloudStatus } from "./DesktopCloud";
@@ -8,6 +9,7 @@ type Language = Preferences["language"];
 export type DesktopProfile = { firstRun: boolean; language: Language; storageGiB: number; localModel: string | null };
 export type DesktopDiagnosticsInfo = {
   appVersion: string;
+  buildIdentity?: EmbeddedBuildIdentity | null;
   platform: string;
   packaged: boolean;
   sandboxEnabled: boolean;
@@ -181,6 +183,7 @@ export function DesktopDiagnostics() {
     return () => { current.current = null; };
   }, [refresh]);
   if (!bridge) return null;
+  const build = info?.packaged ? recordedBuild(info.buildIdentity, info.appVersion) : null;
   const usedMB = info ? formatter.format((info.managedBytes + info.databaseBytes) / (1024 * 1024)) : null;
   const ollamaLabel = info?.ollamaState === "ready"
     ? "Local AI runtime ready (cloud disabled)"
@@ -195,6 +198,9 @@ export function DesktopDiagnostics() {
       {info && (
         <ul className="small muted">
           <li>{tx("Version {0} · {1}", info.appVersion, info.platform)} · {info.sandboxEnabled ? tx("Sandbox active") : <span className="warning-text">{tx("Sandbox disabled. Reinstall a verified UniLens package.")}</span>}</li>
+          <li style={{overflowWrap:"anywhere"}}>{build
+            ? tx("Recorded build: commit {0}, run {1}, attempt {2}. This does not verify the publisher.",build.commit,build.runId,build.attempt)
+            : tx("Build metadata: not recorded.")}</li>
           {usedMB !== null && <li>{tx("{0} MB used of {1} GiB limit", usedMB, info.storageGiB)}</li>}
           {info.freeDiskGiB !== null && <li>{tx("{0} GiB free on workspace volume", formatter.format(info.freeDiskGiB))}</li>}
           <li>{info.keyringAvailable ? tx("OS keyring available") : tx("OS keyring unavailable. Unlock GNOME Keyring or KWallet to store optional cloud keys.")}</li>
