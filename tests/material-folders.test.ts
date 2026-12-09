@@ -26,7 +26,7 @@ test("local folder sync preserves module ownership, deduplicates renames, replac
       .sort())
       sqlite.exec(await fs.readFile("migrations/" + migration, "utf8"));
     sqlite.exec(
-      "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES ('u','one@test.invalid','hash','salt','now'),('other','other@test.invalid','hash','salt','now'); INSERT INTO courses VALUES ('c','u','Networks','NET','sage'),('other-course','other','Private','P','sage')",
+      "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES ('u','one@test.invalid','hash','salt','now'),('other','other@test.invalid','hash','salt','now'); INSERT INTO courses(id,user_id,name,code,color) VALUES ('c','u','Networks','NET','sage'),('other-course','other','Private','P','sage')",
     );
     const db = {
       prepare(sql: string) {
@@ -424,7 +424,7 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
         .sort())
         sqlite.exec(await fs.readFile("migrations/" + migration, "utf8"));
       sqlite.exec(
-        "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES ('u','cache@test.invalid','hash','salt','now'); INSERT INTO courses VALUES ('c','u','Systems','SYS','sage')",
+        "INSERT INTO users (id,email,password_hash,salt,created_at) VALUES ('u','cache@test.invalid','hash','salt','now'); INSERT INTO courses(id,user_id,name,code,color) VALUES ('c','u','Systems','SYS','sage')",
       );
       const db = {
         prepare(sql: string) {

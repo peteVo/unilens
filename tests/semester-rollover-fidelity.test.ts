@@ -31,8 +31,8 @@ function workspace(dir: string) {
   return { db, files, file, call };
 }
 
-// This is card archiving + full native recovery, not a semester-level archive API.
-test("retains two terms' colliding titles, dated records, cited originals and review history when a card is archived and the workspace restored", async () => {
+// Explicit single-course rollover and independent card archiving, not inferred semester grouping or view filtering.
+test("retains two terms' colliding titles, dated records, cited originals and review history when a course is archived, restored and reopened", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "unilens-two-terms-"));
   const source = path.join(root, "source"), restored = path.join(root, "restored");
   let w = workspace(source), cookie = "";
@@ -79,11 +79,27 @@ test("retains two terms' colliding titles, dated records, cited originals and re
       { expected_version: card.version, archived });
     const archived = await archive(review.card, true);
     expect(archived.archived).toBe(true);
-    async function checkTerms(oldCard: StudyCard) {
+    const courseRoute = "/courses/"+terms[0].course+"/archive";
+    const setCourseArchive = (archived: boolean) => json<{id:string; archived_at:string|null}>(courseRoute, { archived });
+    const unstarted = await json<Snapshot>("/data");
+    expect(unstarted.courses.every(c => c.archived_at === null)).toBe(true);
+    expect((await w.call("", courseRoute, {archived:true})).status).toBe(401);
+    const other = await w.call("", "/auth/register", {email:"other@example.test",password:"another-synthetic-password"});
+    expect(other.ok).toBe(true);
+    const otherCookie = other.headers.get("set-cookie")!.split(";")[0];
+    expect((await w.call(otherCookie,courseRoute,{archived:true})).status).toBe(404);
+    expect((await w.call(cookie,courseRoute,{archived:"false"})).status).toBe(400);
+    expect((await w.call(cookie,courseRoute,{archived:true,user_id:"other"})).status).toBe(400);
+    expect((await w.call(cookie,"/courses/missing/archive",{archived:true})).status).toBe(404);
+    const archivedCourse = await setCourseArchive(true);
+    expect(archivedCourse).toEqual({id:terms[0].course,archived_at:expect.any(String)});
+    expect(new Date(archivedCourse.archived_at!).toISOString()).toBe(archivedCourse.archived_at);
+    expect(await setCourseArchive(true)).toEqual(archivedCourse); // retry does not restamp
+    async function checkTerms(oldCard: StudyCard, courseStamp = archivedCourse.archived_at) {
       const records = await json<Snapshot>("/data"); // Same account snapshot as Settings → Export my records.
       expect(records.courses).toHaveLength(2); expect(records.items).toHaveLength(2);
       for (const [i,t] of terms.entries()) {
-        expect(records.courses).toContainEqual(expect.objectContaining({ id:t.course, name:t.title, code:t.code }));
+        expect(records.courses).toContainEqual(expect.objectContaining({ id:t.course, name:t.title, code:t.code, archived_at:i===0 ? courseStamp : null }));
         expect(records.items).toContainEqual(expect.objectContaining({ id:"task-"+t.course, course_id:t.course, title:"Problem set", starts_at:t.deadline }));
         const card = i === 0 ? oldCard : current;
         const { cards: visible } = await json<StudyWorkspace>("/study?course_id="+t.course);
@@ -107,10 +123,13 @@ test("retains two terms' colliding titles, dated records, cited originals and re
     await importLegacyWorkspace(backup, restored, { migrationsDir });
     w.db.close(); w = workspace(restored);
     await checkTerms(archived);
+    expect(await setCourseArchive(false)).toEqual({id:terms[0].course,archived_at:null});
+    expect(await setCourseArchive(false)).toEqual({id:terms[0].course,archived_at:null});
+    await checkTerms(archived, null); // reopening this course did not unarchive its individual card
     const reactivated = await archive(archived, false);
     expect(reactivated.archived).toBe(false);
     w.db.close(); w = workspace(restored);
-    await checkTerms(reactivated); // Explicit restore, then database restart.
+    await checkTerms(reactivated, null); // Explicit restore, then database restart.
     w.db.close(); w = workspace(source);
     await checkTerms(archived); // Unarchive in the restored copy never touched the source or backup.
     expect(await verifyBackup(backup)).toEqual(manifest);
@@ -126,11 +145,24 @@ test("retains two terms' colliding titles, dated records, cited originals and re
     const merged = await json<Snapshot>("/data");
     for (const t of terms) {
       const owned = merged.courses.find(c => c.code === t.code)!;
+      expect(owned.archived_at).toBe(t === terms[0] ? archivedCourse.archived_at : null);
       expect(owned.id).not.toBe(t.course); // Account-local IDs are deliberately remapped.
       expect(merged.items).toContainEqual(expect.objectContaining({ course_id: owned.id, starts_at: t.deadline, title: "Problem set" }));
       expect((await json<StudyWorkspace>("/study?course_id="+owned.id)).cards).toEqual([]);
       expect((await w.call(cookie, "/library/revisions/revision-"+t.course+"/parts/0")).status).toBe(404);
     }
     expect((await w.call(cookie, `/study/cards/${old.id}/reviews`)).status).toBe(404);
+    const importedOld = merged.courses.find(c => c.code === terms[0].code)!;
+    await json("/courses/"+importedOld.id+"/archive", {archived:false});
+    await json("/restore", exported);
+    expect((await json<Snapshot>("/data")).courses.find(c => c.id===importedOld.id)?.archived_at).toBeNull();
+    const rearchived = await json<{archived_at:string}>("/courses/"+importedOld.id+"/archive", {archived:true});
+    const {archived_at: _omitted, ...oldFormatCourse} = importedOld;
+    await json("/restore", {courses:[oldFormatCourse],items:[]}); // old-format export cannot silently reopen an existing course
+    expect((await json<Snapshot>("/data")).courses.find(c => c.id===importedOld.id)?.archived_at).toBe(rearchived.archived_at);
+    expect((await w.call(cookie,"/restore",{courses:[{...oldFormatCourse,archived_at:"not a date"}],items:[]})).status).toBe(400);
+    const legacy = {courses:[{id:"legacy",name:"Older records export",code:"LEG",color:"sage"}],items:[]};
+    await json("/restore", legacy);
+    expect((await json<Snapshot>("/data")).courses.find(c => c.code==="LEG")?.archived_at).toBeNull();
   } finally { w.db.close(); await rm(root,{ recursive:true, force:true }); }
 });

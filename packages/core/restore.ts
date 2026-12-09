@@ -8,7 +8,10 @@ export type RestoreResult = {
 };
 export const restoreInput = z
   .object({
-    courses: z.array(courseInput.extend({ id })).max(200),
+    courses: z.array(courseInput.extend({
+      id,
+      archived_at: z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString()).nullable().optional(),
+    })).max(200),
     sources: z
       .array(z.object({ id, name: z.string().trim().min(1).max(150) }))
       .max(50)

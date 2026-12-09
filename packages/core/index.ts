@@ -86,7 +86,8 @@ export type Action = z.infer<typeof actionInput> & {
   id: string;
   created_at: string;
 };
-export type Course = z.infer<typeof courseInput> & { id: string };
+// Older records exports and bundled demo snapshots have no archive marker; absence means active.
+export type Course = z.infer<typeof courseInput> & { id: string; archived_at?: string | null };
 export type Item = z.infer<typeof itemInput> & {
   id: string;
   source_id: string | null;

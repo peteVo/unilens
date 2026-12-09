@@ -391,7 +391,7 @@ app.get("/api/data", async (c) => {
   const [courses, items, sources, changes, prefs, actions] = await Promise.all([
     db
       .prepare(
-        "SELECT id,name,code,color FROM courses WHERE user_id=? ORDER BY name",
+        "SELECT id,name,code,color,archived_at FROM courses WHERE user_id=? ORDER BY name",
       )
       .bind(user)
       .all(),
@@ -552,6 +552,15 @@ app.put("/api/courses/:id", async (c) => {
   return r.meta.changes
     ? c.json({ ok: true })
     : c.json({ error: "Course not found" }, 404);
+});
+// Mark only this owned course. Do not alter or hide linked records, review state or originals.
+app.post("/api/courses/:id/archive", async (c) => {
+  const id = z.string().min(1).max(100).parse(c.req.param("id"));
+  const { archived } = z.strictObject({ archived: z.boolean() }).parse(await c.req.json());
+  const row = await c.env.DB.prepare(
+    "UPDATE courses SET archived_at=CASE WHEN ?=1 THEN COALESCE(archived_at,?) ELSE NULL END WHERE id=? AND user_id=? RETURNING id,archived_at",
+  ).bind(Number(archived), new Date().toISOString(), id, c.get("user")).first<{ id:string; archived_at:string|null }>();
+  return row ? c.json(row) : c.json({ error: "Course not found" }, 404);
 });
 app.delete("/api/courses/:id", async (c) => {
   const user = c.get("user");
