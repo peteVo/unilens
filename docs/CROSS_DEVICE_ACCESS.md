@@ -23,7 +23,7 @@ UniLens is **local-first with the desktop workspace as the single authoritative 
 
 ## Read-only browser preview
 
-An authenticated desktop user can open **Settings → Open read-only phone preview**. This only tests the UI at the same UniLens address; it does not connect a phone or enable networking. On an already authorized same-origin endpoint, paste the token into the masked field to page through courses or dated items. The preview does not use account cookies, store records or tokens across reloads, edit coursework, or send notifications.
+An authenticated desktop user can open **Settings → Open read-only phone preview**. This only tests the UI at the same UniLens address; it does not connect a phone or enable networking. On an already authorized same-origin endpoint, paste the token into the masked field to page through courses, dated items, or changes. Changes use a separate bounded bearer-only response so the preview need not fetch the older combined workspace payload. The preview does not use account cookies, store records or tokens across reloads, edit coursework, or send notifications.
 
 ## Verification Status
 

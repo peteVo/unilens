@@ -66,11 +66,15 @@ The production browser UI, real API, signup/session and migrated in-memory deskt
 
 ## M32 read-only phone preview (2026-12-09)
 
-Settings links to a same-origin, read-only browser preview. It reads one bounded course/item page at a time without the desktop session cookie, stores no token or records in persistent browser storage, and clears memory on disconnect, reload, expiry or revocation. On omarchy strict TypeScript/Vite and nine targeted Chromium tests passed. No listener or gateway changed. Exact CI, change/alert presentation, reviewed private transport and physical phone pairing remain unverified. M33 test-key trust validation may proceed independently of these gates.
+Settings links to a same-origin, read-only browser preview. It reads one bounded course/item page at a time without the desktop session cookie, stores no token or records in persistent browser storage, and clears memory on disconnect, reload, or when a read returns an expiry or revocation error. On omarchy strict TypeScript/Vite and nine targeted Chromium tests passed. No listener or gateway changed. Exact CI, change/alert presentation, reviewed private transport and physical phone pairing remain unverified. M33 test-key trust validation may proceed independently of these gates.
 
 ## M33 offline update preflight (2026-12-09)
 
 The test-key verifier checks an Ed25519 signature on the exact bytes before opening the metadata. It then checks a pinned expected channel/target, strictly newer version, a monotonic caller-held replay sequence and a short validity window. Existing candidate packaging format and file verification remain unchanged. Omarchy strict TypeScript and nine targeted update, candidate and localization checks passed. There is still no production key, downloader, installer launch, durable replay state, or update UI. Keep artifact-byte verification, consent and recovery mandatory before any update execution.
+
+## M32 read-only device change feed (2026-12-09)
+
+The preview now has a Changes view with explicit next-page, refresh and check-for-new controls. Its separate bearer-only endpoint projects at most 100 records; sequence, not timestamp, determines progress. Synthetic SQLite/API checks cover tied timestamps, gaps, exact page shape, different accounts, disabled mode and revoked tokens. Strict TypeScript/Vite, five targeted unit checks and ten Chromium checks passed locally. No listener, gateway, alert delivery, or account permissions changed. Hosted verification, dedicated transport review and physical pairing remain open; the next independent M33 task verifies staged file bytes against the signed metadata without installing them.
 
 ## Progress and next sequence
 
