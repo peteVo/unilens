@@ -1,25 +1,34 @@
 # Unsigned desktop candidate evidence
 
-**9 December 2026 · UniLens 0.2.0 · exact commit `ce1153fd765f355d108688ac3da42d804274213b`.** The [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48389076510) and [ordinary Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48389051444) passed for this revision only. The merged evidence ties all four targets and three smoke reports to the pinned run. These are unsigned, time-limited development artifacts, not a published release.
+**9 December 2026 · UniLens 0.2.0 · exact commit `956ef5995085023aa5f5eb911587c95c5b8702f5`.** The [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48395148891) and [ordinary Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48395152741) passed for this revision only. The merged evidence ties all four targets and three smoke reports to the pinned run. These are unsigned, time-limited development artifacts, not a published release.
 
 | Package | SHA-256 | Packaged verification |
 |---|---|---|
-| `UniLens-0.2.0.AppImage` | `518cbc7bef11f28f0ba474ee452214e5cf7f09c36248e87e6f2898e7e4475b1e` | Extracted AppImage smoke, not a mounted wrapper launch |
-| `unilens-desktop_0.2.0_amd64.deb` | `dee8bcbf4fb90c3d879d47c2a7d99155ad770f8a781b9a99321067d0aed549d4` | Ubuntu 24.04 package install, smoke and remove |
-| `UniLens-0.2.0-windows-x64-setup.exe` | `90ee897e6a297843048d43628bf2ba4fdef98095448433a0860e89510ef9f5e0` | Runner installer, installed app smoke and uninstall |
-| `UniLens-0.2.0-windows-x64-portable.exe` | `d5dc3021779ae742a13803f923cdf6a6b72a3fec3c26c43baac7b987f2c34e58` | Executable header only; no portable launch smoke |
+| `UniLens-0.2.0.AppImage` | `1c25b81bba25c2232f636b3ef74c7b67f5430e7eb8264780f9f69837298ad1bc` | Extracted AppImage smoke, not a mounted wrapper launch |
+| `unilens-desktop_0.2.0_amd64.deb` | `85b81a993a591e0924b4f3433884b6c29e30140473b44078ff5f28dab57929e3` | Ubuntu 24.04 package install, smoke and remove |
+| `UniLens-0.2.0-windows-x64-setup.exe` | `2bd1e788e1f2bab9176c1a04175cbf5cc3848dd90f34918aceea84f6b2726428` | Runner installer, installed app smoke and uninstall |
+| `UniLens-0.2.0-windows-x64-portable.exe` | `8b2f49d0173be0f733e79fd7437a0711c37c97bd767aa59a74526839c228fa77` | Executable header only; no portable launch smoke |
 
 The [packaged smoke](../apps/desktop/smoke.mjs) used a fresh synthetic profile, local sign-up, PDF import/index, diagnostics, AI mock and backup/import. All three reports record Electron 45.6.1 and bundled Node 24.23.0, sandbox enabled and both university sync and private pairing off; the manual calendar import remained available. This Ubuntu run left the host-wide namespace sandbox policy unchanged. No live model, institution, physical device or production updater was tested.
 
 | Target | Startup | PDF import/index | Initial aggregate working set |
 |---|---:|---:|---:|
-| AppImage extracted payload | 476 ms | 356 ms | 583416 KiB |
-| Installed DEB | 770 ms | 354 ms | 601780 KiB |
-| Installed Windows NSIS | 1618 ms | 368 ms | 385176 KiB |
+| AppImage extracted payload | 446 ms | 237 ms | 578036 KiB |
+| Installed DEB | 1054 ms | 245 ms | 592040 KiB |
+| Installed Windows NSIS | 1914 ms | 363 ms | 378280 KiB |
 
-These are single runner observations, not five-sample medians or physical cold-system acceptance. The DEB was ready in 770 ms in this run, but this is one sample. The [five-sample and phase follow-ups](LOCAL_PERFORMANCE_CHECKPOINT.md) are from the prior pinned DEB and must not be conflated with this build.
+These are single runner observations, not five-sample medians or physical cold-system acceptance. The DEB was ready in 1,054 ms in this run, but this is one sample. The [five-sample and phase follow-ups](LOCAL_PERFORMANCE_CHECKPOINT.md) are from the prior pinned DEB and must not be conflated with this build.
 
 ## Independent offline checks for this exact run
+
+- Verified the first-attempt merged artifact `16332180138` (SHA-256 `10adcc18e526798301051c28e787e9980c1b822eb6d120cd583053f258d45d7c`) and three smoke reports. Separately matched the Linux and Windows artifact archives and hashed all four actual extracted members against the table.
+- Matched the installed DEB's actual ASAR build label to the independent candidate index. CI also matched the installed NSIS and extracted AppImage labels, not the portable runtime. The descriptive label does not verify the publisher.
+- The [Linux DEB inventory](../scripts/inventory-candidate-deb.py) checked 13 selected files, including six direct x86-64 ELF files (247,022,840 bytes). The [backend inventory](../scripts/inventory-backend-bundle.ts) reconstructed the actual bundled API byte-for-byte (SHA-256 `79a4bd666d90332c1ef64ddf80d03648b3bf364e2716b1b5f65ae89cad1621ce`). The earlier renderer attribution below is not evidence for this revision.
+- The [Windows installed-file inventory](../scripts/inventory-candidate-nsis.py) independently matched the same-run installed NSIS evidence and installer/smoke hashes, using artifact `16331076056` (ZIP SHA-256 `f2fc49f352689903cd5a93257fa6b81d0075e9763689d8fd35552e393948e466`; report SHA-256 `09e49515f99d5f98de8a7579a69ca8e5d7a305209e8179f587a4689ecb6a954b`). Its four measured files were the main executable, ffmpeg DLL, Electron notice and Chromium notices. This does not certify installation derivation, publisher trust, notice completeness, license compliance or a full SBOM.
+
+The candidate includes explicitly confirmed semester archiving, both all-day calendar fixes, and first-run backup retry. The later managed PDF read retry is in source but not in these binaries.
+
+## Previously selected candidate: `ce1153f` (not the download above)
 
 - The [archive verifier](../scripts/verify-candidate-evidence.py) matched the successful first attempt and merged artifact `16328850857`, SHA-256 `e42de6306308f69c48aa2c9152b7e434cc727cb63253f080dd1c5f3067d4bd3b`, and the three smoke reports and four target checksums. The Windows portable file has no GUI report.
 - Independently hashed the Linux ZIP (`08c6513a539422c7162efae965f57813a0cc81ade4e3b25ec7220caed45cea0a`) and extracted DEB, then verified thirteen selected package files with the [DEB inventory](../scripts/inventory-candidate-deb.py) and six direct x86-64 ELF files (247,022,840 bytes), and exact installed smoke SHA-256 `b92c28c995cdabdaa702528e1031aa905a398251545f023df81f62bfe2121a1c`.

@@ -1,6 +1,6 @@
 # UniLens — current handoff
 
-Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is from commit `ce1153f`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48389076510), [exact checks](https://github.com/peteVo/unilens/actions/runs/48389051444), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
+Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is from commit `956ef59`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48395148891), [exact checks](https://github.com/peteVo/unilens/actions/runs/48395152741), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
 
 ## Current milestone status
 
@@ -12,7 +12,7 @@ Hosted or synthetic evidence is not the same as physical, real-user or productio
 | **M32: connectors and private device** | Synthetic ICS/Moodle import and revocation; local all-day import and editor checks across offsets; scoped read-only preview, isolated loopback TLS and silent quiet-hours/reconnect. Both features remain off by default. | Real institution, approved private network and physical phone pairing. No remote alert delivery. |
 | **M33: trusted updates and recovery** | [Hosted Linux and Windows](docs/INSTALLER_UPDATE_ACCEPTANCE.md#verified-installed-schema-upgrade-and-independent-recovery) applied real schema changes, preserved the original PDF and restored old data in a separate older profile. Exact fixture test-key readiness passed without install authorization. | Production signing/key custody, a shipping trust channel/updater and real-user recovery. |
 | **M34–M35: hardening and current candidate** | Unsigned installed DEB/NSIS and extracted AppImage smoke; synthetic accessibility and grounding; prior pinned DEB median 437 ms; updated guides. | Slow first launch, independently cold/physical performance, real model evaluation, independent review, mounted AppImage and Windows portable launch, clean-device acceptance. |
-| **M36: release evidence** | Digest-bound archive verification, 13 selected Linux components and byte-matched JS attribution for both backend and renderer in the exact DEB. | Hosted exercise of the new four-file Windows inventory, complete native inventory, release SBOM and license review. |
+| **M36: release evidence** | Verified archives and all four package hashes, 13 selected Linux components and four installed Windows files. Byte-matched backend in current DEB; renderer measured in a prior DEB. | Complete native/renderer inventory and license review for release; full SBOM not verified. |
 | **M37: semester rollover** | Reversible course archive, archived Search and Tasks filters, retained coursework and read-only rollover preview with separately confirmed archive of up to 20 courses. | Term grouping and broader acceptance; no implicit archive or hidden deadlines. |
 | **M38: long-session reliability** | Synthetic indexing restarts, explicit recovery of interrupted managed PDF reads, and foreground reminder deduplication across desktop port changes. | Physical suspend/resume, actual OS notifications and resource use over representative long sessions. |
 
