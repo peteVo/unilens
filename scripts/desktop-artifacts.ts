@@ -88,6 +88,10 @@ export { release as desktopReleaseSchema, type Target as DesktopTarget };
 
 export function selectNewerDesktopArtifact(parsed: DesktopRelease, target: Target, currentVersion: string) {
   if (!newerVersion(parsed.version, currentVersion)) throw new Error("The update version is not newer");
+  return selectDesktopArtifact(parsed, target);
+}
+
+export function selectDesktopArtifact(parsed: DesktopRelease, target: Target) {
   const seen = new Set<Target>();
   for (const artifact of parsed.artifacts) {
     if (seen.has(artifact.target) || artifact.filename !== artifactName(artifact.target, parsed.version))
