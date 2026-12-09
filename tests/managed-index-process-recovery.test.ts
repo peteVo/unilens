@@ -15,7 +15,8 @@ async function interruptOwnedChild(root:string, stage:Stage, nonce:string) {
   const child=spawn(process.execPath,[path.join(root,"child.mjs"),stage,nonce],{
     cwd:root,stdio:["ignore","pipe","ignore"],windowsHide:true,
     // The bundled child needs neither credentials, inherited NODE_OPTIONS, PATH nor preloads.
-    env:Object.fromEntries(["SystemRoot","TMP","TEMP","TMPDIR"].flatMap(k=>process.env[k] ? [[k,process.env[k]!]] : [])),
+    env:{ ...Object.fromEntries(["SystemRoot","TMP","TEMP","TMPDIR"].flatMap(k=>process.env[k] ? [[k,process.env[k]!]] : [])),
+      UNILENS_INDEX_TEST_TEMP:path.dirname(root) },
   });
   let seen="", requested=false, invalid=false;
   const stop=()=>{if(child.exitCode===null && child.signalCode===null) child.kill("SIGKILL");};
@@ -33,9 +34,9 @@ async function interruptOwnedChild(root:string, stage:Stage, nonce:string) {
       });
       child.once("close",(code,signal)=>{
         // libuv can expose a Win32 termination as a nonzero exit code instead of a POSIX signal.
-        // 81/82 are the fixture's own timeout/error codes, never successful interruption.
+        // 81 through 89 are the fixture's own timeout/error codes, never successful interruption.
         const terminated = signal==="SIGKILL" ||
-          (process.platform==="win32" && code!==null && code!==0 && code!==81 && code!==82);
+          (process.platform==="win32" && code!==null && code!==0 && (code<81 || code>89));
         if (!invalid && requested && child.killed && terminated) resolve();
         else reject(Error(`Synthetic checkpoint was not interrupted (marker=${requested}, stopped=${child.killed}, invalid=${invalid}, code=${code}, signal=${signal})`));
       });
