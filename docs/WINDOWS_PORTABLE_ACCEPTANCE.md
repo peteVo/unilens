@@ -8,6 +8,15 @@ The [desktop package definition](../apps/desktop/package.json) produces a separa
 
 A normal Windows launch attempt for the [selected unsigned 0.2.0 candidate](https://github.com/peteVo/unilens/actions/runs/48414836910#artifacts) stopped at Microsoft Defender SmartScreen. The operator-provided dialog showed “Windows protected your PC”, named `UniLens-0.2.0-windows-x64-portable.exe`, and reported “Unknown publisher”. The on-device checksum was not independently witnessed. No bypass was requested or observed; first-run setup, the Today workspace, and normal exit were not observed. This is a blocked launch attempt, not a GUI failure after startup or a pass. Retest the normal shell launch with an independently verified, approved signed candidate and unchanged Windows protections. A valid publisher signature is not itself proof of a SmartScreen pass.
 
+## Approved signed candidate: before the next device attempt
+
+1. Obtain the approved source/build identity, final package hashes and signer certificate DER SHA-256 from the release owner or an approved independent record. Do not derive the expected values from the files being checked. Work on both portable and NSIS copies in a trusted, access-controlled local staging directory; the preparation script is not an ingestion tool for untrusted paths.
+2. Run the [verification-only script](../scripts/verify-windows-candidate-signature.ps1) for each final EXE with its approved file digest and signer pin. Keep its result separate from the signed updater manifest. Reject nonvalid, catalog-only, wrong-signer, wrong-digest and missing-timestamp results.
+3. Independently run `signtool verify /pa /tw /v <file>` with the approved Windows SDK and normal trust policy. Require exit 0 and review timestamp and certificate details. Warnings are not a pass. A timestamp certificate presence flag alone is insufficient. See [Microsoft SignTool verification options](https://learn.microsoft.com/en-us/windows/desktop/seccrypto/signtool).
+4. Retest the verified portable file with the ordinary shell launch and unchanged protections on the approved clean Windows device. Record the observed prompt or successful first run and exit. [SmartScreen evaluates reputation separately](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation); cryptographic verification does not guarantee no warning.
+
+No signer, SDK installation, signing or signed-candidate test was authorized or performed by this preparation.
+
 ## Smallest proposed hosted check
 
 Use one opt-in Windows runner step **after** current candidate verification and NSIS uninstall. Keep it separate from installed-package smoke, performance budgets and publication.
