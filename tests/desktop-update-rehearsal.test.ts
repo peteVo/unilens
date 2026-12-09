@@ -1,13 +1,14 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
-import { desktopDatabaseName, desktopSecretsName, importLegacyWorkspace } from "../apps/desktop/legacy-storage";
+import { desktopDatabaseName, desktopSecretsName } from "../apps/desktop/legacy-storage";
 import { createBackup } from "../scripts/backup";
 import { desktopUpdateReplayStore } from "../scripts/desktop-update-replay";
+import { prepareDesktopUpdate } from "../scripts/prepare-desktop-update";
 
 it("rehearses recovery before accepting a verified staged candidate without changing the installed version", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "unilens-update-readiness-"));
@@ -50,30 +51,53 @@ it("rehearses recovery before accepting a verified staged candidate without chan
     await writeFile(staged, bytes);
     const store = desktopUpdateReplayStore(state);
     const accepted = () => store.read("beta", target);
-    let tries = 0;
-    async function rehearse(backup: string) {
-      // Test-only caller policy: restore into a fresh trial profile and verify the
-      // fixture survived before making the explicit acceptance transition.
-      const trial = at("restore-" + ++tries);
-      await importLegacyWorkspace(backup, trial, { migrationsDir });
+    const backupHash = sha(await readFile(path.join(good, "workspace.sqlite")));
+    const originalAccept = store.acceptStaged.bind(store);
+    let recoveryCalls = 0, allowIdentity = true, scratch = "";
+    async function confirmRecoveredCopy(trial: string) {
+      recoveryCalls++;
+      scratch = path.dirname(trial); // Observed only in this test to check cleanup ordering.
       const snapshot = new DatabaseSync(dbPath(trial), { readOnly: true });
       try { expect(snapshot.prepare("SELECT id,user_id,name FROM courses").all()).toEqual([course]); }
       finally { snapshot.close(); }
       expect(JSON.parse(await readFile(path.join(trial, desktopSecretsName), "utf8"))).toEqual(secrets);
-      return store.acceptStaged(envelope, signature, { publicKey: keys.publicKey, channel: "beta",
-        target, currentVersion: await readFile(installed, "utf8"), now: () => clock.getTime() }, staged);
+      return allowIdentity;
     }
-
-    for (const backup of [at("missing-backup"), damaged]) {
-      await expect(rehearse(backup)).rejects.toThrow();
+    const accept = vi.spyOn(store, "acceptStaged").mockImplementation(async (...args) => {
+      await expect(access(scratch)).rejects.toMatchObject({ code: "ENOENT" });
+      return originalAccept(...args);
+    });
+    const request = { consent: true, backupDirectory: good, migrationsDir, confirmRecoveredCopy, replay: store,
+      candidate: { metadata: envelope, signature, stagedFile: staged, trust: { publicKey: keys.publicKey,
+        channel: "beta" as const, target: "linux-deb-x64" as const, currentVersion: await readFile(installed, "utf8"),
+        now: () => clock.getTime() } } };
+    expect(await prepareDesktopUpdate({ ...request, consent: false,
+      get backupDirectory(): string { throw new Error("Must not inspect inputs without consent"); },
+    })).toEqual({ status: "consent-required", installAuthorized: false });
+    expect(recoveryCalls).toBe(0);
+    for (const backupDirectory of [at("missing-backup"), damaged]) {
+      expect(await prepareDesktopUpdate({ ...request, backupDirectory })).toEqual({ status: "recovery-not-confirmed", installAuthorized: false });
       expect(accepted()).toBeNull();
     }
+    expect(recoveryCalls).toBe(0);
+    allowIdentity = false;
+    expect(await prepareDesktopUpdate(request)).toEqual({ status: "recovery-not-confirmed", installAuthorized: false });
+    await expect(access(scratch)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(accept).not.toHaveBeenCalled();
+    expect(accepted()).toBeNull();
+
+    allowIdentity = true;
     await writeFile(staged, Buffer.alloc(bytes.length)); // same size, wrong digest
-    await expect(rehearse(good)).rejects.toThrow(/SHA-256/);
+    expect(await prepareDesktopUpdate(request)).toEqual({ status: "candidate-not-accepted", installAuthorized: false });
     expect(accepted()).toBeNull();
     await writeFile(staged, bytes);
-    await expect(rehearse(good)).resolves.toEqual({ status: "accepted", sequence: 2 });
+    expect(await prepareDesktopUpdate(request)).toEqual({ status: "prepared", sequence: 2, installAuthorized: false });
+    expect(accepted()).toEqual({ sequence: 2, digest: sha(envelope) });
+    expect(await prepareDesktopUpdate(request)).toEqual({ status: "already-prepared", sequence: 2, installAuthorized: false });
+    await writeFile(staged, Buffer.alloc(bytes.length));
+    expect(await prepareDesktopUpdate(request)).toEqual({ status: "candidate-not-accepted", installAuthorized: false });
     expect(accepted()).toEqual({ sequence: 2, digest: sha(envelope) });
     expect(await readFile(installed, "utf8")).toBe("0.1.0");
+    expect(sha(await readFile(path.join(good, "workspace.sqlite")))).toBe(backupHash);
   } finally { state.close(); await rm(root, { recursive: true, force: true }); }
 });
