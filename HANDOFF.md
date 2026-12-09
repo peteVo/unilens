@@ -52,6 +52,10 @@ Authenticated `/api/device-sync/snapshot` now pages courses and items separately
 
 Settings → Paired devices lists and revokes devices even while sync is off, and issues time-limited, read-only tokens only if private sync was already enabled. The token is shown once in memory and cleared when dismissed or leaving Settings. The server now blocks token issuance with sync disabled. On omarchy, the build, 220 unit tests (1 skipped) and 2 synthetic Chromium pairing scenarios passed. The earlier device change commit `cf10edf` passed [Windows/Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48318881917), including both browser suites. Next: a synthetic same-origin read-only phone view with in-memory token and bounded snapshot paging; private TLS transport, physical pairing and release remain separate gates.
 
+## Milestone audit (2026-12-09)
+
+At `ba14416`, the checkout was clean and matched the fetched upstream. See [the audit and downstream backlog](docs/ROADMAP_AUDIT.md#december-9-milestone-re-audit). [Snapshot CI](https://github.com/peteVo/unilens/actions/runs/48319579817) passed both platforms. [Pairing commit CI](https://github.com/peteVo/unilens/actions/runs/48319982354) failed the same four existing Settings scenarios on both platforms; each run had 49 passing and four failing browser checks. Recover Settings and reverify the exact commit before continuing M32 phone work. M36–M38 are planned, not started; they do not dilute the M32–M35 acceptance gates.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
@@ -65,8 +69,9 @@ Settings → Paired devices lists and revokes devices even while sync is off, an
 | M29 | Passed (`5ba4f5e`, `6fe8877`, `2a54e98`): D001–D005, D007, D014, D015 closed; green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates, `6212ff4`, `f58cd58`): 4-target Linux/Windows candidates, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified |
 | M31 | Passed (GUI/diagnostics/mocked self-test, `f9ffeb5`): green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392); live Ollama eval deferred to M34 |
-| M32 | Next — complete connector-to-workspace import and private cross-device pairing/transport (D008–D009) |
+| M32 | Active — fix Settings regression (D016), then integrated connector verification and private phone client/transport (D008–D009) |
 | M33–M35 | Trusted updates/recovery, usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
+| M36–M38 | Post-acceptance backlog; no new publication authority |
 
 Prior local report (ThinkPad): 217 passed/1 skip (37 files), native parity 68/68, native desktop 8/8, strict TypeScript/Vite/API bundle passed; those local results do not override the hosted regressions. M15 old ignored artifacts at apps/desktop/release/phase2-alpha-699fa3c/ are not proof for current code. Latest entry JS reported 264.28 kB / 79.80 kB gzip, not full installed size/RAM.
 

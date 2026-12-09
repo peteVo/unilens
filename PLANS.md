@@ -31,10 +31,11 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
-| M32 | In progress — ICS workspace import slice implemented; setup UI, Moodle mapping and private device access remain open |
+| M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; Settings regression D016, integrated connector tests, phone view and private transport remain open |
 | M33 | Pending — trusted updates, migration and recovery |
 | M34 | Pending — usability, real AI evaluation, security and performance |
 | M35 | Pending — integrated functional acceptance and accurate user documentation |
+| M36–M38 | Planned after M35 — repeatable release evidence, semester maintenance and long-session reliability |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 

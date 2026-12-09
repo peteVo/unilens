@@ -48,3 +48,36 @@ The detached checkout at `/tmp/unilens-baseline` used Node.js 24.13.0, pnpm 11.2
 | Cloudflare Free CPU ceiling | Historic synthetic staging measured 32–43 ms for sign-in, 118 ms for first import and 66 ms for unchanged import against a 10 ms allowance. The gate failed. Measure representative local alternatives and keep provider cost and authorization explicit. See [deployment evidence](DEPLOYMENT.md). |
 | Private documents, retrieval and sync | Source originals, revisions, annotations and citations need account checks. Provider processing needs explicit egress consent, time/size limits, safe failure modes and untrusted-text handling. Phone/network sync and closed-browser notifications need a separate design and device evidence. |
 | Release evidence gaps | Physical Windows and phone acceptance, independent accessibility/security review, remote runtime and provider checks, and OCR/model quality across unseen documents remain distinct from deterministic tests. |
+
+## December 9 milestone re-audit
+
+Baseline: clean omarchy `master` at `ba14416`, same SHA fetched from origin. Source, test entry points, existing evidence and exact hosted jobs were compared against the milestones. This is an evidence audit, not a fresh run of every historical acceptance test. "Passed" below is limited to the named scope.
+
+| Milestone | What is implemented and evidenced | Unmet acceptance / next check |
+|---|---|---|
+| M0–M9 | Historical local MVP, including the rebrand, local operation, document reader, grounded Q&A, translation, tutoring, practice, exams and concepts. See [Phase I evidence](history/PHASE_I_LEDGER.md). | Preserve existing behavior; do not extend historical Linux/fixture evidence to clean OS, physical devices, release or arbitrary model quality. |
+| M10–M12 | Electron architecture/desktop lifecycle, native SQLite, managed originals and legacy/storage recovery paths. Native tests and earlier packaged smoke exist. | Current clean-system installs and lifecycle evidence, plus current baseline cold-start/RSS and verified upgrade/rollback. M33–M35. |
+| M13–M15 | Graphical onboarding/diagnostics and optional model manager; Windows NSIS/portable and Linux AppImage/DEB candidates built under M30. | Clean-system, native picker/keyring and real inference evidence; desktop signed updates and installed upgrade/restore not passed. M31 evidence is scoped, M33–M35 carry the remainder. |
+| M16–M17 | Library, managed/mapped imports and persistent retrieval are implemented; fixture tests cover ownership and citations. | Current packaged workflow and realistic corpus benchmarks; real multilingual retrieval/citation/abstention evaluation. M34–M35. |
+| M18–M22 | Study Studio/TSV, translation, tutor, exams and graph have persistence-backed browser journeys from M29. | Real-model usefulness, layout/export fidelity and rubric/relationship accuracy are not certified by mock fixtures. M34–M35. |
+| M23 | ICS and Moodle course/assignment/calendar import and consent controls implemented, with separate browser and connector fixtures. | An integrated synthetic UI-to-workspace journey and reviewed networking; live institutional access is separately gated. D008/M32. |
+| M24 | Scoped device credentials, revocation, deadline alert dedupe and paging exist. | Settings regression, read-only client, reviewed private transport and physical phone pairing. D009/D016/M32. |
+| M25–M27 | Bundle splitting, accessibility work, risk/fault tests and distribution docs exist. | Current Windows performance and assistive tech, independent security audit, release-commit SBOM, current installer docs and owner license/publication. M34–M35. |
+| M28 | Release-readiness checklist exists; acceptance not passed. | Carry remaining clean-OS, integration, signing, external review, feedback and publication evidence forward. |
+| M29 | Earlier user workflows passed Windows and Ubuntu CI. | The current branch is not green: [Checks #120](https://github.com/peteVo/unilens/actions/runs/48319982354) reports 49 passing and four failing non-isolated browser tests on each OS. Restore Settings first (D016). |
+| M30 | All four unsigned CI targets and candidate checksums were verified for earlier pinned commits. | Current commit and clean installed workflow must be reverified; no physical or signed release claim. |
+| M31 | GUI diagnostics, tray, AppImage relaunch and mocked AI self-test verified. | Real inference and clean-system optional setup remain M34–M35 gates. |
+| M32 | Substantial implementation; [snapshot CI](https://github.com/peteVo/unilens/actions/runs/48319579817) passed on both OSes. | Fix D016, then close D008/D009 with integrated tests, phone view and boundary review. |
+| M33 | Release metadata test helpers and recovery primitives exist; operator steps are not a desktop updater. | Test-key signed update and rehearsed native migration/recovery. |
+| M34 | Mock evaluations and earlier performance/accessibility/security evidence exist. | Current measurements, real local inference evaluation where available, reproducible SBOM and independent review. |
+| M35 | Documentation and unsigned candidate infrastructure exist. | Fresh end-to-end packaged acceptance on both OSes and docs verified against those binaries. |
+
+### Post-acceptance development backlog
+
+| Milestone | Dependency | Acceptance |
+|---|---|---|
+| M36 — Repeatable release evidence | M35 working candidate | One reproducible candidate evidence index binds commit, artifact checksums, SBOM, OS/install results and limitations. A local verifier rejects a missing, mismatched or stale report with synthetic fixtures. No public release or signing-key change. |
+| M37 — Semester rollover without losing evidence | M35 stable storage and recovery | Validate an opt-in archive/restore journey on representative multi-term fixtures. Current views are decluttered; archived coursework stays searchable by explicit filter and retains citations, originals, dates and review history across restart, export and restore. No auto-deletion or external storage. |
+| M38 — Long-session reliability | M35 benchmarks and M37 representative fixture | Establish a repeatable synthetic soak check for document indexing, reminders and background refresh across suspend/resume and restart. Detect stale jobs, duplicate notifications, growing queues and resource regressions against recorded baselines. Fix confirmed defects; keep diagnostics local. |
+
+After these milestones, review actual failures and measured friction, choose the next small in-scope improvement with explicit evidence and acceptance, then implement, verify and record it. Do not treat a backlog as authorization for unrelated expansion, costs, publication, private-data use or live connections. If there is no evidence-backed runnable improvement, retain the exact blocker rather than creating speculative work.
