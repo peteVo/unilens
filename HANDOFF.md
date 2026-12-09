@@ -1,6 +1,6 @@
 # UniLens — current handoff
 
-Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is `b6bdc6c`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48383276413), [exact checks](https://github.com/peteVo/unilens/actions/runs/48383278176), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
+Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is from commit `ce1153f`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48389076510), [exact checks](https://github.com/peteVo/unilens/actions/runs/48389051444), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
 
 ## Current milestone status
 

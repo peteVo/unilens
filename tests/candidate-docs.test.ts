@@ -6,6 +6,7 @@ const read = (file: string) => readFileSync(new URL("../" + file, import.meta.ur
 const evidence = read("docs/CANDIDATE_EVIDENCE.md");
 const readme = read("README.md");
 const quickstart = read("docs/QUICKSTART.md");
+const handoff = read("HANDOFF.md");
 const paragraphs = (doc: string) => doc.trim().split(/\n\s*\n/);
 const runLink = /\[[^\]]*candidate[^\]]*\]\((https:\/\/github\.com\/peteVo\/unilens\/actions\/runs\/\d+)\)/i;
 const artifactsLink = /\[[^\]]+\]\((https:\/\/github\.com\/peteVo\/unilens\/actions\/runs\/\d+)#artifacts\)/gi;
@@ -44,6 +45,15 @@ function checkGuide(guide: string, checkpoint: string) {
 describe("unsigned candidate guide consistency", () => {
   it.each([["README", readme], ["Quickstart", quickstart]])("%s points to the selected candidate", (_, guide) => {
     checkGuide(guide, evidence);
+  });
+  it("keeps the active handoff revision, candidate run and exact checks aligned", () => {
+    const active = paragraphs(handoff)[1];
+    const expected = paragraphs(evidence)[1];
+    expect(/commit `([a-f0-9]{7})`/.exec(active)?.[1]).toBe(/exact commit `([a-f0-9]{7})[a-f0-9]{33}`/.exec(expected)?.[1]);
+    expect(runLink.exec(active)?.[1]).toBe(runLink.exec(expected)?.[1]);
+    const exactChecks = /\[exact checks\]\((https:\/\/github\.com\/peteVo\/unilens\/actions\/runs\/\d+)\)/.exec(active)?.[1];
+    expect(exactChecks).toBeDefined();
+    expect(exactChecks).toBe(/\[ordinary Linux and Windows checks\]\((https:\/\/github\.com\/peteVo\/unilens\/actions\/runs\/\d+)\)/.exec(expected)?.[1]);
   });
   it("lists the same four binaries and SHA-256 digests in the README and current evidence", () => {
     // The current evidence table immediately follows the checkpoint paragraph.

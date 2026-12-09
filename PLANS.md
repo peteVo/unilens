@@ -31,11 +31,11 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
-| M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; D016 fixed and hosted-verified, local integrated connector tests awaiting CI and network review, read-only phone preview and change view local; alerts and private transport remain open |
-| M33 | In progress — test-key signed metadata preflight; artifact acquisition/verification workflow, migration and recovery remain open |
-| M34 | In progress — deterministic grounding report; real AI, usability, security and current performance evidence remain open |
-| M35 | Pending — integrated functional acceptance and accurate user documentation |
-| M36–M38 | Planned after M35 — repeatable release evidence, semester maintenance and long-session reliability |
+| M32 | Synthetic ICS/Moodle flows and consent verified; isolated read-only pairing and quiet-hours behavior verified. Live institution, approved private network and physical phone pairing remain open. |
+| M33 | Installed Linux and Windows schema upgrades and recovery into fresh older profiles verified; test-key readiness passed. Production trust/updater and real-user recovery remain open. |
+| M34 | Synthetic grounding, focused accessibility and pinned hosted performance measured; real model, physical performance, assistive tech and independent review remain open. |
+| M35 | Selected unsigned 0.2.0 candidate verified in the Linux/Windows hosted scope; see the handoff for the exact revision. Windows portable launch, mounted AppImage, clean devices and release acceptance remain open. |
+| M36–M38 | In progress — pinned package inventory and JS attribution, reversible semester maintenance, and synthetic long-session reliability. See the [milestone status and remaining gates](HANDOFF.md#current-milestone-status). |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
