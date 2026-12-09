@@ -1,4 +1,44 @@
 {
+  "Preview changes": {
+    "de": "Änderungen ansehen",
+    "vi": "Xem trước thay đổi"
+  },
+  "Confirm import": {
+    "de": "Import bestätigen",
+    "vi": "Xác nhận nhập"
+  },
+  "Previewing calendar…": {
+    "de": "Kalendervorschau wird geladen…",
+    "vi": "Đang xem trước lịch…"
+  },
+  "New: {0}. Updated: {1}. Unchanged: {2}.": {
+    "de": "Neu: {0}. Geändert: {1}. Unverändert: {2}.",
+    "vi": "Mới: {0}. Thay đổi: {1}. Không đổi: {2}."
+  },
+  "Nothing has been imported. The calendar is checked again when you confirm.": {
+    "de": "Es wurde nichts importiert. Beim Bestätigen wird der Kalender erneut geprüft.",
+    "vi": "Chưa nhập dữ liệu nào. Lịch sẽ được kiểm tra lại khi bạn xác nhận."
+  },
+  "Enter a source name.": {
+    "de": "Gib einen Namen für die Quelle ein.",
+    "vi": "Nhập tên nguồn."
+  },
+  "Check the source name and choose a supported .ics file. Nothing was imported.": {
+    "de": "Prüfe den Quellnamen und wähle eine unterstützte .ics-Datei. Es wurde nichts importiert.",
+    "vi": "Kiểm tra tên nguồn và chọn tệp .ics được hỗ trợ. Chưa nhập dữ liệu nào."
+  },
+  "Preview unavailable. Nothing was imported.": {
+    "de": "Vorschau nicht verfügbar. Es wurde nichts importiert.",
+    "vi": "Không xem trước được. Chưa nhập dữ liệu nào."
+  },
+  "Preview or file read unavailable. Nothing was imported.": {
+    "de": "Die Vorschau oder die Datei konnte nicht geladen werden. Es wurde nichts importiert.",
+    "vi": "Không thể xem trước hoặc đọc tệp. Chưa nhập dữ liệu nào."
+  },
+  "Import could not be confirmed. Reload the workspace and check Sources before trying again.": {
+    "de": "Der Import konnte nicht bestätigt werden. Lade den Arbeitsbereich neu und prüfe die Quellen, bevor du es erneut versuchst.",
+    "vi": "Không thể xác nhận kết quả nhập. Hãy tải lại không gian làm việc và kiểm tra mục Nguồn trước khi thử lại."
+  },
   "Courses archived: {0}. You can reopen them individually in Archived courses.": {
     "de": "Archivierte Kurse: {0}. Unter „Archivierte Kurse“ kannst du jeden Kurs wieder öffnen.",
     "vi": "Đã lưu trữ {0} học phần. Bạn có thể mở lại từng học phần trong mục học phần đã lưu trữ."

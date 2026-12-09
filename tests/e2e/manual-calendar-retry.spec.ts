@@ -65,7 +65,10 @@ test("manual calendar fallback rejects partial overlap; explicitly retrying the 
     expect(await snapshot()).toEqual(before); expect(await changes()).toBe(beforeChanges);
     expect(await db.prepare("SELECT COUNT(*) AS n FROM sources").first("n")).toBe(1);
     await dialog.getByLabel("Calendar to update").selectOption({label:"Local term calendar"});
-    await submit.click(); await expect(dialog).toHaveCount(0); // retry retained the selected file
+    const preview=dialog.getByRole("button",{name:"Preview changes",exact:true});
+    await preview.click();await expect(dialog.getByRole("status")).toContainText("New: 1. Updated: 1. Unchanged: 0.");
+    expect(await snapshot()).toEqual(before);expect(await changes()).toBe(beforeChanges);expect(imports).toHaveLength(2);
+    await dialog.getByRole("button",{name:"Confirm import",exact:true}).click(); await expect(dialog).toHaveCount(0); // retry retained the selected file
     expect(await snapshot()).toEqual([
       {...before[0],starts_at:"2099-01-08T09:00:00.000Z"},
       {id:expect.any(String),title:secondTitle,status:"open",verification:"confirmed",starts_at:"2099-01-15T12:00:00.000Z",source_id:before[0].source_id},

@@ -63,6 +63,7 @@ import { MaterialDates } from "./MaterialDates";
 import { DesktopDiagnostics, DesktopSetup, DesktopStorage, type DesktopProfile } from "./DesktopSetup";
 import { DesktopModels } from "./DesktopModels";
 import { PrivateDevices } from "./PrivateDevices";
+import { ManualCalendar } from "./ManualCalendar";
 import { UniversityCalendars } from "./UniversityCalendars";
 import { DesktopCloud } from "./DesktopCloud";
 import type { LibraryCitation } from "./Library";
@@ -1738,9 +1739,9 @@ function App() {
         <dialog
           ref={dialog}
           aria-labelledby="modal-title"
-          onCancel={() => setModal(null)}
+          onCancel={(e) => { if (modal==="import" && busy) e.preventDefault(); else setModal(null); }}
           onClick={(e) => {
-            if (e.target === dialog.current) setModal(null);
+            if (e.target === dialog.current && !(modal==="import" && busy)) setModal(null);
           }}
         >
           <div className="modal-heading">
@@ -1764,6 +1765,7 @@ function App() {
             <button
               className="icon-button"
               aria-label={tx("Close dialog")}
+              disabled={modal==="import" && busy}
               onClick={() => setModal(null)}
             >
               <X size={20} />
@@ -2046,73 +2048,10 @@ function App() {
             </form>
           )}
           {modal === "import" && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget),
-                  file = f.get("file") as File;
-                if (file.size > 2_000_000) {
-                  setError("Choose a file under 2 MB.");
-                  return;
-                }
-                act(
-                  async () =>
-                    api("/import", "POST", {
-                      name: f.get("name"),
-                      source_id: f.get("source_id") || undefined,
-                      text: await file.text(),
-                    }),
-                  "Calendar imported. Check Sources for coverage.",
-                );
-              }}
-            >
-              <p className="muted">
-                {tx(
-                  "Export an .ics calendar from Moodle or RWTHonline. Recurring calendars currently require an export of individual events.",
-                )}
-              </p>
-              <label>
-                {tx("Source name")}
-                <input
-                  name="name"
-                  required
-                  maxLength={100}
-                  defaultValue="University calendar"
-                />
-              </label>
-              <label>
-                {tx("Calendar to update")}
-                <select name="source_id">
-                  <option value="">{tx("Detect automatically")}</option>
-                  {data.sources
-                    .filter((s) => s.kind === "file")
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                {tx("Calendar file")}
-                <input
-                  name="file"
-                  type="file"
-                  accept=".ics,text/calendar"
-                  required
-                />
-              </label>
-              <p className="muted small">
-                {tx(
-                  "Repeat uploads are matched by their event IDs, even if the source name changes. For partially overlapping exports, choose the existing source above. File imports do not check automatically.",
-                )}
-              </p>
-              <div className="modal-actions">
-                <button className="primary" disabled={busy}>
-                  {busy ? tx("Importing…") : t.import}
-                </button>
-              </div>
-            </form>
+            <ManualCalendar sources={data.sources} importLabel={t.import} onSaving={setBusy} onSaved={()=>{
+              setNotice("Calendar imported. Check Sources for coverage.");setError("");setModal(null);
+              void load().catch(()=>setError("Could not refresh your workspace. Displayed source checks may be outdated."));
+            }}/>
           )}
           {modal === "feed" && (
             <form
