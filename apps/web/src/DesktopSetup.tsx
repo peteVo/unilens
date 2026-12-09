@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Preferences } from "../../../packages/core/index";
 import type { DesktopModelStatus, DesktopModelTestResult, DesktopModelTransfer, DesktopRuntimeState } from "../../desktop/local-models";
 import type { DesktopCloudStatus } from "./DesktopCloud";
@@ -160,30 +160,26 @@ export function DesktopDiagnostics() {
   const formatter = new Intl.NumberFormat(useLocale(), { maximumFractionDigits: 1 });
   const bridge = window.uniLensDesktop;
   const [info, setInfo] = useState<DesktopDiagnosticsInfo | null>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const refresh = async () => {
-    if (!bridge) return;
-    setBusy(true);
-    setError("");
+  // undefined = reading, null = unavailable. Never display a previous sandbox/keyring reading as current.
+  const current = useRef<symbol | null>(null);
+  const refresh = useCallback(async () => {
+    if (!bridge || current.current !== null) return;
+    const read = Symbol();
+    current.current = read;
+    setInfo(undefined);
     try {
-      setInfo(await bridge.diagnostics());
+      const result = await bridge.diagnostics();
+      if (current.current === read) setInfo(result);
     } catch {
-      setError("Diagnostics unavailable.");
+      if (current.current === read) setInfo(null);
     } finally {
-      setBusy(false);
+      if (current.current === read) current.current = null;
     }
-  };
-  useEffect(() => {
-    if (!bridge) return;
-    let active = true;
-    void bridge.diagnostics().then((result) => {
-      if (active) setInfo(result);
-    }).catch(() => {
-      if (active) setError("Diagnostics unavailable.");
-    });
-    return () => { active = false; };
   }, [bridge]);
+  useEffect(() => {
+    void refresh();
+    return () => { current.current = null; };
+  }, [refresh]);
   if (!bridge) return null;
   const usedMB = info ? formatter.format((info.managedBytes + info.databaseBytes) / (1024 * 1024)) : null;
   const ollamaLabel = info?.ollamaState === "ready"
@@ -206,8 +202,9 @@ export function DesktopDiagnostics() {
           <li>{tx(ollamaLabel)}</li>
         </ul>
       )}
-      <button type="button" className="secondary" disabled={busy} onClick={() => void refresh()}>{tx("Refresh diagnostics")}</button>
-      {error && <p role="status" className="warning-text">{tx(error)}</p>}
+      <button type="button" className="secondary" aria-disabled={info === undefined} onClick={() => void refresh()}>{tx("Refresh diagnostics")}</button>
+      <p role="status" className={info === null ? "warning-text" : "small muted"}>{tx(info === null
+        ? "Diagnostics unavailable." : info === undefined ? "Checking diagnostics…" : "Diagnostics ready.")}</p>
     </section>
   );
 }

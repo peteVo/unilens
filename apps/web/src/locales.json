@@ -4398,6 +4398,8 @@
     "de": "Desktop-Diagnose",
     "vi": "Chẩn đoán ứng dụng máy tính"
   },
+  "Checking diagnostics…": {"de": "Diagnose läuft…", "vi": "Đang kiểm tra thông tin chẩn đoán…"},
+  "Diagnostics ready.": {"de": "Diagnosedaten verfügbar.", "vi": "Đã có thông tin chẩn đoán."},
   "Refresh diagnostics": {
     "de": "Diagnose aktualisieren",
     "vi": "Làm mới chẩn đoán"
