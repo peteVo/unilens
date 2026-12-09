@@ -62,6 +62,23 @@ function newerVersion(candidate: string, current: string) {
   return difference !== -1 && left[difference] > right[difference];
 }
 
+// Candidate recording/merging is unchanged. Signed update formats may share the
+// same artifact naming, version and digest descriptors without sharing signatures.
+export { release as desktopReleaseSchema, type Target as DesktopTarget };
+
+export function selectNewerDesktopArtifact(parsed: DesktopRelease, target: Target, currentVersion: string) {
+  if (!newerVersion(parsed.version, currentVersion)) throw new Error("The update version is not newer");
+  const seen = new Set<Target>();
+  for (const artifact of parsed.artifacts) {
+    if (seen.has(artifact.target) || artifact.filename !== artifactName(artifact.target, parsed.version))
+      throw new Error("Update artifact metadata is inconsistent");
+    seen.add(artifact.target);
+  }
+  const selected = parsed.artifacts.find((artifact) => artifact.target === target);
+  if (!selected) throw new Error("No matching installer for this target");
+  return selected;
+}
+
 export async function verifyDesktopInstaller({ metadata, signature, publicKey, target, file, currentVersion }: {
   metadata: Buffer;
   signature: Buffer;
@@ -76,15 +93,8 @@ export async function verifyDesktopInstaller({ metadata, signature, publicKey, t
   if (trusted.asymmetricKeyType !== "ed25519" || !verify(null, metadata, trusted, signature))
     throw new Error("Update metadata signature is invalid");
   const parsed = release.parse(JSON.parse(metadata.toString("utf8")));
-  if (!newerVersion(parsed.version, currentVersion)) throw new Error("The update version is not newer");
-  const seen = new Set<Target>();
-  for (const artifact of parsed.artifacts) {
-    if (seen.has(artifact.target) || artifact.filename !== artifactName(artifact.target, parsed.version))
-      throw new Error("Update artifact metadata is inconsistent");
-    seen.add(artifact.target);
-  }
-  const selected = parsed.artifacts.find((artifact) => artifact.target === target);
-  if (!selected || path.basename(file) !== selected.filename) throw new Error("No matching installer for this target");
+  const selected = selectNewerDesktopArtifact(parsed, target, currentVersion);
+  if (path.basename(file) !== selected.filename) throw new Error("No matching installer for this target");
   const actual = await measureArtifact(file, selected.bytes);
   if (actual.sha256 !== selected.sha256) throw new Error("Installer SHA-256 does not match the signed release");
   return { version: parsed.version, commit: parsed.commit, artifact: selected };
