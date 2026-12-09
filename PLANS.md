@@ -542,3 +542,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Rehearsed online backup of a disposable profile at migration 0026, upgrade using the actual desktop adapter, clean rollback of a deliberately failed migration, and recovery into a separate unused directory. Verified records, change order, database integrity and matching synthetic keys. Original profile, prior trial edit and backup stay unchanged.
 - Ten related native storage/fault/recovery tests passed on integrated omarchy master; strict TypeScript passed in the isolated implementation. Installer and OS rollback, current exact hosted checks and production updater remain separate.
+
+
+### 2026-12-09 — M32 offline private-read policy
+
+- [Review](docs/PRIVATE_TRANSPORT_REVIEW.md) recommends a dedicated private HTTPS boundary, not gateway forwarding. Added a pure classifier that is off by default and admits only the two bounded read contracts after explicit enablement, without cookies or a desktop key. It is not authentication, transport or an authorization to enable either.
+- On integrated omarchy master six targeted policy/API checks passed; strict TypeScript passed in the implementation worktree. Windows/Ubuntu [change-feed CI](https://github.com/peteVo/unilens/actions/runs/48357037109) passed both browser suites. Local in-process adapter and alert semantics, approved host/TLS and physical device evidence are separate.
