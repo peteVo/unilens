@@ -54,14 +54,29 @@ test("desktop claims require a current enabled account; atomic pairs do not race
     await post(a,{op:"release",claim:token}); // known failed delivery; other account untouched
     expect(await count(a.id)).toBe(0);
     expect(await count(b.id)).toBe(2);
+    // Two distinct outstanding receipts. Only the exact known-unsent one can be released;
+    // a different account, email mismatch or unrelated token cannot remove either.
+    const pendingToken = (await (await post(a,claim)).json() as {claim:string}).claim;
+    const retainedKey = "a".repeat(64);
+    const retained = {op:"claim",keys:[retainedKey]};
+    expect(await (await post(a,retained)).json()).toEqual({claim:expect.any(String)});
+    expect(await count(a.id)).toBe(3);
     await db.prepare("UPDATE preferences SET reminders=0 WHERE user_id=?").bind(a.id).run();
     expect((await post(a,claim)).status).toBe(409);
-    expect(await count(a.id)).toBe(0);
+    expect((await post(a,{op:"start"})).status).toBe(409);
+    expect((await post(a,{op:"release",email:b.email,claim:pendingToken})).status).toBe(409);
+    expect((await post(b,{op:"release",claim:pendingToken})).status).toBe(200);
+    expect((await post(a,{op:"release",claim:crypto.randomUUID()})).status).toBe(200);
+    expect(await count(a.id)).toBe(3);
+    expect((await post(a,{op:"release",claim:pendingToken})).status).toBe(200);
+    expect(await count(a.id)).toBe(1);
+    expect(await count(b.id)).toBe(2);
     expect(await db.prepare("SELECT desktop_reminder_since FROM preferences WHERE user_id=?").bind(a.id).first("desktop_reminder_since")).toBeNull();
     await db.prepare("UPDATE preferences SET reminders=1 WHERE user_id=?").bind(a.id).run();
+    expect(await (await post(a,retained)).json()).toEqual({claim:null});
     const before = Date.now();
     expect(await (await post(a,claim)).json()).toEqual({claim:expect.any(String)});
-    const expiry = await db.prepare("SELECT min(expires_ms) AS t FROM desktop_reminder_receipts WHERE user_id=?").bind(a.id).first("t") as number;
+    const expiry = await db.prepare("SELECT min(expires_ms) AS t FROM desktop_reminder_receipts WHERE user_id=? AND digest IN (?,?)").bind(a.id,...keys).first("t") as number;
     expect(expiry).toBeGreaterThanOrEqual(before + 8*86400000);
     await db.prepare("UPDATE desktop_reminder_receipts SET expires_ms=0 WHERE user_id=?").bind(a.id).run();
     await db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<4096)

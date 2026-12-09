@@ -24,6 +24,7 @@ test("foreground reminders catch up once after quiet hours without replaying exp
   const scratch = await mkdtemp(path.join(os.tmpdir(), "unilens-reminder-resume-"));
   const open = () => openD1Database(path.join(scratch, "fixture.db"), { migrationsDir: path.resolve("migrations") });
   let db = open();
+  let finishClaim: (() => void) | undefined;
   try {
     const env = {
       get DB() { return db as unknown as D1Database; }, APP_ORIGIN: a, DESKTOP_REMINDER_RECEIPTS: true,
@@ -39,16 +40,24 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     const receipts = async () => (await db.prepare("SELECT digest FROM desktop_reminder_receipts").all()).results;
     const since = () => db.prepare("SELECT desktop_reminder_since FROM preferences").first("desktop_reminder_since");
     const dist = path.resolve("dist");
-    let unavailable = false, refusedRequests = 0;
+    let unavailable = false, refusedRequests = 0, pauseClaim = false;
+    let releaseCount = 0;
     const ops: string[] = [];
     await context.route("**/*", async route => {
       const { origin, pathname } = new URL(route.request().url());
       if (![a,b].includes(origin)) return route.abort();
-      if (pathname === "/api/me" || pathname === "/api/desktop/reminders") {
+      if (["/api/me", "/api/preferences", "/api/desktop/reminders"].includes(pathname)) {
         const req = route.request();
-        if (pathname === "/api/desktop/reminders") ops.push(req.postDataJSON().op);
+        const op = pathname === "/api/desktop/reminders" ? req.postDataJSON().op : null;
+        if (op) ops.push(op);
         if (unavailable && pathname === "/api/desktop/reminders") { refusedRequests++; return route.fulfill({ status:503 }); }
         const response = await app.request(req.url(), { method:req.method(), headers:await req.allHeaders(), body:req.postData() ?? undefined }, {...env, APP_ORIGIN:origin});
+        if (pathname === "/api/preferences" && response.ok) data.preferences = req.postDataJSON();
+        if (op === "claim" && pauseClaim && response.ok) {
+          pauseClaim = false;
+          await new Promise<void>(resolve => { finishClaim = resolve; });
+        }
+        if (op === "release" && response.ok) releaseCount++;
         return route.fulfill({status:response.status, headers:Object.fromEntries(response.headers), body:await response.text()});
       }
       if (pathname === "/api/data") return route.fulfill({ json:data });
@@ -60,9 +69,14 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     const events: { origin:string; tag:string }[] = [];
     await context.exposeBinding("recordSyntheticReminder", ({page}, tag:string) => events.push({origin:new URL(page.url()).origin,tag}));
     await context.addInitScript(() => {
-      Object.defineProperty(window,"uniLensDesktop",{ value:{ profile:async () => ({ firstRun:false, language:"en", storageGiB:1, localModel:null }) } });
+      Object.defineProperty(window,"uniLensDesktop",{ value:{
+        profile:async () => ({ firstRun:false, language:"en", storageGiB:1, localModel:null }),
+        diagnostics:async () => null, modelStatus:async () => { throw Error("not used"); },
+        modelTransfer:async () => null, cloudStatus:async () => ({available:false,stored:false,connected:false,model:""}),
+      } });
       class Sink {
         static get permission() { return document.documentElement.dataset.blockAlerts ? "denied" : "granted"; }
+        static async requestPermission() { return this.permission; }
         constructor(_title: string, opts: { tag:string }) {
           if (document.documentElement.dataset.refuseAlert === "yes") {
             document.documentElement.dataset.observedRefusal = "yes"; throw Error("synthetic delivery refusal");
@@ -93,7 +107,7 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     await context.clock.setFixedTime(at("05:10")); // 06:10 Berlin, already inside both lead windows but quiet
     let page = await mounted(a);
     await expect.poll(since).toEqual(expect.any(Number));
-    const activated = await since();
+    let activated = await since();
     await focusCheck(page);
     expect(events).toEqual([]);
     expect(await receipts()).toEqual([]);
@@ -108,10 +122,29 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     expect(events).toEqual([]); expect(await receipts()).toEqual([]);
     expect(refusedRequests).toBeGreaterThan(0);
     unavailable = false;
+    // Reserve in the real SQLite-backed API, but hold the renderer's response across
+    // the user's opt-out. Cleanup must not send an alert or leave a stale reservation.
+    pauseClaim = true;
+    await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+    await expect.poll(() => !!finishClaim).toBe(true);
+    await expect.poll(async () => (await receipts()).length).toBe(1);
+    await page.getByRole("navigation").getByRole("button", {name:"Settings", exact:true}).click();
+    await page.getByRole("button", {name:"Disable reminders", exact:true}).click();
+    const enable = page.getByRole("button", {name:"Enable foreground reminders", exact:true});
+    await expect(enable).toBeVisible();
+    finishClaim!();
+    await expect.poll(receipts).toEqual([]);
+    expect(releaseCount).toBeGreaterThan(0);
+    expect(events).toEqual([]);
+
+    const beforeReenable = releaseCount;
     await page.evaluate(() => { document.documentElement.dataset.refuseAlert = "yes"; });
+    await enable.click();
+    await expect.poll(since).toEqual(expect.any(Number));
+    activated = await since();
     await focusCheck(page);
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.observedRefusal)).toBe("yes");
-    await expect.poll(() => ops.includes("release")).toBe(true);
+    await expect.poll(() => releaseCount).toBeGreaterThan(beforeReenable);
     await expect.poll(receipts).toEqual([]); // known failed delivery releases just its reservation
     expect(events).toEqual([]);
     await page.evaluate(() => { delete document.documentElement.dataset.refuseAlert; });
@@ -139,6 +172,6 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     expect(events).toEqual([{ origin:a, tag:expectedTag }]);
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("remind")))).toEqual([]);
   } finally {
-    await context.unrouteAll({behavior:"wait"}); db.close(); await rm(scratch,{recursive:true,force:true});
+    finishClaim?.(); await context.unrouteAll({behavior:"wait"}); db.close(); await rm(scratch,{recursive:true,force:true});
   }
 });

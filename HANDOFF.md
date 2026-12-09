@@ -23,7 +23,7 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [orchestration](docs/ORCHESTRAT
 
 ## Remaining acceptance outside disposable local testing
 
-The active queue is [M42–M45: release acceptance](docs/RELEASE_ACCEPTANCE_PLAN.md). Independent local preparation can proceed without activating external gates.
+The active queue is [M42–M45: release acceptance](docs/RELEASE_ACCEPTANCE_PLAN.md). The owner has deferred device/live tests for now. Current offline improvements add repeatable release inventory, early update-metadata refusal before recovery, and a reminder opt-out race fix (D018). Exact CI and any new candidate verification remain distinct from external acceptance. Independent local preparation can proceed without activating external gates.
 
 - **Clean and physical systems:** the unsigned portable launch attempt stopped at [Windows SmartScreen](docs/WINDOWS_PORTABLE_ACCEPTANCE.md#separate-windows-pc-observation-2026-12-09); retest with an approved signed candidate. Run the normally mounted Linux AppImage on an explicitly authorized clean system. Confirm offline first run, cold startup, OS notifications/suspend and assistive technology; do not lower platform protections to obtain a pass.
 - **Real integrations:** an authorized institutional test account, a reviewed connector adapter, and separately approved private HTTPS/physical phone pairing. Real model evaluation needs an approved model, hardware and permitted records. Hosted fixtures do not establish these results.

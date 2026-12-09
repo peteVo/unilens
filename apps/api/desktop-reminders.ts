@@ -19,13 +19,15 @@ desktopReminders.post("/", async c => {
   const parsed = input.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Invalid reminder request." }, 400);
   const v = parsed.data, db = c.env.DB, owner = c.get("user"), now = Date.now();
-  const enabled = await db.prepare(
-    "SELECT p.desktop_reminder_since AS since FROM preferences p JOIN users u ON u.id=p.user_id WHERE u.id=? AND u.email=? AND p.reminders=1"
-  ).bind(owner, v.email).first<{ since: number | null }>();
-  if (!enabled) return c.json({ error: "Reminders unavailable." }, 409);
+  // An exact outstanding claim may need cleanup after the renderer learned of opt-out.
+  // This is not permission to start or claim while disabled. Never select by email alone.
+  const allowed = await db.prepare(
+    "SELECT p.desktop_reminder_since AS since FROM preferences p JOIN users u ON u.id=p.user_id WHERE u.id=? AND u.email=? AND (p.reminders=1 OR ?='release')"
+  ).bind(owner, v.email, v.op).first<{ since: number | null }>();
+  if (!allowed) return c.json({ error: "Reminders unavailable." }, 409);
 
   if (v.op === "start") {
-    if (enabled.since !== null) return c.json({ since: enabled.since });
+    if (allowed.since !== null) return c.json({ since: allowed.since });
     const row = await db.prepare("UPDATE preferences SET desktop_reminder_since=COALESCE(desktop_reminder_since,?) WHERE user_id=? AND reminders=1 RETURNING desktop_reminder_since AS since")
       .bind(now, owner).first<{ since: number }>();
     return row ? c.json({ since: row.since }) : c.json({ error: "Reminders unavailable." }, 409);

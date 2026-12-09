@@ -13,6 +13,8 @@ Use **Send test notification** to check your device. A successful result means t
 - Equal quiet-hour start/end pauses all automatic alerts. Quiet hours follow Berlin DST. If a deadline passes while alerts are paused, there is no late approaching notification; Tasks still shows it as overdue.
 - A delivery/storage failure is explicit and retried while the app is open. Enabled reminders with blocked or unavailable browser permission show a warning. Clearing site storage clears delivery markers and can allow repeats. Web Locks fallback browsers do not have atomic coordination across simultaneous tabs.
 
+Desktop reminder reservations are stored with the signed-in workspace so a new local port cannot replay them. If reminders are turned off while a known-unsent alert is being prepared, the app can clean up that exact reservation, without enabling new alerts while off. Re-enabling can then deliver a still-upcoming alert. A crash with uncertain delivery remains conservative: it does not automatically retry a possibly sent alert.
+
 ## Opening an alert
 
 Clicking an item alert opens its editor, after sign-in if needed. The service worker reuses an existing app window or opens the app at the same origin. The app resolves the item ID against the signed-in workspace; a missing or unavailable item produces a message rather than fetching another account's record. A test alert only returns to the app.
