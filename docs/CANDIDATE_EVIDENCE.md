@@ -32,6 +32,12 @@ An offline reader matched **18 distinct selected regular files** by byte length 
 
 Inside that identical ASAR, the `pdfjs-dist@6.4.299` package declaration and its 10,174-byte `LICENSE` were verified; the license text matched the pinned local package byte-for-byte (SHA-256 `0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594`). The internal minified worker matched both served workers, and seven selected CMap, ICC, font and WASM license files inside the ASAR matched the pinned package bytes. This establishes presence and byte identity within these two Linux artifacts, not redistribution clearance, complete licenses/SBOM, modes or ownership, mounting, Windows equivalence, or a separately served web license.
 
+### Follow-up: matching Windows embedded payloads
+
+Both exact outer Windows EXEs matched the table above. A read-only archive parser found different embedded 7-Zip archives at byte offsets 50,498 (portable; SHA-256 `bffa62f298abc26b4aef2893b69b115d7bd31a18f13fa1d7763dcb406c4456f0`) and 146,716 (NSIS; SHA-256 `628500ff49035da54d265f8f2b7045b9e7dabd6ed55aa5c5743f71a69f99f9c6`). The **145 regular relative paths** (503,238,525 total bytes in each) matched in size and SHA-256, with 10 directory entries per archive. The sorted compact UTF-8 JSON map of path to `[size, sha256]` hashes to `734daa69404f7e85bc75e74926d16dbb355833ad476c45c04916a0e2c0335d53`. Four files (UniLens.exe, ffmpeg.dll and the Electron/Chromium notices) also matched the independently verified NSIS installed observations.
+
+Neither wrapper ran. This confirms equality of the embedded regular-file payloads, not identical wrapper bytes, install transformations, privileges, normal portable launch, publisher trust, or a full component/license SBOM.
+
 ## Previously selected candidate: `f3ea2fd` (not the download above)
 
 - Verified first-attempt merged artifact `16335337380` (ZIP SHA-256 `650cb3689b5124d322d8d1d670016330d06bfb4820e17c6d9759d7835a355c38`), three smoke reports, both platform ZIPs and the actual hashes of all four packages. Matched the packaged DEB ASAR label to the same-run index. CI also matched labels in installed NSIS and extracted AppImage, not the portable runtime. Labels do not verify the publisher.
