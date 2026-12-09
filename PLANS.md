@@ -561,3 +561,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Five runs each of the existing graph and native SQLite synthetic benchmarks met their component guards; see [test envelope measurements](docs/LOCAL_PERFORMANCE_CHECKPOINT.md). Five clean start samples, Electron aggregate memory and UI timings remain open.
 - [Local installed dependency inventory](docs/LOCAL_DEPENDENCY_INVENTORY.md) counts 101 declared package/version/license rows; runtime, native platform assets, fonts, notice reconciliation and valid release SBOM are separate. Corrected the desktop esbuild version in the notices. No external advisories or license determination performed.
 - Started the existing [unsigned Windows/Linux candidate workflow](https://github.com/peteVo/unilens/actions/runs/48359281007) for `3cebdbd` to replace stale packaged evidence, without adding a release or tag.
+
+
+### 2026-12-09 — M32 in-process private-read integration
+
+- Connect the default-off classifier to the dedicated device router in-process. Reconstruct only allowed reads using the device bearer; do not forward desktop cookies or gateway credentials. Minimize response fields/bytes and do not log failing backend diagnostics on this boundary.
+- Nine focused native API and policy/adapter tests passed on integrated omarchy master. Strict TypeScript passed in the implementation worktree. No listener or production gateway integration, no actual device/transport acceptance.

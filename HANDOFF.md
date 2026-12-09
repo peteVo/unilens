@@ -96,6 +96,10 @@ An executable JSON report uses the production lexical retrieval and grounded cit
 
 Five serial trials passed existing graph/retrieval component guards. Median whole-test envelopes were 129.7 ms and 108.0 ms; no packaged startup, per-query, Windows or Electron working-set conclusion is implied. See [measurements](docs/LOCAL_PERFORMANCE_CHECKPOINT.md). The [installed license inventory](docs/LOCAL_DEPENDENCY_INVENTORY.md) found 101 listed local production package/version/license rows; the current release SBOM must still include platform/runtime/asset notices. [Unsigned candidate workflow](https://github.com/peteVo/unilens/actions/runs/48359281007) is running for `3cebdbd`; no release was published. [Offline private-policy CI](https://github.com/peteVo/unilens/actions/runs/48358470380) passed Windows and Ubuntu.
 
+## M32 in-process paired read adapter (2026-12-09)
+
+The offline classifier now has an in-process adapter that reconstructs only the two allowed reads, uses the existing device authorization routes (no gateway credentials), limits the returned data and turns rejected or failed reads into the same no-store response. Nine local policy, adapter and native API tests passed, including separate accounts, revoked/expired devices, bounded results and no network calls. Nothing binds or serves this adapter. Private host/TLS selection, alerts, transport and a physical pairing pilot remain open.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
