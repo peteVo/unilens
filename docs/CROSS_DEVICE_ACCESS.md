@@ -6,7 +6,7 @@ UniLens is **local-first with the desktop workspace as the single authoritative 
 
 - **Off by default:** `PRIVATE_SYNC_ENABLED` is unset, loopback (`127.0.0.1`) is the only bound interface, and `/api/device-sync` returns `503`.
 - **No public exposure / no mandatory hosted service:** `validatePrivateNetworkProfile` rejects `0.0.0.0`, `::`, plain `http://` on non-loopback hosts, and public CIDR allowlists.
-- **Recommended private transport:** Terminate TLS on your private network (for example **Tailscale Serve** or **WireGuard + Caddy** on `100.64.0.0/10` or RFC1918 LAN) forwarding to UniLens on `127.0.0.1`.
+- **Desktop transport is not available yet.** The desktop gateway is reserved for the app. Do not forward its internal port or expose its access key. An eventual opt-in private HTTPS entry point must be reviewed separately and expose only the paired-device surface, not the desktop gateway.
 
 ## Per-Device Pairing & Revocation
 
