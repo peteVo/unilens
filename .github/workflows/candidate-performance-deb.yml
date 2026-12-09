@@ -99,11 +99,11 @@ jobs:
               xvfb-run -a node --import tsx scripts/measure-deb-startup-phases.ts --confirm-disposable-runner \
                 > "$PERF_ROOT/evidence/phase-$i.json"
             done
-            jq -es 'length==5 and all(.[]; .schemaVersion==1 and .sampleCount==1
+            jq -es 'length==5 and all(.[]; .schemaVersion==2 and .sampleCount==1
               and .measurement=="synthetic-fresh-profile-installed-deb-startup"
-              and (.phasesMs|keys)==["electronLaunch","firstRunActionReady","firstWindow","selectSetupEnglish","todayHeadingVisible"]
+              and (.phasesMs|keys)==["demoWorkspaceVisible","electronLaunch","firstRunActionReady","firstRunButtonEnabled","firstWindow","selectSetupEnglish","todayHeadingVisible"]
               and all(.phasesMs[]; type=="number" and floor==. and .>=0 and .<=120000)
-              and .throughTodayMs==(.phasesMs|del(.firstRunActionReady)|[.[]]|add)
+              and .throughTodayMs==(.phasesMs|del(.firstRunActionReady,.demoWorkspaceVisible,.firstRunButtonEnabled)|[.[]]|add)
               and .totalMs==([.phasesMs[]]|add))' "$PERF_ROOT"/evidence/phase-*.json > /dev/null
             jq -s . "$PERF_ROOT"/evidence/phase-*.json | tee "$PERF_ROOT/evidence/phases.json"
             printf '%s\n' 'Five separate synthetic fresh-profile phase runs; full candidate smoke was not run here before them. OS caches were not flushed.' >> "$GITHUB_STEP_SUMMARY"

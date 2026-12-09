@@ -11,20 +11,20 @@ it("only accepts the explicit disposable hosted Linux invocation, without an ove
 });
 function fixture(step:(s:string)=>Promise<void>) {
   return { electronLaunch:()=>step("launch"), firstWindow:()=>step("window"), selectSetupEnglish:()=>step("setup"),
-    todayHeadingVisible:()=>step("today"), firstRunActionReady:()=>step("ready") };
+    todayHeadingVisible:()=>step("today"), demoWorkspaceVisible:()=>step("demo"), firstRunButtonEnabled:()=>step("enabled"), firstRunActionReady:()=>step("ready") };
 }
 it("separates consecutive awaited phases and the Today heading endpoint from actual first-run action readiness", async () => {
   let time = 1000, i = 0;
-  const intervals = [100.4, 8.4, 31.3, 0.3, 29.2], called:string[] = [];
+  const intervals = [100.4, 8.4, 31.3, 0.3, 4.6, 5.4, 29.2], called:string[] = [];
   const sample = await observeStartup(fixture(async name => {
     await Promise.resolve(); called.push(name); time += intervals[i++];
   }),() => time);
   expect(sample).toStrictEqual({
-    schemaVersion:1, measurement:"synthetic-fresh-profile-installed-deb-startup", sampleCount:1,
-    phasesMs:{electronLaunch:100,firstWindow:9,selectSetupEnglish:31,todayHeadingVisible:0,firstRunActionReady:30},
-    throughTodayMs:140,totalMs:170,
+    schemaVersion:2, measurement:"synthetic-fresh-profile-installed-deb-startup", sampleCount:1,
+    phasesMs:{electronLaunch:100,firstWindow:9,selectSetupEnglish:31,todayHeadingVisible:0,demoWorkspaceVisible:5,firstRunButtonEnabled:5,firstRunActionReady:30},
+    throughTodayMs:140,totalMs:180,
   });
-  expect(called).toEqual(["launch","window","setup","today","ready"]);
+  expect(called).toEqual(["launch","window","setup","today","demo","enabled","ready"]);
 });
 it("produces no partial sample on failure or a nonmonotonic measurement", async () => {
   const calls:string[] = [];

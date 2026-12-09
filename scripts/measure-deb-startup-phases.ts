@@ -12,7 +12,7 @@ export function eligibleHost(args:readonly string[], host:Host) {
     Number.isSafeInteger(host.uid) && (host.uid ?? 0) > 0 && host.actions === "true" && host.runner === "github-hosted";
 }
 
-const phases = ["electronLaunch","firstWindow","selectSetupEnglish","todayHeadingVisible","firstRunActionReady"] as const;
+const phases = ["electronLaunch","firstWindow","selectSetupEnglish","todayHeadingVisible","demoWorkspaceVisible","firstRunButtonEnabled","firstRunActionReady"] as const;
 type Phase = typeof phases[number];
 // Quantize cumulative offsets before subtraction so integers sum exactly. These are host-observed
 // Playwright await boundaries, not isolated Electron CPU or renderer-process timings.
@@ -29,7 +29,7 @@ export async function observeStartup(driver:Record<Phase, () => Promise<void>>, 
     if (name === "todayHeadingVisible") throughTodayMs = offset;
     prior = at; elapsed = offset;
   }
-  return { schemaVersion:1, measurement:"synthetic-fresh-profile-installed-deb-startup", sampleCount:1,
+  return { schemaVersion:2, measurement:"synthetic-fresh-profile-installed-deb-startup", sampleCount:1,
     phasesMs, throughTodayMs, totalMs:elapsed };
 }
 
@@ -48,9 +48,16 @@ async function run() {
       async firstWindow() { page = await app!.firstWindow({timeout:20_000}); },
       async selectSetupEnglish() { await page.locator("section[aria-labelledby=desktop-setup-title]").getByRole("combobox").selectOption("en",{timeout:15_000}); },
       async todayHeadingVisible() { await expect(page.getByRole("heading",{name:"Today",exact:true})).toBeVisible({timeout:15_000}); },
-      async firstRunActionReady() {
+      async demoWorkspaceVisible() {
         await expect(page.getByText("DEMO WORKSPACE",{exact:true})).toBeVisible({timeout:15_000});
-        // Trial checks actionability without clicking or creating an account.
+      },
+      async firstRunButtonEnabled() {
+        const button=page.getByRole("button",{name:"Create local account",exact:true});
+        await expect(button).toBeVisible({timeout:15_000});
+        await expect(button).toBeEnabled({timeout:15_000});
+      },
+      async firstRunActionReady() {
+        // The trial adds stability and hit-testing without clicking or creating an account.
         await page.getByRole("button",{name:"Create local account",exact:true}).click({trial:true,timeout:15_000});
       },
     });

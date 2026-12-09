@@ -51,3 +51,9 @@ Reproduce the summary from the two small performance artifacts using `node --imp
 | Initial aggregate Electron working set | 416724, 587896, 584792, 597476, 588172 KiB | max **597476 KiB** (~583 MiB) |
 
 The median startup and PDF targets of 3,000 ms and the maximum initial 650 MiB target passed. **The first launch took 3.648 seconds**; in the separate package smoke the first launch was 3.741 seconds. The slower first run remains worth profiling; neither run establishes independently cold starts or performance on a physical computer. Only the selected Linux DEB was measured in this follow-up.
+
+### Startup phase diagnostic (separate run)
+
+[Hosted phase run 48387152212](https://github.com/peteVo/unilens/actions/runs/48387152212) used the same independently pinned DEB and did not run full smoke beforehand. The phase archive independently matched SHA-256 `b934ffa1ded4375165ae4790ec2a9388738feead3aa9111bf1f0930302d0af72`. First run: 4,180 ms awaited Electron launch, first window already available when checked, 78 ms selecting English, 9 ms to a visible Today heading, and another 7,385 ms for the combined demo-label and Playwright actionability check. Through-Today totals in order were **4,267, 427, 416, 404, 397 ms**. The extra combined check took **7,385, 40, 39, 36, 41 ms**, respectively.
+
+These are host-observed test boundaries, not Electron CPU attribution. The late control check includes test-tool stability and event hit-testing, so this does not prove a physical user could not click for 7.4 seconds. The next phase version splits demo-label visibility, visible/enabled button and the trial click; the original smoke and archived first results stay unchanged.
