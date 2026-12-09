@@ -24,7 +24,14 @@ function PreviewDialog({ courses, items, onClose }: { courses: Course[]; items: 
   const seen = new Set<string>(), duplicate = new Set<string>();
   for (const c of active) { const text = label(c); if (seen.has(text)) duplicate.add(text); seen.add(text); }
   const display = (c: Pick<Course, "name" | "code" | "id">) => duplicate.has(label(c)) ? label(c) + " · " + c.id : label(c);
-  return <dialog ref={dialog} onClose={onClose} aria-labelledby="rollover-heading" className="rollover-preview">
+  function close() {
+    // Native close restores focus immediately but queues its close event. Clear React
+    // state now, so an immediate Enter on the returned trigger can open a fresh dialog.
+    dialog.current?.close();
+    onClose();
+  }
+  return <dialog ref={dialog} onCancel={e => { e.preventDefault(); close(); }}
+    aria-labelledby="rollover-heading" className="rollover-preview">
     <h2 id="rollover-heading">{tx("Preview semester rollover")}</h2>
     <p>{tx("Select courses you might archive. This preview counts linked assignments without changing any records.")}</p>
     {active.length ? <fieldset><legend>{tx("Active courses")}</legend>
@@ -39,6 +46,6 @@ function PreviewDialog({ courses, items, onClose }: { courses: Course[]; items: 
     {plan.wouldArchive.length > 0 && <ul>{plan.wouldArchive.map(c =>
       <li key={c.id}><strong>{display(c)}</strong> · {tx("Linked assignments: {0}", c.linkedAssignments)}</li>)}</ul>}
     {(plan.alreadyArchived > 0 || plan.unavailable > 0) && <p>{tx("No longer eligible: {0}", plan.alreadyArchived + plan.unavailable)}</p>}
-    <button className="secondary" onClick={() => dialog.current?.close()}>{tx("Close")}</button>
+    <button className="secondary" onClick={close}>{tx("Close")}</button>
   </dialog>;
 }
