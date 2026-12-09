@@ -39,3 +39,15 @@ No package matching the measured revision was present in the checkout’s releas
 Both sets met the 3,000 ms median startup/PDF and 650 MiB initial working-set targets. **The first DEB launch took 4,426 ms**, above 3,000 ms; the median does not capture that first-run cost. OS caches were not flushed, so these are hosted fresh-profile measurements, not independently cold starts or proof of a physical-machine budget. No five-launch claim is made for AppImage or Windows portable; there is no portable launch evidence. Full workload memory and clean-device repeatability remain separate. Existing end-user download instructions continue to reference their specifically selected, independently checked candidate.
 
 Reproduce the summary from the two small performance artifacts using `node --import tsx scripts/summarize-desktop-smoke.ts linux-deb-x64 capture1 capture2 capture3 capture4 capture5` (or `windows-nsis-x64`), passing the matching capture directories from the same runner. The helper does not establish provenance by itself.
+
+## Exact selected 0.2.0 DEB follow-up
+
+[Ubuntu 24.04 timing run 48385450119](https://github.com/peteVo/unilens/actions/runs/48385450119) at `b7abe02` downloaded and installed the already-built [selected candidate](CANDIDATE_EVIDENCE.md) `b6bdc6c`, rather than building another package. It verified full DEB SHA-256 `2988424f26f96e67695ccbfa9f91c63797ebfaec4a9d5672c51b7033aada114b` and confirmed cleanup. Timing archive `16326382374` independently matched SHA-256 `6ab2a883e9bacb41f4388b6dc16996bdcb1fc0f040e08bf429d8bce2c84a3586`. Recalculating the metrics from all five captured manifests and reports reproduced the summary.
+
+| Series in run order | Samples | Summary |
+| --- | --- | --- |
+| Fresh-profile startup | 3648, 437, 431, 442, 422 ms | median **437 ms** |
+| Synthetic PDF upload through rendering and indexing | 349, 348, 245, 244, 345 ms | median **345 ms** |
+| Initial aggregate Electron working set | 416724, 587896, 584792, 597476, 588172 KiB | max **597476 KiB** (~583 MiB) |
+
+The median startup and PDF targets of 3,000 ms and the maximum initial 650 MiB target passed. **The first launch took 3.648 seconds**; in the separate package smoke the first launch was 3.741 seconds. The slower first run remains worth profiling; neither run establishes independently cold starts or performance on a physical computer. Only the selected Linux DEB was measured in this follow-up.

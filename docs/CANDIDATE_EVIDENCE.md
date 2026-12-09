@@ -17,7 +17,7 @@ The [packaged smoke](../apps/desktop/smoke.mjs) used a fresh synthetic profile, 
 | Installed DEB | 3741 ms | 246 ms | 416716 KiB |
 | Installed Windows NSIS | 2019 ms | 363 ms | 378208 KiB |
 
-These are single runner observations, not five-sample medians or physical cold-system acceptance. The installed DEB took longer than the three-second target on this run. The older [five-sample checkpoint](LOCAL_PERFORMANCE_CHECKPOINT.md) is separate.
+These are single runner observations, not five-sample medians or physical cold-system acceptance. The installed DEB took longer than the three-second target on this run. The [five-sample follow-up on this exact DEB](LOCAL_PERFORMANCE_CHECKPOINT.md#exact-selected-020-deb-follow-up) met the median startup and PDF limits; its first launch still took 3.648 seconds.
 
 ## Independent offline checks for this exact run
 
