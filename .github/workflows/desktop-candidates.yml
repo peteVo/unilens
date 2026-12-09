@@ -1,5 +1,11 @@
 name: Desktop candidates
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      capture_performance:
+        description: "Capture five fresh-profile DEB and NSIS smoke runs (OS caches not flushed)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -11,6 +17,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      CAPTURE_PERFORMANCE: ${{ inputs.capture_performance && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +41,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y "$candidate/unilens-desktop_${version}_amd64.deb"
           xvfb-run -a node apps/desktop/smoke.mjs "/opt/UniLens/unilens" | tee "$candidate/smoke-linux-deb.json"
+          repeat_failed=0
+          if [[ "$CAPTURE_PERFORMANCE" == 1 ]]; then
+            captures="$candidate/perf-captures"
+            mkdir -p "$captures/capture1"
+            cp "$candidate/smoke-linux-deb.json" "$captures/capture1/"
+            for i in 2 3 4 5; do
+              mkdir "$captures/capture$i"
+              if ! xvfb-run -a node apps/desktop/smoke.mjs "/opt/UniLens/unilens" > "$captures/capture$i/smoke-linux-deb.json"; then
+                repeat_failed=1
+                break
+              fi
+            done
+          fi
           sudo apt-get remove -y unilens-desktop
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           (cd "$scratch/appimage" && "$candidate/UniLens-$version.AppImage" --appimage-extract >/dev/null)
@@ -44,6 +64,7 @@ jobs:
           xvfb-run -a node apps/desktop/smoke.mjs "$scratch/appimage/squashfs-root/unilens" | tee "$candidate/smoke-linux-appimage.json"
           pnpm exec tsx scripts/desktop-artifacts.ts "$candidate" "$GITHUB_SHA" linux-appimage-x64,linux-deb-x64 --manifest desktop-candidate-linux.json --checksums SHA256SUMS-linux
           cat "$candidate/SHA256SUMS-linux"
+          if [[ "$repeat_failed" == 1 ]]; then echo "Optional DEB smoke capture failed" >&2; exit 1; fi
       - name: Upload Linux candidate installers
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -94,6 +115,17 @@ jobs:
           $smokeOut = Join-Path $releaseDir 'smoke-windows-nsis.json'
           node apps/desktop/smoke.mjs $exe.FullName | Tee-Object -FilePath $smokeOut
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke failed' }
+          $repeatFailed = $false
+          if ($env:CAPTURE_PERFORMANCE -eq '1') {
+            $captures = Join-Path $releaseDir 'perf-captures'
+            $first = New-Item -ItemType Directory -Path (Join-Path $captures 'capture1') -Force
+            Copy-Item -LiteralPath $smokeOut -Destination $first.FullName
+            foreach ($i in 2..5) {
+              $dir = New-Item -ItemType Directory -Path (Join-Path $captures "capture$i")
+              node apps/desktop/smoke.mjs $exe.FullName > (Join-Path $dir.FullName 'smoke-windows-nsis.json')
+              if ($LASTEXITCODE -ne 0) { $repeatFailed = $true; break }
+            }
+          }
           $uninstall = Get-ChildItem -LiteralPath $installed -Filter 'Uninstall*.exe' | Select-Object -First 1
           if (-not $uninstall) { throw 'Windows uninstaller was not created' }
           $appProfile = Join-Path $env:APPDATA 'UniLens'
@@ -105,6 +137,7 @@ jobs:
           pnpm exec tsx scripts/desktop-artifacts.ts $releaseDir "$env:GITHUB_SHA" 'windows-nsis-x64,windows-portable-x64' --manifest desktop-candidate-windows.json --checksums SHA256SUMS-windows
           if ($LASTEXITCODE -ne 0) { throw 'Windows candidate manifest generation failed' }
           Get-Content (Join-Path $releaseDir 'SHA256SUMS-windows')
+          if ($repeatFailed) { throw 'Optional NSIS smoke capture failed' }
       - name: Upload Windows candidate installers
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
@@ -129,6 +162,36 @@ jobs:
             apps/desktop/release/desktop-candidate-windows.json
             apps/desktop/release/SHA256SUMS-windows
             apps/desktop/release/smoke-windows-nsis.json
+
+      - name: Pair each optional capture with this build's platform manifest
+        if: inputs.capture_performance
+        shell: node {0}
+        run: |
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const release = path.resolve('apps/desktop/release');
+          const captures = path.join(release, 'perf-captures');
+          const linux = process.platform === 'linux';
+          const manifest = path.join(release, `desktop-candidate-${linux ? 'linux' : 'windows'}.json`);
+          const target = linux ? 'linux-deb-x64' : 'windows-nsis-x64';
+          const meta = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+          if (meta.commit !== process.env.GITHUB_SHA || !meta.artifacts.some(a => a.target === target)) throw Error('Capture manifest mismatch');
+          for (let i = 1; i <= 5; i++) {
+            const dir = path.join(captures, 'capture' + i);
+            const file = path.join(dir, linux ? 'smoke-linux-deb.json' : 'smoke-windows-nsis.json');
+            const report = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+            if (report.platform !== process.platform || report.sandboxDisabled !== false) throw Error('Invalid capture ' + i);
+            fs.copyFileSync(manifest, path.join(dir, 'desktop-candidate.json'));
+          }
+          fs.writeFileSync(path.join(captures, 'README.txt'), 'Five sequential synthetic fresh-profile packaged smoke runs on one hosted runner. OS caches were not flushed. Each capture includes this build’s platform manifest, not an installer or a physical-machine acceptance result.\n');
+      - name: Upload optional fresh-profile capture bundle
+        if: inputs.capture_performance
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-performance-${{ runner.os }}
+          retention-days: 30
+          if-no-files-found: error
+          path: apps/desktop/release/perf-captures/
 
   manifest:
     needs: packages
