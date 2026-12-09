@@ -1,0 +1,110 @@
+name: Installer upgrade rehearsal fixture B (build only)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-deb-x64
+            build: package:linux
+            filename: unilens-desktop_0.2.1_amd64.deb
+          - os: windows-latest
+            target: windows-nsis-x64
+            build: package:win
+            filename: UniLens-0.2.1-windows-x64-setup.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      FIXTURE_TARGET: ${{ matrix.target }}
+      FIXTURE_FILENAME: ${{ matrix.filename }}
+      FIXTURE_BUILD: ${{ matrix.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+
+      - name: Apply only the disposable version override
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code HEAD --
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const file = 'apps/desktop/package.json';
+          const source = readFileSync(file, 'utf8');
+          const base = JSON.parse(source);
+          assert.equal(base.version, '0.2.0');
+          assert.equal(base.build.appId, 'org.unilens.desktop');
+          assert.equal(base.build.productName, 'UniLens');
+          assert.equal(base.build.deb.packageName, 'unilens-desktop');
+          assert.equal(base.build.nsis.perMachine, false);
+          assert.equal(base.build.nsis.deleteAppDataOnUninstall, false);
+          assert.ok(base.scripts[process.env.FIXTURE_BUILD].endsWith('--publish never'));
+          const patched = source.replace('"version": "0.2.0"', '"version": "0.2.1"');
+          assert.deepEqual(JSON.parse(patched), { ...base, version: '0.2.1' });
+          writeFileSync(file, patched);
+          JS
+
+      - name: Build unsigned fixture (no installer launch)
+        run: pnpm --filter @unilens/desktop "$FIXTURE_BUILD"
+
+      - name: Measure exact fixture bytes and record the override separately
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only HEAD --)" = apps/desktop/package.json
+          if [[ "$FIXTURE_TARGET" == linux-deb-x64 ]]; then
+            deb="apps/desktop/release/$FIXTURE_FILENAME"
+            test "$(dpkg-deb --field "$deb" Package)" = unilens-desktop
+            test "$(dpkg-deb --field "$deb" Version)" = 0.2.1
+            test "$(dpkg-deb --field "$deb" Architecture)" = amd64
+          fi
+          node --import tsx --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+          import { recordDesktopCandidateTargets } from './scripts/desktop-artifacts.ts';
+          const dir = 'apps/desktop/release';
+          const { GITHUB_SHA: commit, GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt,
+            FIXTURE_TARGET: target, FIXTURE_FILENAME: filename } = process.env;
+          const version = JSON.parse(readFileSync('apps/desktop/package.json', 'utf8')).version;
+          assert.equal(version, '0.2.1');
+          const manifest = await recordDesktopCandidateTargets(dir, version, commit, [target]);
+          const [asset] = manifest.artifacts;
+          assert.equal(asset.filename, filename);
+          const note = { purpose: 'Installer rehearsal fixture B only; not a release or installation result.',
+            sourceCommit: commit, run, attempt, target,
+            uncommittedOverride: { file: 'apps/desktop/package.json', field: 'version', from: '0.2.0', to: version },
+            artifact: asset };
+          writeFileSync(dir + '/REHEARSAL-ONLY.json', JSON.stringify(note, null, 2) + '\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `Fixture B only (${target}), source \`${commit}\` plus disposable version override 0.2.0 → 0.2.1.\n\n\`${filename}\` SHA-256: \`${asset.sha256}\`. Not installed or published.\n`);
+          JS
+
+      - name: Upload only this installer and rehearsal evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-only-B-0.2.1-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/${{ matrix.filename }}
+            apps/desktop/release/desktop-candidate.json
+            apps/desktop/release/SHA256SUMS
+            apps/desktop/release/REHEARSAL-ONLY.json
