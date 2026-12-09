@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "@playwright/test";
 
 const executable = process.argv[2];
+const observeLocal = process.argv[3] === "--observe-calendar-and-pdf";
+if (process.argv.length > (observeLocal ? 4 : 3)) throw new Error("Unrecognized package smoke option.");
 if (!executable) throw new Error("Supply the path to the packaged UniLens executable.");
 const profile = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-smoke-"));
 const importedProfile = path.join(profile, "import-test-profile");
@@ -31,9 +33,13 @@ async function enterCredentials(page) {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password · at least 12 characters").fill(password);
 }
-let app;
+let app, profileConfirmed=!observeLocal;
 try {
   app = await launch();
+  if (observeLocal) {
+    await (await import("./smoke-local-actions.mjs")).confirmSmokeProfile(app, profile, executable);
+    profileConfirmed=true;
+  }
   const page = await app.firstWindow();
   await setupLanguage(page).selectOption("en");
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
@@ -81,6 +87,26 @@ try {
   await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible();
   const pdfMs = Math.round(performance.now() - beforePdf);
+
+  if (observeLocal) {
+    // Neither action needs an upstream. Deny native fetch during this bounded slice instead of silently
+    // reaching a university, provider or local daemon. Renderer requests are separately origin-scoped.
+    await app.evaluate(() => {
+      const marker=Symbol.for("unilens.smoke.localActions");
+      if (globalThis[marker]) throw Error("Smoke network guard already active");
+      const original=globalThis.fetch, state={original,attempted:false};
+      globalThis[marker]=state;
+      globalThis.fetch=async()=>{state.attempted=true;throw Error("External reads unavailable in this smoke");};
+    });
+    try {
+      await (await import("./smoke-local-actions.mjs")).observeLocalActions(page, origin, fixture);
+    } finally {
+      assert.equal(await app.evaluate(() => {
+        const marker=Symbol.for("unilens.smoke.localActions"), state=globalThis[marker];
+        globalThis.fetch=state.original;delete globalThis[marker];return state.attempted;
+      }),false,"Unexpected native fetch in local smoke slice");
+    }
+  }
 
   const folder = path.join(profile, "synthetic-folder");
   const nested = path.join(folder, "Prüfung Việt Nam");
@@ -197,10 +223,12 @@ try {
   await navigate(imported, "Library");
   await imported.getByRole("button", { name: /blank-page\.pdf/ }).click();
   await expect(imported.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
+  if (observeLocal) console.error(JSON.stringify({ observation: "unilens-local-file-actions-v1", locale: "de", calendarPreviewNoImport: true,
+    explicitCalendarImport: true, selectedManagedPdfVerified: true }));
   console.log(JSON.stringify({ platform: process.platform, startupMs, pdfMs, defaultOffScreensVerified: true, mockDownload: exerciseDownload, ...bundledRuntime }));
 } catch (error) {
   const [window] = app?.windows() ?? [];
-  if (window) console.error(await window.evaluate(() => ({
+  if (window && profileConfirmed) console.error(await window.evaluate(() => ({
     language: document.documentElement.lang,
     width: innerWidth,
     navigation: Array.from(document.querySelectorAll("nav button"), (button) => button.textContent),

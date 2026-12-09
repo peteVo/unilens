@@ -10,6 +10,10 @@ on:
         description: Record four fixed components from the disposable installed Windows candidate
         type: boolean
         default: false
+      observe_local_file_actions:
+        description: Rehearse calendar preview and one-PDF integrity in disposable installed DEB/NSIS
+        type: boolean
+        default: false
       capture_performance:
         description: "Capture five fresh-profile DEB and NSIS smoke runs (OS caches not flushed)"
         type: boolean
@@ -25,6 +29,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      OBSERVE_LOCAL_FILE_ACTIONS: ${{ inputs.observe_local_file_actions && '1' || '0' }}
       CAPTURE_PERFORMANCE: ${{ inputs.capture_performance && '1' || '0' }}
       INCLUDE_BUILD_IDENTITY: ${{ inputs.include_build_identity && '1' || '0' }}
     steps:
@@ -73,6 +78,13 @@ jobs:
               fi
             done
           fi
+          local_actions_failed=0
+          if [[ "$OBSERVE_LOCAL_FILE_ACTIONS" == 1 ]]; then
+            if ! xvfb-run -a node apps/desktop/smoke.mjs /opt/UniLens/unilens --observe-calendar-and-pdf >/dev/null 2>"$scratch/local-actions.stderr" ||
+               ! node scripts/record-local-actions-smoke.mjs "$scratch/local-actions.stderr" "$candidate/unilens-desktop_${version}_amd64.deb" linux-deb-x64 "$candidate/local-file-actions-deb.json"; then
+              local_actions_failed=1
+            fi
+          fi
           sudo apt-get remove -y unilens-desktop
           # Preserve the hosted kernel's namespace policy. Test the extracted payload
           # through its bundled sandbox rather than toggling a host-wide setting.
@@ -88,6 +100,15 @@ jobs:
           pnpm exec tsx scripts/desktop-artifacts.ts "$candidate" "$GITHUB_SHA" linux-appimage-x64,linux-deb-x64 --manifest desktop-candidate-linux.json --checksums SHA256SUMS-linux
           cat "$candidate/SHA256SUMS-linux"
           if [[ "$repeat_failed" == 1 ]]; then echo "Optional DEB smoke capture failed" >&2; exit 1; fi
+          if [[ "$local_actions_failed" == 1 ]]; then echo "Optional installed DEB local file actions did not pass" >&2; exit 1; fi
+      - name: Upload optional installed Linux local file evidence
+        if: runner.os == 'Linux' && inputs.observe_local_file_actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-local-file-actions-linux
+          retention-days: 30
+          if-no-files-found: error
+          path: apps/desktop/release/local-file-actions-deb.json
       - name: Upload Linux candidate installers
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -167,6 +188,18 @@ jobs:
               return $LASTEXITCODE -ne 0
             }
           }
+          $localActionsFailed = $false
+          if ($env:OBSERVE_LOCAL_FILE_ACTIONS -eq '1') {
+            $diagnostic = Join-Path $env:RUNNER_TEMP 'unilens-local-file-actions.stderr'
+            $observation = Join-Path $releaseDir 'local-file-actions-nsis.json'
+            $localActionsFailed = & {
+              $PSNativeCommandUseErrorActionPreference = $false
+              node apps/desktop/smoke.mjs $exe.FullName --observe-calendar-and-pdf 1> $null 2> $diagnostic
+              if ($LASTEXITCODE -ne 0) { return $true }
+              node scripts/record-local-actions-smoke.mjs $diagnostic $installer.FullName windows-nsis-x64 $observation
+              return $LASTEXITCODE -ne 0
+            }
+          }
           $uninstall = Get-ChildItem -LiteralPath $installed -Filter 'Uninstall*.exe' | Select-Object -First 1
           if (-not $uninstall) { throw 'Windows uninstaller was not created' }
           $appProfile = Join-Path $env:APPDATA 'UniLens'
@@ -180,6 +213,15 @@ jobs:
           Get-Content (Join-Path $releaseDir 'SHA256SUMS-windows')
           if ($repeatFailed) { throw 'Optional NSIS smoke capture failed' }
           if ($inventoryFailed) { throw 'Optional installed Windows inventory failed' }
+          if ($localActionsFailed) { throw 'Optional installed NSIS local file actions did not pass' }
+      - name: Upload optional installed Windows local file evidence
+        if: runner.os == 'Windows' && inputs.observe_local_file_actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-local-file-actions-windows
+          retention-days: 30
+          if-no-files-found: error
+          path: apps/desktop/release/local-file-actions-nsis.json
       - name: Upload optional installed Windows component evidence
         if: runner.os == 'Windows' && inputs.capture_windows_inventory
         uses: actions/upload-artifact@v4
