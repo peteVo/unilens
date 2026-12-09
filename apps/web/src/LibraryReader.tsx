@@ -380,6 +380,9 @@ export function PdfReader({ source }: { source: PdfSource }) {
   const [page, setPage] = useState(firstPage);
   const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; file: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [openAttempt, setOpenAttempt] = useState(0);
+  const openRetry = useRef<HTMLButtonElement>(null);
+  const focusAfterRetry = useRef(false);
   const [indexState, setIndexState] = useState<"working" | "ready" | "empty" | "partial" | "failed">(
     revision?.text_indexed ? revision.text_partial ? "partial" : "ready" : "working",
   );
@@ -427,20 +430,24 @@ export function PdfReader({ source }: { source: PdfSource }) {
           const limit = materialId ? mappedPdfMaxPages : libraryMaxPdfPages;
           if (pdf.numPages < firstPage || pdf.numPages > limit)
             throw new Error("PDF page count is outside the reader limit");
+          focusAfterRetry.current = !!openRetry.current && document.activeElement === openRetry.current;
           setLoaded({ pdf, file });
         } finally {
           signal.removeEventListener("abort", stop);
         }
       } catch {
         await destroy?.();
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) {
+          setLoaded(null);
+          setFailed(true);
+        }
       }
     })();
     return () => {
       controller.abort();
       void destroy?.();
     };
-  }, [revision, materialId, mappedSha256, firstPage]);
+  }, [revision, materialId, mappedSha256, firstPage, openAttempt]);
 
   useEffect(() => () => {
     if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
@@ -462,12 +469,19 @@ export function PdfReader({ source }: { source: PdfSource }) {
     return () => request.abort();
   }, [revision, loaded, indexAttempt]);
 
-  if (failed) return (
-    <p role="alert">
-      {materialId
-        ? tx("The mapped original could not be verified. Check the connected folder and retry.")
-        : tx("The original PDF could not be opened.")}
-    </p>
+  if (failed || (!loaded && revision && openAttempt > 0)) return (
+    <>
+      {failed ? <p role="alert">
+        {materialId
+          ? tx("The mapped original could not be verified. Check the connected folder and retry.")
+          : tx("The original PDF could not be opened.")}
+      </p> : <p role="status">{tx("Opening the original PDF…")}</p>}
+      {revision && <button type="button" className="text-button" ref={openRetry} aria-disabled={!failed} onClick={() => {
+        if (!failed) return;
+        setFailed(false);
+        setOpenAttempt(attempt => attempt + 1);
+      }}>{tx("Retry")}</button>}
+    </>
   );
   if (!loaded) return <p role="status">{tx("Opening the original PDF…")}</p>;
 
@@ -485,7 +499,12 @@ export function PdfReader({ source }: { source: PdfSource }) {
     <>
       <div className="library-page-toolbar">
         <p role="status">{tx("Page {0} of {1}", page, loaded.pdf.numPages)}</p>
-        <button type="button" className="text-button" onClick={() => download(loaded.file)}>
+        <button type="button" className="text-button" onClick={() => download(loaded.file)} ref={button => {
+          if (button && focusAfterRetry.current) {
+            focusAfterRetry.current = false;
+            if (document.activeElement === document.body) button.focus();
+          }
+        }}>
           {tx("Download original PDF")}
         </button>
       </div>
