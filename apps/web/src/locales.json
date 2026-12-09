@@ -4857,5 +4857,61 @@
   "Check for newer changes": {
     "de": "Nach neuen Änderungen suchen",
     "vi": "Kiểm tra thay đổi mới"
+  },
+  "Course list filter": {
+    "de": "Kursliste filtern",
+    "vi": "Bộ lọc danh sách học phần"
+  },
+  "Active courses": {
+    "de": "Aktive Kurse",
+    "vi": "Học phần đang học"
+  },
+  "Archived courses": {
+    "de": "Archivierte Kurse",
+    "vi": "Học phần đã lưu trữ"
+  },
+  "Archived course": {
+    "de": "Archivierter Kurs",
+    "vi": "Học phần đã lưu trữ"
+  },
+  "Archiving changes this list only. Dates, files and study history stay in place.": {
+    "de": "Das Archivieren ändert nur diese Liste. Termine, Dateien und Lernverlauf bleiben erhalten.",
+    "vi": "Việc lưu trữ chỉ thay đổi danh sách này. Ngày tháng, tệp và lịch sử học tập vẫn được giữ nguyên."
+  },
+  "Archive course": {
+    "de": "Kurs archivieren",
+    "vi": "Lưu trữ học phần"
+  },
+  "Reopen course": {
+    "de": "Kurs reaktivieren",
+    "vi": "Mở lại học phần"
+  },
+  "Archive course: {0}": {
+    "de": "Kurs archivieren: {0}",
+    "vi": "Lưu trữ học phần: {0}"
+  },
+  "Reopen course: {0}": {
+    "de": "Kurs reaktivieren: {0}",
+    "vi": "Mở lại học phần: {0}"
+  },
+  "{0} is now in Archived courses.": {
+    "de": "{0} steht jetzt unter „Archivierte Kurse“.",
+    "vi": "{0} hiện nằm trong mục Học phần đã lưu trữ."
+  },
+  "{0} is now in Active courses.": {
+    "de": "{0} steht jetzt unter „Aktive Kurse“.",
+    "vi": "{0} hiện nằm trong mục Học phần đang học."
+  },
+  "No archived courses.": {
+    "de": "Keine archivierten Kurse.",
+    "vi": "Chưa có học phần nào được lưu trữ."
+  },
+  "No active courses. You can reopen an archived course.": {
+    "de": "Keine aktiven Kurse. Du kannst einen archivierten Kurs reaktivieren.",
+    "vi": "Không có học phần nào đang học. Bạn có thể mở lại học phần đã lưu trữ."
+  },
+  "Could not confirm the change. Check the course list before trying again.": {
+    "de": "Die Änderung konnte nicht bestätigt werden. Prüfe die Kursliste, bevor du es erneut versuchst.",
+    "vi": "Không thể xác nhận thay đổi. Hãy kiểm tra danh sách học phần trước khi thử lại."
   }
 }

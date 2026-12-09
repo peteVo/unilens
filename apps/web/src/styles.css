@@ -892,6 +892,11 @@ footer {
   padding: 26px;
   background: var(--surface);
 }
+.course-browser .tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.course-browser > p { margin-block: 12px; }
+.course-browser > p:empty { margin: 0; }
+.course-browser .course-actions { flex-wrap: wrap; gap: 12px; }
+.course-browser .course-card { overflow-wrap: anywhere; min-width: 0; }
 .course-card .section-heading {
   margin-bottom: 22px;
 }

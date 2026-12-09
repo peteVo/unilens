@@ -52,6 +52,7 @@ import {
   type DocumentPage,
 } from "../../../packages/core/deadlines";
 import { messages } from "./i18n";
+import { Courses } from "./Courses";
 import { Actions } from "./Actions";
 import { SearchResults } from "./SearchResults";
 import { ReminderSettings } from "./ReminderSettings";
@@ -1176,84 +1177,24 @@ function App() {
                   </>
                 )}
                 {page === "courses" && (
-                  <div className="course-grid">
-                    {data.courses
-                      .filter(
-                        (c) =>
-                          !search ||
-                          c.name.toLowerCase().includes(search.toLowerCase()),
-                      )
-                      .map((c) => (
-                        <article className="course-card" key={c.id}>
-                          <div className="section-heading">
-                            <span className={`course-monogram ${c.color}`}>
-                              {c.code.split(" ")[0] || c.name.slice(0, 2)}
-                            </span>
-                            <BookOpen size={22} />
-                          </div>
-                          <p className="eyebrow">
-                            {c.code || tx("PERSONAL COURSE")}
-                          </p>
-                          <h2>{c.name}</h2>
-                          <p className="muted">
-                            {
-                              data.items.filter(
-                                (i) =>
-                                  i.course_id === c.id &&
-                                  i.status === "open" &&
-                                  i.kind === "assignment",
-                              ).length
-                            }{" "}
-                            {tx("open assignments")}
-                          </p>
-                          <div className="course-actions">
-                            <button
-                              className="text-button"
-                              onClick={() => {
-                                setCourseFilter(c.id);
-                                setTypeFilter("");
-                                setFilter("all");
-                                setPage("tasks");
-                              }}
-                            >
-                              {tx("View coursework")}
-                              <ArrowRight size={15} />
-                            </button>
-                            {email && (
-                              <button
-                                className="text-button"
-                                onClick={() => {
-                                  setLibraryModule(c.id);
-                                  setLibraryCitation(undefined);
-                                  setPage("library");
-                                  requestAnimationFrame(() =>
-                                    document.getElementById("main")?.focus(),
-                                  );
-                                }}
-                              >
-                                {tx("Open module library")}
-                              </button>
-                            )}
-                            <button
-                              className="text-button"
-                              onClick={() => {
-                                if (!needAccount()) {
-                                  setEditingCourse(c);
-                                  setModal("course");
-                                }
-                              }}
-                            >
-                              {tx("Edit")}
-                            </button>
-                          </div>
-                        </article>
-                      ))}
-                    {!data.courses.length && (
-                      <Empty
-                        text={tx("Add your first course to organize tasks.")}
-                      />
-                    )}
-                  </div>
+                  <Courses key={email} courses={data.courses} items={data.items} signedIn={!!email}
+                    onTasks={c => { setCourseFilter(c.id); setTypeFilter(""); setFilter("all"); setPage("tasks"); }}
+                    onLibrary={c => {
+                      setLibraryModule(c.id); setLibraryCitation(undefined); setPage("library");
+                      requestAnimationFrame(() => document.getElementById("main")?.focus());
+                    }}
+                    onEdit={c => { if (!needAccount()) { setEditingCourse(c); setModal("course"); } }}
+                    onArchive={async (c, archived) => {
+                      setBusy(true);
+                      try {
+                        const row = await api<{id:string; archived_at:string|null}>("/courses/" + encodeURIComponent(c.id) + "/archive", "POST", { archived });
+                        if (row.id !== c.id || (archived ? typeof row.archived_at !== "string" || !Number.isFinite(Date.parse(row.archived_at)) : row.archived_at !== null))
+                          throw new Error("Invalid archive response");
+                        setData(prev => ({ ...prev, courses: prev.courses.map(existing => existing.id === c.id
+                          ? {...existing, archived_at:row.archived_at} : existing) }));
+                      } finally { setBusy(false); }
+                    }}
+                  />
                 )}
                 {page === "calendar" && (
                   <>
