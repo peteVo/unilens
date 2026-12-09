@@ -132,6 +132,10 @@ At a page boundary the built PDF reader lost keyboard focus as the active Previo
 
 When Reveal answer disappears, keyboard focus now moves to the answer, not a score. A deliberate grade moves focus to stable feedback, suppresses repeat submission while pending, then permits closing the empty due list. Two built Chromium scenarios passed in the implementation worktree, including the 320 CSS pixel synthetic keyboard journey and retry/history; no real AI or assistive-tech claim.
 
+## M34 machine-readable local dependency inventory (2026-12-09)
+
+An offline CLI now converts the documented path-free TSV to bounded deterministic JSON, including the actual checkout lockfile and sorted TSV digests. The measured local input was 101 declared package/version/license rows; nonstandard declarations are counted but not printed. Two focused tests passed on integrated omarchy master. The report is useful for comparisons and is not a platform release SBOM.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
