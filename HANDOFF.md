@@ -108,6 +108,10 @@ The built preview lost focus after keyboard pairing. Focus now remains on meanin
 
 An explicit caller-owned SQLite transition re-verifies signed metadata and staged file bytes before committing a monotonic high-water mark by channel and target. Exact signed-envelope retries remain distinct; stale and conflicting updates cannot overwrite the mark, and failed writes roll back. Thirteen update/candidate tests passed on omarchy, including reopen and overlapping verification. The helper is not wired to a production updater and cannot protect a reverted copy of the entire trusted database. The test-key installer workflow and real OS recovery remain open. The [packaged default-off smoke](https://github.com/peteVo/unilens/actions/runs/48361381600) for `0813697` passed Windows and Linux and its combined manifest; see [candidate evidence](docs/CANDIDATE_EVIDENCE.md).
 
+## M34 university Sources keyboard access (2026-12-09)
+
+At 320 CSS pixels, a failed revocation left keyboard focus inactive in the built app. Focus stays on the control when retry is possible and moves to an appropriate heading only when a focused control is removed. Six synthetic Chromium connector journeys passed in the implementation worktree, including native persistence fixtures. No live university, physical phone or assistive-tech certification.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

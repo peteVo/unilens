@@ -585,3 +585,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Both standard CI jobs and the unsigned candidate run passed at `0813697`. DEB and Windows installer runner smoke and extracted AppImage read `defaultOffScreensVerified: true`. The portable EXE is still header-only; the test does not turn on remote access.
 - Downloaded and compared all four per-binary hashes in the combined manifest and SHA256SUMS. README, Quickstart and [candidate evidence](docs/CANDIDATE_EVIDENCE.md) now reference that exact verified package. No stable release, real university access or personal installation.
+
+
+### 2026-12-09 — M34 Sources keyboard revocation and removal
+
+- Reproduced focus loss on failed revocation at 320 CSS pixels. Verified focus remains on retries, does not get stolen when a user moves elsewhere, and lands on the retained row or section after success. No connector policy change.
+- Six Chromium scenarios plus strict TypeScript/Vite passed in the implementation worktree; integrated localization checks passed. Live university, physical and screen-reader testing are separate.
