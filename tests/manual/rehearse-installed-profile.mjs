@@ -76,7 +76,7 @@ async function checkpointBytes(file, limit) {
 
 const pdfFixture = {
   source: fileURLToPath(new URL("../fixtures/blank-page.pdf", import.meta.url)),
-  name: "blank-page.pdf", bytes: 815,
+  name: "blank-page.pdf", bytes: 815, pages: 2,
   sha256: "2e72a9c6650455d800510f540b32d428698724ee0d4346599d358be43a28e02a",
 };
 
@@ -129,7 +129,7 @@ export async function inspectCheckpoint(directory, email, expectedCourses, pdf) 
         WHERE r.state='ready' LIMIT 2`).all();
       assert.deepEqual(rows.map(row => ({...row})), [{
         id: pdf.documentId, course_id: pdf.courseId, name: pdfFixture.name, revision_id: pdf.revisionId,
-        sha256: pdf.sha256, byte_length: pdf.bytes, page_count: 1, same_owner: 1,
+        sha256: pdf.sha256, byte_length: pdf.bytes, page_count: pdfFixture.pages, same_owner: 1,
       }]);
     }
   } finally { check.close(); }
@@ -365,7 +365,7 @@ async function run(args) {
       stage = "managed PDF record identifiers";
       assert(uuid.test(observed.documentId) && uuid.test(observed.revisionId));
       stage = "managed PDF course title and page identity";
-      assert(observed.courseId === courseId && observed.name === pdfFixture.name && observed.pageCount === 1);
+      assert(observed.courseId === courseId && observed.name === pdfFixture.name && observed.pageCount === pdfFixture.pages);
       stage = "managed PDF exact original fingerprint";
       assert(observed.sha256 === pdfFixture.sha256 && observed.indexedHash === pdfFixture.sha256);
       pdf = { documentId:observed.documentId, revisionId:observed.revisionId, courseId,

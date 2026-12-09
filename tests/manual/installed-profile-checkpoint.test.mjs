@@ -62,7 +62,7 @@ test("retains the single pinned managed PDF with its course and rejects modified
       await db.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES ('u1',?,'fixture','fixture',?)").bind(email,time).run();
       await db.prepare("INSERT INTO courses(id,user_id,name,code,color) VALUES ('c1','u1','Course A','QA','sage')").run();
       await db.prepare("INSERT INTO library_documents(id,user_id,course_id,name,created_at) VALUES ('document1','u1','c1','blank-page.pdf',?)").bind(time).run();
-      await db.prepare("INSERT INTO library_revisions(id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state) VALUES ('revision1','document1','u1','c1','blank-page.pdf',?,?,1,?,'ready')").bind(pdf.sha256,pdf.bytes,time).run();
+      await db.prepare("INSERT INTO library_revisions(id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state) VALUES ('revision1','document1','u1','c1','blank-page.pdf',?,?,2,?,'ready')").bind(pdf.sha256,pdf.bytes,time).run();
       await createBackup(file, backupRoot, secrets, new Date(time), {managedFilesDir: originalDir});
       const snapshot = await holdCheckpoint(profile,time,held,email,expectedCourse,pdf);
       assert.equal(snapshot.fixturePdf,pdf.sha256);
