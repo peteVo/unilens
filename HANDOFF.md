@@ -152,6 +152,10 @@ An explicit caller can now decline or prepare without executing an installer. Co
 
 The dedicated read adapter passed a test over actual TLS on a random loopback port using only an ephemeral certificate and disposable SQLite. Empty client trust, default-off and revoked credentials were rejected; a trusted, authorized request received only the synthetic course projection. See [the manual rehearsal](docs/PRIVATE_TRANSPORT_REVIEW.md#local-tls-rehearsal). No service remains enabled. Intended network, certificate model and physical phone pairing still require a separately reviewed and approved pilot.
 
+## M35 portable Windows preflight (2026-12-09)
+
+Added a [manual pilot script](tests/manual/windows-portable-acceptance.ps1) that requires a disposable non-admin Windows host and independently verified commit/file digest. It does not launch a process. An optional bounded operator observation records only reported UI startup and closure, not wrapper exit, process cleanup or sandbox attestation. Static checks on omarchy passed; PowerShell execution and real portable acceptance remain open.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

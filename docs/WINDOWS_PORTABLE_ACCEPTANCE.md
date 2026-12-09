@@ -16,3 +16,8 @@ Use one opt-in Windows runner step **after** current candidate verification and 
 **Pass:** this exact wrapper launched, displayed its actual first-run controls and workspace, and exited cleanly under the ordinary sandbox settings. This is not a portable-specific runtime sandbox attestation, a physical Windows/SmartScreen sign-off, or a full install/uninstall test. If the accessibility tree or containment is unsupported, leave portable GUI acceptance open. A separately authorized tester can open the same checksum-verified wrapper on a disposable Windows account, observe those controls, close it and record the result or blocking warning without bypassing it.
 
 No Windows wrapper, GUI or hosted job was executed while preparing this note on Omarchy.
+
+
+### Manual pilot preflight
+
+The [supervised PowerShell script](../tests/manual/windows-portable-acceptance.ps1) checks an explicitly selected portable artifact against independently provided expected commit and SHA-256. It defaults to preflight only. On a disposable non-admin Windows x64 test host the optional observation mode prompts the operator to launch normally, observe setup/Today and close only that window. It does not launch or terminate anything, attest the runtime sandbox, prove wrapper exit or clean up the host. Static checks were performed on omarchy; PowerShell parsing and the Windows observation have not yet been verified.
