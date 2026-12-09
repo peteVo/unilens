@@ -182,14 +182,19 @@ async function run(args) {
       name: app.getName(), version: app.getVersion(), packaged: app.isPackaged,
       profile: app.getPath("userData"), noSandbox: app.commandLine.hasSwitch("no-sandbox"),
     }));
-    assert.equal(info.name, "UniLens");
+    // Electron reads package.json's name when packaged metadata omits productName.
+    // The pinned DEB's app.asar uses @unilens/desktop; the OS package retains UniLens branding.
+    stage = "packaged identity and version checks";
+    assert(["UniLens", "@unilens/desktop"].includes(info.name));
     assert.equal(info.packaged, true);
     assert.equal(info.version, version);
     assert.equal(info.noSandbox, false);
     assert.equal(path.relative(activeProfile, info.profile), "");
+    stage = "first packaged window checks";
     const page = await app.firstWindow({ timeout: 20000 });
     await page.waitForURL(url => /^http:\/\/127\.0\.0\.1:[1-9]\d*$/.test(url.origin), { timeout: 10000 });
     const win = await app.browserWindow(page);
+    stage = "renderer isolation checks";
     const prefs = await win.evaluate(w => {
       const { sandbox, contextIsolation, nodeIntegration } = w.webContents.getLastWebPreferences();
       return { sandbox, contextIsolation, nodeIntegration };
