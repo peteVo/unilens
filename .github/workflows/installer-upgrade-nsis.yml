@@ -1,0 +1,211 @@
+name: Rehearse Windows per-user NSIS upgrade and reinstall A
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable_install:
+        description: Install, upgrade, uninstall and reinstall only on a fresh hosted Windows runner
+        type: boolean
+        default: false
+      a_run:
+        description: Successful desktop-candidates.yml run containing the 0.2.0 NSIS setup
+        type: string
+        required: true
+      a_commit:
+        description: Independently checked full source commit for A
+        type: string
+        required: true
+      a_sha256:
+        description: Independently checked SHA-256 for the 0.2.0 NSIS setup
+        type: string
+        required: true
+      b_run:
+        description: Successful installer-upgrade-fixture.yml run containing the 0.2.1 NSIS setup
+        type: string
+        required: true
+      b_commit:
+        description: Independently checked full source commit for fixture B
+        type: string
+        required: true
+      b_sha256:
+        description: Independently checked SHA-256 for the 0.2.1 fixture NSIS setup
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  rehearsal:
+    if: inputs.confirm_disposable_install
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      A_RUN: ${{ inputs.a_run }}
+      A_COMMIT: ${{ inputs.a_commit }}
+      A_DIGEST: ${{ inputs.a_sha256 }}
+      B_RUN: ${{ inputs.b_run }}
+      B_COMMIT: ${{ inputs.b_commit }}
+      B_DIGEST: ${{ inputs.b_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate pins and allocate owned scratch
+        run: |
+          set -euo pipefail
+          for run in "$A_RUN" "$B_RUN"; do [[ "$run" =~ ^[1-9][0-9]{0,17}$ ]]; done
+          for commit in "$A_COMMIT" "$B_COMMIT"; do [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; done
+          for digest in "$A_DIGEST" "$B_DIGEST"; do [[ "$digest" =~ ^[0-9a-f]{64}$ ]]; done
+          [[ "$A_RUN" != "$B_RUN" && "$A_COMMIT" != "$B_COMMIT" && "$A_DIGEST" != "$B_DIGEST" ]]
+          test -f tests/manual/rehearse-installed-profile.mjs
+          scratch="$(mktemp -d "$(cygpath -u "$RUNNER_TEMP")/unilens-nsis-rehearsal.XXXXXXXX")"
+          mkdir -m 700 "$scratch/a" "$scratch/b" "$scratch/profiles"
+          printf 'REHEARSAL=%s\n' "$(cygpath -w "$scratch")" >> "$GITHUB_ENV"
+
+      - name: Select successful same-repository artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scratch="$(cygpath -u "$REHEARSAL")"
+          for which in a b; do
+            if [[ "$which" == a ]]; then
+              run="$A_RUN"; commit="$A_COMMIT"; workflow=.github/workflows/desktop-candidates.yml
+            else
+              run="$B_RUN"; commit="$B_COMMIT"; workflow=.github/workflows/installer-upgrade-fixture.yml
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "$scratch/$which-run.json"
+            attempt="$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$commit" --arg wf "$workflow" '
+              select(.repository.full_name == $repo and .head_repository.full_name == $repo
+                and .head_sha == $sha and .path == $wf and .event == "workflow_dispatch"
+                and .status == "completed" and .conclusion == "success") | .run_attempt
+              ' "$scratch/$which-run.json" | tr -d '\r')"
+            [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+            name=unilens-windows-x64-candidates
+            if [[ "$which" == b ]]; then name="rehearsal-only-B-0.2.1-windows-nsis-x64-$run-$attempt"; fi
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$scratch/$which"
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify both exact pinned NSIS setup files
+        run: |
+          set -euo pipefail
+          scratch="$(cygpath -u "$REHEARSAL")"
+          a="$scratch/a/UniLens-0.2.0-windows-x64-setup.exe"
+          b="$scratch/b/UniLens-0.2.1-windows-x64-setup.exe"
+          node --import tsx scripts/verify-installer-rehearsal-pair.ts windows-nsis-x64 \
+            "$scratch/a/desktop-candidate-windows.json" "$a" "$A_COMMIT" "$A_DIGEST" \
+            "$scratch/b/desktop-candidate.json" "$b" "$B_COMMIT" "$B_DIGEST"
+          jq -e --arg sha "$B_COMMIT" --arg run "$B_RUN" --arg digest "$B_DIGEST" \
+            '.sourceCommit == $sha and .run == $run and .target == "windows-nsis-x64"
+             and .artifact.sha256 == $digest and .uncommittedOverride ==
+               {file:"apps/desktop/package.json",field:"version",from:"0.2.0",to:"0.2.1"}' \
+            "$scratch/b/REHEARSAL-ONLY.json" > /dev/null
+          printf 'Verified NSIS setup pins:\n\n- A: run %s, commit `%s`, SHA-256 `%s`\n- B: run %s, commit `%s` + fixture override, SHA-256 `%s`\n\n' \
+            "$A_RUN" "$A_COMMIT" "$A_DIGEST" "$B_RUN" "$B_COMMIT" "$B_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install A, upgrade to B, then uninstall B and reinstall A
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $install = Join-Path $env:REHEARSAL 'installed'
+          $exe = Join-Path $install 'UniLens.exe'
+          $uninstaller = Join-Path $install 'Uninstall UniLens.exe'
+          $a = Join-Path $env:REHEARSAL 'a/UniLens-0.2.0-windows-x64-setup.exe'
+          $b = Join-Path $env:REHEARSAL 'b/UniLens-0.2.1-windows-x64-setup.exe'
+          # electron-builder's default v5(appId, builder namespace) for org.unilens.desktop.
+          $guid = '565b18f4-326d-512d-89e7-8493b2409141'
+          $hkcu = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$guid"
+          $hklm = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$guid"
+          $location = "HKCU:\Software\$guid"
+          if (![Environment]::Is64BitProcess -or (Test-Path -LiteralPath $install)) { throw 'Expected a fresh x64 host and unused installation path' }
+          function Records([string]$root) {
+            if (Test-Path -LiteralPath $root) { Get-ItemProperty -LiteralPath $root }
+          }
+          function Regular([string]$file) {
+            $entry = Get-Item -LiteralPath $file
+            if ($entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Not an ordinary installed file' }
+          }
+          function CheckInventory([string]$version) {
+            $r = @(Records $hkcu)
+            if ($r.Count -ne 1 -or @(Records $hklm).Count -ne 0) { throw 'Expected one per-user registration' }
+            if ($r[0].DisplayVersion -cne $version -or $r[0].DisplayName -cne "UniLens $version" -or
+                $r[0].UninstallString -ine ('"' + $uninstaller + '" /currentuser')) { throw 'Registration does not identify this installation' }
+            if ((Get-Item -LiteralPath $install).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected installation directory' }
+            if ((Get-ItemPropertyValue -LiteralPath $location -Name InstallLocation) -ine $install) { throw 'Wrong per-user application location' }
+            Regular $exe
+            Regular $uninstaller
+            $info = (Get-Item -LiteralPath $exe).VersionInfo
+            $fileVersion = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+            if ($fileVersion -cne $version) { throw 'Installed executable version mismatch' }
+            "Installed file and HKCU registration version: $version." >> $env:GITHUB_STEP_SUMMARY
+            return $r[0].PSChildName
+          }
+          function WaitOwned([string]$file, [string[]]$arguments) {
+            $p = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+            try {
+              if (!$p.WaitForExit(90000)) { throw 'Timed out; abandon disposable runner rather than kill unrelated processes' }
+              if ($p.ExitCode -ne 0) { throw 'Installer or uninstaller did not exit successfully' }
+            } finally { $p.Dispose() }
+          }
+          function InstallPinned([string]$file, [string]$pin) {
+            Regular $file
+            $held = [IO.File]::Open($file, 'Open', 'Read', 'Read')
+            try {
+              if ((Get-FileHash -InputStream $held -Algorithm SHA256).Hash -ine $pin) { throw 'Installer pin changed' }
+              # The existing candidate smoke uses the same silent per-user setup with /D last.
+              WaitOwned $file @('/S', "/D=$install")
+            } finally { $held.Dispose() }
+          }
+          function RemoveOwned([string]$version, [string]$key) {
+            if ((CheckInventory $version) -cne $key) { throw 'Registered application identity changed' }
+            # Do not execute registry-sourced commands: the exact owned path was cross-checked above.
+            WaitOwned $uninstaller @('/currentuser','/S')
+            $deadline = [DateTime]::UtcNow.AddSeconds(40)
+            do {
+              if (@(Records $hkcu).Count -eq 0 -and !(Test-Path -LiteralPath $exe) -and !(Test-Path -LiteralPath $uninstaller)) { return }
+              Start-Sleep -Milliseconds 250
+            } while ([DateTime]::UtcNow -lt $deadline)
+            throw 'Removal of this per-user registration and installed files not observed'
+          }
+          function Probe([string]$phase, [string]$id) {
+            $oldTemp = $env:TEMP; $oldTmp = $env:TMP
+            try {
+              $env:TEMP = Join-Path $env:REHEARSAL 'profiles'; $env:TMP = $env:TEMP
+              $argv = @('tests/manual/rehearse-installed-profile.mjs', '--disposable-guest', $phase, $exe)
+              if ($id) { $argv += $id }
+              $result = & node @argv
+              if ($LASTEXITCODE -ne 0) { throw 'Installed profile observation failed' }
+              return ($result | ConvertFrom-Json)
+            } finally { $env:TEMP = $oldTemp; $env:TMP = $oldTmp }
+          }
+          if (@(Records $hkcu).Count -or @(Records $hklm).Count -or (Test-Path -LiteralPath $location) -or
+              (Test-Path -LiteralPath "HKLM:\Software\$guid")) { throw 'Existing UniLens registration; no changes made' }
+          InstallPinned $a $env:A_DIGEST
+          $key = CheckInventory '0.2.0'
+          $seed = Probe 'seed-a' ''
+          if ($seed.result -cne 'synthetic-profile-seeded' -or $seed.version -cne '0.2.0' -or
+              $seed.runId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or !$seed.courseId) { throw 'Missing A observation' }
+          InstallPinned $b $env:B_DIGEST
+          if ((CheckInventory '0.2.1') -cne $key) { throw 'B did not replace the original registered product' }
+          $seen = Probe 'verify-b' $seed.runId
+          if ($seen.result -cne 'same-synthetic-course-visible' -or $seen.version -cne '0.2.1' -or
+              $seen.courseId -cne $seed.courseId -or $seen.runId -cne $seed.runId) { throw 'B profile observation differs' }
+          'Same synthetic account and course ID observed after per-user A to B install.' >> $env:GITHUB_STEP_SUMMARY
+          RemoveOwned '0.2.1' $key
+          InstallPinned $a $env:A_DIGEST
+          if ((CheckInventory '0.2.0') -cne $key) { throw 'A registration was not restored' }
+          'B removed and A reinstalled; A was not launched against B data. No data-recovery or automatic rollback claim.' >> $env:GITHUB_STEP_SUMMARY
+          RemoveOwned '0.2.0' $key
+          # Never remove an unknown registration or kill by name on failure. The hosted VM is discarded.
