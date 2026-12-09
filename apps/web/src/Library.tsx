@@ -7,6 +7,7 @@ import {
   type LibraryUpload,
 } from "../../../packages/core/library";
 import type { LibrarySearchResult } from "../../../packages/core/library-text";
+import { CheckPdfOriginal } from "./CheckPdfOriginal";
 import { MaterialReader, PdfReader } from "./LibraryReader";
 import {
   LibraryHttpError,
@@ -573,6 +574,7 @@ export function Library({
             )}
             {source && <a className="text-button library-source-link" href={source} target="_blank" rel="noreferrer">{tx("Open original source")}</a>}
           </div>
+          {selected.kind === "pdf" && revision && <CheckPdfOriginal key={selected.id+"/"+revision.id} revisionId={revision.id} />}
           {revision ? (
             <PdfReader key={revision.id + "/" + String(selection?.originalPage) + "/" + String(selection?.visit)}
               source={{ revision, page: selection?.originalPage ?? undefined }} />

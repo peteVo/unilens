@@ -1,4 +1,44 @@
 {
+  "Check original": {
+    "de": "Original prüfen",
+    "vi": "Kiểm tra bản gốc"
+  },
+  "Cancel check": {
+    "de": "Prüfung abbrechen",
+    "vi": "Hủy kiểm tra"
+  },
+  "Checking this PDF revision…": {
+    "de": "Diese PDF-Version wird geprüft…",
+    "vi": "Đang kiểm tra phiên bản PDF này…"
+  },
+  "The original matched this revision’s saved size and fingerprint at the time of the check.": {
+    "de": "Zum Zeitpunkt der Prüfung stimmten Größe und Fingerabdruck des Originals mit den gespeicherten Werten dieser Version überein.",
+    "vi": "Tại thời điểm kiểm tra, kích thước và dấu vân tay của bản gốc khớp với thông tin đã lưu cho phiên bản này."
+  },
+  "The original does not match this revision’s saved size or fingerprint.": {
+    "de": "Größe oder Fingerabdruck des Originals weichen von den gespeicherten Werten dieser Version ab.",
+    "vi": "Kích thước hoặc dấu vân tay của bản gốc không khớp với thông tin đã lưu cho phiên bản này."
+  },
+  "No managed original was found for this revision.": {
+    "de": "Für diese Version wurde kein verwaltetes Original gefunden.",
+    "vi": "Không tìm thấy bản gốc do ứng dụng quản lý cho phiên bản này."
+  },
+  "The managed original could not be read safely.": {
+    "de": "Das verwaltete Original konnte nicht sicher gelesen werden.",
+    "vi": "Không thể đọc bản gốc do ứng dụng quản lý một cách an toàn."
+  },
+  "The check was inconclusive. You can check again.": {
+    "de": "Die Prüfung ergab kein eindeutiges Ergebnis. Du kannst sie erneut starten.",
+    "vi": "Chưa thể kết luận. Bạn có thể kiểm tra lại."
+  },
+  "An integrity check is not available for this revision or storage type.": {
+    "de": "Für diese Version oder Speicherart ist keine Integritätsprüfung verfügbar.",
+    "vi": "Không thể kiểm tra tính toàn vẹn cho phiên bản hoặc kiểu lưu trữ này."
+  },
+  "Check cancelled. No result was recorded.": {
+    "de": "Prüfung abgebrochen. Es wurde kein Ergebnis gespeichert.",
+    "vi": "Đã hủy kiểm tra. Không ghi nhận kết quả."
+  },
   "Preview changes": {
     "de": "Änderungen ansehen",
     "vi": "Xem trước thay đổi"

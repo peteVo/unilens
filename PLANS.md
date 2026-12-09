@@ -37,7 +37,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M35 | Selected unsigned 0.2.0 candidate verified in the Linux/Windows hosted scope; see the handoff for the exact revision. Windows portable launch, mounted AppImage, clean devices and release acceptance remain open. |
 | M36–M38 | In progress — pinned package inventory and JS attribution, reversible semester maintenance, and synthetic long-session reliability. See the [milestone status and remaining gates](HANDOFF.md#current-milestone-status). |
 | M39 | Implemented — optional read-only manual calendar preview and exact-file/source confirmation. Synthetic EN/DE/VI and native store checked locally; current packaged verification pending. |
-| M40 | Planned — report missing or unreadable local study files without modifying or exposing them. |
+| M40 | First slice implemented — explicit read-only check for the selected managed PDF. Mapped and legacy originals are unsupported; no files are modified or exposed. Exact packaged observation pending. |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
