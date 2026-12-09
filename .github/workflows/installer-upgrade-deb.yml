@@ -6,6 +6,10 @@ on:
         description: Install, upgrade and downgrade only on a fresh hosted Ubuntu test runner
         type: boolean
         default: false
+      exercise_data_recovery:
+        description: Also restore an older synthetic backup into a fresh A profile
+        type: boolean
+        default: false
       a_run:
         description: Successful desktop-candidates.yml run containing the 0.2.0 DEB
         type: string
@@ -50,6 +54,7 @@ jobs:
       B_RUN: ${{ inputs.b_run }}
       B_COMMIT: ${{ inputs.b_commit }}
       B_DIGEST: ${{ inputs.b_sha256 }}
+      EXERCISE_RECOVERY: ${{ inputs.exercise_data_recovery }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,45 +125,89 @@ jobs:
           # Never take ownership of an already-installed or partially installed UniLens.
           if dpkg-query -W unilens-desktop >/dev/null 2>&1 || [[ -e /opt/UniLens ]]; then exit 1; fi
 
-      - name: Install A, upgrade to B with the same profile, then downgrade the package only
+      - name: Install display and browser runtime dependencies
+        timeout-minutes: 7
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Verify the synthetic recovery reader
+        if: inputs.exercise_data_recovery
+        run: node --import tsx --test tests/manual/installed-profile-checkpoint.test.mjs
+
+      - name: Install A and create a disposable workspace
+        timeout-minutes: 4
         run: |
           set -euo pipefail
-          pnpm exec playwright install-deps chromium
           a="$REHEARSAL/a/unilens-desktop_0.2.0_amd64.deb"
-          b="$REHEARSAL/b/unilens-desktop_0.2.1_amd64.deb"
-          check_bytes() { printf '%s  %s\n' "$1" "$2" | sha256sum --check --status; }
-          inventory() {
-            local current
-            current="$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)"
-            test "$current" = "$(printf 'install ok installed\t%s\tamd64' "$2")"
-            printf '%s: %s\n' "$1" "$current" >> "$GITHUB_STEP_SUMMARY"
-          }
-          exe=/opt/UniLens/unilens
-          harness=tests/manual/rehearse-installed-profile.mjs
-          export TMPDIR="$REHEARSAL/profiles"
-          check_bytes "$A_DIGEST" "$a"
+          printf '%s  %s\n' "$A_DIGEST" "$a" | sha256sum --check --status
           touch "$REHEARSAL/owns-package"
           sudo apt-get -y --no-remove install "$a"
-          inventory 'A installed' 0.2.0
-          xvfb-run -a node "$harness" --disposable-guest seed-a "$exe" > "$REHEARSAL/seed.json"
-          run_id="$(jq -er 'select(.phase=="seed-a" and .version=="0.2.0" and .result=="synthetic-profile-seeded") | .runId' "$REHEARSAL/seed.json")"
-          [[ "$run_id" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
-          check_bytes "$B_DIGEST" "$b"
+          current="$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)"
+          test "$current" = "$(printf 'install ok installed\t0.2.0\tamd64')"
+          printf 'A installed: %s\n' "$current" | tee -a "$GITHUB_STEP_SUMMARY"
+          exe=/opt/UniLens/unilens
+          args=()
+          if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
+          TMPDIR="$REHEARSAL/profiles" xvfb-run -a node tests/manual/rehearse-installed-profile.mjs \
+            --disposable-guest seed-a "$exe" "${args[@]}" > "$REHEARSAL/seed.json"
+          jq -e --arg recovery "$EXERCISE_RECOVERY" '
+            .phase=="seed-a" and .version=="0.2.0" and .result=="synthetic-profile-seeded"
+            and (.runId | test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"))
+            and .courseId != null and ($recovery != "true" or .checkpoint == "a-only")
+            ' "$REHEARSAL/seed.json" > /dev/null
+
+      - name: Upgrade to B and observe the same workspace
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          b="$REHEARSAL/b/unilens-desktop_0.2.1_amd64.deb"
+          run_id="$(jq -er '.runId' "$REHEARSAL/seed.json")"
+          printf '%s  %s\n' "$B_DIGEST" "$b" | sha256sum --check --status
           sudo apt-get -y --no-remove install "$b"
-          inventory 'B installed over A' 0.2.1
-          xvfb-run -a node "$harness" --disposable-guest verify-b "$exe" "$run_id" > "$REHEARSAL/verified.json"
-          jq -es 'length == 2 and .[1].phase == "verify-b" and .[1].version == "0.2.1"
+          current="$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)"
+          test "$current" = "$(printf 'install ok installed\t0.2.1\tamd64')"
+          printf 'B installed over A: %s\n' "$current" | tee -a "$GITHUB_STEP_SUMMARY"
+          args=()
+          if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
+          TMPDIR="$REHEARSAL/profiles" xvfb-run -a node tests/manual/rehearse-installed-profile.mjs \
+            --disposable-guest verify-b /opt/UniLens/unilens "$run_id" "${args[@]}" > "$REHEARSAL/verified.json"
+          jq -es --arg recovery "$EXERCISE_RECOVERY" 'length == 2 and .[1].phase == "verify-b" and .[1].version == "0.2.1"
             and .[1].result == "same-synthetic-course-visible" and .[0].runId == .[1].runId
-            and .[0].courseId != null and .[0].courseId == .[1].courseId' \
+            and .[0].courseId != null and .[0].courseId == .[1].courseId
+            and ($recovery != "true" or (.[1].checkpoint == "a-plus-b" and .[1].bOnlyCourseId != null
+              and .[1].bOnlyCourseId != .[0].courseId))' \
             "$REHEARSAL/seed.json" "$REHEARSAL/verified.json" > /dev/null
-          echo 'Installed B displayed the synthetic course with the same ID and account in the A profile.' >> "$GITHUB_STEP_SUMMARY"
-          check_bytes "$A_DIGEST" "$a"
+          echo 'Installed B displayed the synthetic course with the same ID and account in the A profile.' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Downgrade the package without opening the B profile
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          a="$REHEARSAL/a/unilens-desktop_0.2.0_amd64.deb"
+          printf '%s  %s\n' "$A_DIGEST" "$a" | sha256sum --check --status
           sudo apt-get -y --allow-downgrades --no-remove install "$a"
-          inventory 'A restored (package only)' 0.2.0
-          echo 'Did not launch A on the B profile. No data restore, Windows, physical-machine or automatic rollback result.' >> "$GITHUB_STEP_SUMMARY"
+          current="$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)"
+          test "$current" = "$(printf 'install ok installed\t0.2.0\tamd64')"
+          printf 'A package restored without opening B data: %s\n' "$current" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Import retained A backup into a different fresh profile
+        if: inputs.exercise_data_recovery
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          run_id="$(jq -er '.runId' "$REHEARSAL/seed.json")"
+          TMPDIR="$REHEARSAL/profiles" xvfb-run -a node tests/manual/rehearse-installed-profile.mjs \
+            --disposable-guest restore-a /opt/UniLens/unilens "$run_id" > "$REHEARSAL/restored.json"
+          jq -es 'length == 3 and .[2].phase == "restore-a" and .[2].version == "0.2.0"
+            and .[2].result == "a-checkpoint-restored-on-fresh-profile"
+            and .[0].runId == .[2].runId and .[0].courseId == .[2].courseId
+            and .[1].bOnlyCourseId == .[2].bOnlyCourseId and .[1].bOnlyCourseId != null
+            and .[2].bOnlyAbsent == true and .[2].retainedCheckpointsUnchanged == true' \
+            "$REHEARSAL/seed.json" "$REHEARSAL/verified.json" "$REHEARSAL/restored.json" > /dev/null
+          echo 'A-only course and original ID recovered in a fresh A profile; both complete synthetic checkpoints unchanged.' | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up only this rehearsal
         if: always()
+        timeout-minutes: 3
         run: |
           set -euo pipefail
           [[ -n "${REHEARSAL:-}" ]] || exit 0
