@@ -1,7 +1,7 @@
 // node --import tsx --test tests/manual/installed-profile-checkpoint.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { openD1Database } from "../../apps/desktop/d1-adapter.mjs";
@@ -9,7 +9,9 @@ import { createBackup } from "../../scripts/backup.ts";
 import { holdCheckpoint, inspectCheckpoint } from "./rehearse-installed-profile.mjs";
 
 test("retains two distinct packaged backup shapes and rejects mixed identities or modified content", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-held-checkpoints-"));
+  // Windows can expose its scratch parent using an 8.3 alias; use the same
+  // canonical path rule as the packaged rehearsal before creating our fixture.
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), "unilens-held-checkpoints-"));
   const at = name => path.join(root, name);
   try {
     const profile = at("synthetic-profile");
