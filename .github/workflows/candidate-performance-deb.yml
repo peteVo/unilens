@@ -6,6 +6,10 @@ on:
         description: Install and remove only on a fresh hosted Ubuntu runner
         type: boolean
         default: false
+      measure_startup_phases:
+        description: Run only the separate five-sample startup phase diagnostic
+        type: boolean
+        default: false
       candidate_run:
         description: Successful first desktop candidate run
         type: string
@@ -35,6 +39,7 @@ jobs:
       CANDIDATE_RUN: ${{ inputs.candidate_run }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       DEB_SHA: ${{ inputs.deb_sha256 }}
+      MEASURE_PHASES: ${{ inputs.measure_startup_phases }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,6 +84,8 @@ jobs:
         run: pnpm exec playwright install-deps chromium
       - name: Record five fresh-profile runs of the exact installed DEB
         timeout-minutes: 8
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           set -euo pipefail
           if dpkg-query -W unilens-desktop >/dev/null 2>&1 || [[ -e /opt/UniLens ]]; then exit 1; fi
@@ -86,6 +93,22 @@ jobs:
           touch "$PERF_ROOT/owns-package"
           sudo apt-get -y --no-remove install "$PERF_DEB"
           test "$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)" =             "$(printf 'install ok installed\t%s\tamd64' "$PERF_VERSION")"
+          if [[ "$MEASURE_PHASES" == true ]]; then
+            cp "$PERF_ROOT/package/desktop-candidate-linux.json" "$PERF_ROOT/evidence/desktop-candidate.json"
+            for i in {1..5}; do
+              xvfb-run -a node --import tsx scripts/measure-deb-startup-phases.ts --confirm-disposable-runner \
+                > "$PERF_ROOT/evidence/phase-$i.json"
+            done
+            jq -es 'length==5 and all(.[]; .schemaVersion==1 and .sampleCount==1
+              and .measurement=="synthetic-fresh-profile-installed-deb-startup"
+              and (.phasesMs|keys)==["electronLaunch","firstRunActionReady","firstWindow","selectSetupEnglish","todayHeadingVisible"]
+              and all(.phasesMs[]; type=="number" and floor==. and .>=0 and .<=120000)
+              and .throughTodayMs==(.phasesMs|del(.firstRunActionReady)|[.[]]|add)
+              and .totalMs==([.phasesMs[]]|add))' "$PERF_ROOT"/evidence/phase-*.json > /dev/null
+            jq -s . "$PERF_ROOT"/evidence/phase-*.json | tee "$PERF_ROOT/evidence/phases.json"
+            printf '%s\n' 'Five separate synthetic fresh-profile phase runs; full candidate smoke was not run here before them. OS caches were not flushed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           dirs=()
           for i in {1..5}; do
             d="$PERF_ROOT/evidence/capture$i"
@@ -101,7 +124,7 @@ jobs:
           printf 'Source run: %s. OS caches not flushed; not independent cold starts or physical acceptance.\n' "$CANDIDATE_RUN" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: installed-deb-five-sample-evidence
+          name: ${{ inputs.measure_startup_phases && 'installed-deb-startup-phases' || 'installed-deb-five-sample-evidence' }}
           path: ${{ env.PERF_ROOT }}/evidence/
           retention-days: 14
           if-no-files-found: error
