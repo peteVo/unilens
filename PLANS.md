@@ -36,6 +36,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M34 | Synthetic grounding, focused accessibility and pinned hosted performance measured; real model, physical performance, assistive tech and independent review remain open. |
 | M35 | Selected unsigned 0.2.0 candidate verified in the Linux/Windows hosted scope; see the handoff for the exact revision. Windows portable launch, mounted AppImage, clean devices and release acceptance remain open. |
 | M36–M38 | In progress — pinned package inventory and JS attribution, reversible semester maintenance, and synthetic long-session reliability. See the [milestone status and remaining gates](HANDOFF.md#current-milestone-status). |
+| M39 | Planned — read-only comparison before manual calendar import, with explicit confirmation of current facts. |
+| M40 | Planned — report missing or unreadable local study files without modifying or exposing them. |
 
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
@@ -66,6 +68,13 @@ Preview and selection remain read-only. A second confirmation lists the exact co
 - For M2–M4 use synthetic/publicly licensed fixtures, preserve original source coordinates, limit file sizes/time, handle malformed PDFs safely and keep provider egress explicit. Store source revisions so citations do not silently point to different material.
 - For M3 evaluation include supported and unsupported questions, distractors, wrong-module and cross-account cases, multilingual queries, citation accuracy, provider outage, timeouts and prompt injection.
 - Each milestone has API/schema, UI, tests and docs slices as appropriate. Agree interfaces before parallel implementation; serialize migrations and dependency lock changes. Use feature flags for incomplete risky behavior where justified.
+
+### Next bounded milestones
+
+| ID | Work | Prerequisite | Acceptance gate |
+| --- | --- | --- | --- |
+| M39 | Preview manual calendar imports before saving | Reuse the current parser and duplicate/conflict rules; keep manual import available offline. | Preview is bounded, shows the proposed additions/updates and unresolved conflicts without trusting unrelated source labels. Reading, opening, canceling or receiving malformed data writes nothing. Any actual save uses explicit confirmation and revalidates the current source; stale state is never retried automatically. Synthetic EN/DE/VI and both date-only/timed cases. No credential, remote URL, or quiet-hours changes. |
+| M40 | Find unavailable local course PDFs without changing them | Start with the difference between managed originals, mapped locations and present text evidence; preserve the verified backup/recovery invariants. | A small read-only check distinguishes OK, missing, unreadable and uncertain within a capped scope. Never expose absolute paths or examine outside explicitly selected sources. Retry and cancel are explicit, with no silent cleanup/reindex or writes. Verify same-length wrong bytes, interrupted reads and an intact original with synthetic data before considering a real pilot. |
 
 ## Gates per slice
 
