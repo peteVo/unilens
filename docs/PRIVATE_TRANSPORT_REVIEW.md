@@ -27,3 +27,8 @@ Forwarding the gateway would give a network intermediary the authority needed to
 | Physical phone | **Separate owner authorization:** named devices, private network and synthetic account only. Demonstrate pairing, bounded reads, loss/reconnection, revoke and shutdown; confirm no public exposure or change to the desktop gateway. No real academic records needed. |
 
 **In-process checkpoint:** the [classifier](../apps/desktop/private-read-policy.ts) and [adapter](../apps/desktop/private-read-adapter.ts) implement an isolated allow/deny and projection contract with [synthetic fixtures](../tests/private-read-adapter.test.ts). Neither is bound to a listener or wired to the desktop gateway. A listener, deployment, persistent mobile credentials, third-party push and lock-screen notification delivery each remain out of scope. Existing quiet-hours and dedupe logic is not evidence that a phone received an alert.
+
+
+### Local TLS rehearsal
+
+`node --import tsx tests/manual/private-read-tls.ts` (native SQLite and local OpenSSL 3+) tests the in-process adapter through a disposable port on `127.0.0.1` with uniquely generated test trust. It verifies refusal of untrusted certificates, default-off denial, authorized projection and denial after revocation. No account data, key or listener is retained; there is no campus, phone, shared gateway, or production trust in the test. This is complementary evidence before selecting a reviewed pilot host, not a way to serve the phone preview.

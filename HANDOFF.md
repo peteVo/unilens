@@ -148,6 +148,10 @@ The built app now keeps the due-item row stable when an edit dialog opens or clo
 
 An explicit caller can now decline or prepare without executing an installer. Consent is checked before work; a correctly identified backup must recover into scratch and clean up before signed-file/replay acceptance. A failure returns a bounded status, not file paths. Thirteen focused cases passed on integrated omarchy master. The test-key helper is not wired to a live updater and explicitly does not authorize later launch. Next: isolated TLS rehearsal and continue the installer/real-pilot gates independently.
 
+## M32 disposable TLS read rehearsal (2026-12-09)
+
+The dedicated read adapter passed a test over actual TLS on a random loopback port using only an ephemeral certificate and disposable SQLite. Empty client trust, default-off and revoked credentials were rejected; a trusted, authorized request received only the synthetic course projection. See [the manual rehearsal](docs/PRIVATE_TRANSPORT_REVIEW.md#local-tls-rehearsal). No service remains enabled. Intended network, certificate model and physical phone pairing still require a separately reviewed and approved pilot.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
