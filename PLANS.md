@@ -40,6 +40,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M40 | First slice implemented — explicit read-only check for the selected managed PDF. Complete restored SQLite originals can also be verified; mixed storage is inconclusive and mapped originals unsupported. No files are modified or exposed. Managed-original verification was observed in installed DEB and NSIS; legacy restoration is local evidence. |
 | M41 | Verified in disposable installed DEB/NSIS — separate daily/manual pools and exact manual restore. Synthetic native tests cover preserved legacy, failed staging and guarded restart history. Physical recovery remains separate. |
 
+The next acceptance milestones, **M42–M45**, are tracked in the [release acceptance plan](docs/RELEASE_ACCEPTANCE_PLAN.md): Windows signing verification, mounted AppImage, authorized live pilots, and final independent review.
+
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
 ### Latest M37 verification: confirmed semester rollover
