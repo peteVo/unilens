@@ -1,0 +1,117 @@
+name: Measure an exact installed Debian candidate
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable_install:
+        description: Install and remove only on a fresh hosted Ubuntu runner
+        type: boolean
+        default: false
+      candidate_run:
+        description: Successful first desktop candidate run
+        type: string
+        required: true
+      source_commit:
+        description: Independently pinned candidate source commit
+        type: string
+        required: true
+      deb_sha256:
+        description: Independently pinned extracted DEB SHA-256
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  measurement:
+    if: inputs.confirm_disposable_install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      DEB_SHA: ${{ inputs.deb_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate source and allocate scratch
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_RUN" =~ ^[1-9][0-9]{0,17}$ && "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ && "$DEB_SHA" =~ ^[0-9a-f]{64}$ ]]
+          git diff --exit-code "$SOURCE_COMMIT" -- apps/desktop/smoke.mjs tests/fixtures/blank-page.pdf tests/fixtures/exercise.pdf tests/fixtures/ollama-qwen2.5-1.5b-manifest.json pnpm-lock.yaml
+          scratch="$(mktemp -d "$RUNNER_TEMP/unilens-perf-deb.XXXXXXXX")"
+          mkdir -m 700 "$scratch/evidence" "$scratch/package"
+          printf 'PERF_ROOT=%s\n' "$scratch" >> "$GITHUB_ENV"
+      - name: Acquire and verify the already built package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$SOURCE_COMMIT" '
+            .repository.full_name == $repo and .head_repository.full_name == $repo and .head_sha == $sha
+            and .path == ".github/workflows/desktop-candidates.yml" and .event == "workflow_dispatch"
+            and .status == "completed" and .conclusion == "success" and .run_attempt == 1' > /dev/null
+          gh run download "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY"             --name unilens-linux-x64-candidates --dir "$PERF_ROOT/package"
+          manifest="$PERF_ROOT/package/desktop-candidate-linux.json"
+          version="$(jq -er --arg source "$SOURCE_COMMIT" 'select(.commit == $source) | .version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$manifest")"
+          file="unilens-desktop_${version}_amd64.deb"
+          d="$PERF_ROOT/package/$file"
+          jq -e --arg file "$file" --arg sha "$DEB_SHA" --argjson bytes "$(stat -c '%s' "$d")" '
+            (.artifacts | map(select(.target=="linux-deb-x64"))) as $rows | ($rows|length)==1
+            and $rows[0].filename==$file and $rows[0].sha256==$sha and $rows[0].bytes==$bytes' "$manifest" > /dev/null
+          printf '%s  %s\n' "$DEB_SHA" "$d" | sha256sum --check --status
+          test "$(dpkg-deb --field "$d" Package)" = unilens-desktop
+          test "$(dpkg-deb --field "$d" Architecture)" = amd64
+          test "$(dpkg-deb --field "$d" Version)" = "$version"
+          printf 'PERF_DEB=%s\nPERF_VERSION=%s\n' "$d" "$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - name: Install display runtime dependencies
+        run: pnpm exec playwright install-deps chromium
+      - name: Record five fresh-profile runs of the exact installed DEB
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          if dpkg-query -W unilens-desktop >/dev/null 2>&1 || [[ -e /opt/UniLens ]]; then exit 1; fi
+          printf '%s  %s\n' "$DEB_SHA" "$PERF_DEB" | sha256sum --check --status
+          touch "$PERF_ROOT/owns-package"
+          sudo apt-get -y --no-remove install "$PERF_DEB"
+          test "$(dpkg-query -W -f='${Status}\t${Version}\t${Architecture}' unilens-desktop)" =             "$(printf 'install ok installed\t%s\tamd64' "$PERF_VERSION")"
+          dirs=()
+          for i in {1..5}; do
+            d="$PERF_ROOT/evidence/capture$i"
+            mkdir -m 700 "$d"
+            cp "$PERF_ROOT/package/desktop-candidate-linux.json" "$d/desktop-candidate.json"
+            xvfb-run -a node apps/desktop/smoke.mjs /opt/UniLens/unilens > "$d/smoke-linux-deb.json"
+            dirs+=("$d")
+          done
+          node --import tsx scripts/summarize-desktop-smoke.ts linux-deb-x64 "${dirs[@]}" > "$PERF_ROOT/evidence/summary.json"
+          jq -e '.sampleCount==5 and .context.defaultOffScreensVerified==true' "$PERF_ROOT/evidence/summary.json" > /dev/null
+          jq '{startingMs:[.[]|.startupMs]}' --slurp "$PERF_ROOT"/evidence/capture*/smoke-linux-deb.json
+          jq -r '.metrics | to_entries[] | "\(.key): \(.value.value) (target \(.value.limit), met \(.value.met))"'             "$PERF_ROOT/evidence/summary.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Source run: %s. OS caches not flushed; not independent cold starts or physical acceptance.\n' "$CANDIDATE_RUN" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installed-deb-five-sample-evidence
+          path: ${{ env.PERF_ROOT }}/evidence/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Remove only the rehearsal installation and scratch
+        if: always()
+        run: |
+          set -euo pipefail
+          [[ -n "${PERF_ROOT:-}" ]] || exit 0
+          [[ "$(dirname "$PERF_ROOT")" == "$RUNNER_TEMP" && "$(basename "$PERF_ROOT")" =~ ^unilens-perf-deb\.[a-zA-Z0-9]{8}$ ]]
+          if [[ -f "$PERF_ROOT/owns-package" ]] && dpkg-query -W unilens-desktop >/dev/null 2>&1; then
+            sudo apt-get -y remove unilens-desktop
+          fi
+          rm -rf -- "$PERF_ROOT"
