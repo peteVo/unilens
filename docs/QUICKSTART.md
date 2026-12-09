@@ -1,10 +1,10 @@
 # Try UniLens with a test workspace
 
-These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `f3ea2fd`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48404392248) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48404393644) passed for this revision. Use non-sensitive sample files and a fresh profile.
+These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `4761daa`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48414836910) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48414838314) passed for this revision. Use non-sensitive sample files and a fresh profile.
 
 ## 1. Download and verify the package
 
-1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48404392248#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
+1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48414836910#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
 2. Use a local checksum tool to calculate SHA-256 for the **extracted file**. Compare it with the matching filename in [the verified four-package table](CANDIDATE_EVIDENCE.md) or `SHA256SUMS` in the same run’s `unilens-candidate-manifest` artifact. If the digest differs, stop. A match does not make an unsigned file signed.
 3. Choose the appropriate file below. Don’t bypass an OS security warning. If the package cannot be opened normally, stop rather than disabling a protection.
 
@@ -29,6 +29,6 @@ You can read and organize materials without a model. Local AI requires a compati
 
 ## 5. Back up before changing versions
 
-In **Settings → Desktop storage**, choose **Back up now** and wait for confirmation. Keep a verified copy outside the workspace. The candidate smoke checked backup and import with a synthetic profile, not recovery of a real machine. There is no production trusted update channel. See the [release checklist](RELEASE_CHECKLIST.md) for what remains.
+In **Settings → Desktop storage**, choose **Back up now** and wait for confirmation. Keep a verified copy outside the workspace. Manual backups have their own seven slots; they do not replace scheduled backups. Older dated folders remain in place. Backups use space outside the workspace limit. The candidate smoke checked backup and import with a synthetic profile, not recovery of a real machine. There is no production trusted update channel. See the [release checklist](RELEASE_CHECKLIST.md) for what remains.
 
 For source builds see [DEVELOPMENT.md](DEVELOPMENT.md). If reporting a problem, include the platform, candidate commit and steps, not private files, credentials or calendar URLs.

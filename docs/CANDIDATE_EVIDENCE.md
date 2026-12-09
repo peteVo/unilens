@@ -1,32 +1,39 @@
 # Unsigned desktop candidate evidence
 
-**9 December 2026 · UniLens 0.2.0 · exact commit `f3ea2fd5631f51fac66d81632cb8b36021e66c78`.** The [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48404392248) and [ordinary Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48404393644) passed for this revision only. The merged evidence ties all four targets and three smoke reports to the pinned run. These are unsigned, time-limited development artifacts, not a published release.
+**9 December 2026 · UniLens 0.2.0 · exact commit `4761daa2056d4a035e29a838dd727f2a957cadc1`.** The [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48414836910) and [ordinary Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48414838314) passed for this revision only. The merged evidence ties all four targets and three smoke reports to the pinned run. These are unsigned, time-limited development artifacts, not a published release.
 
 | Package | SHA-256 | Packaged verification |
 |---|---|---|
-| `UniLens-0.2.0.AppImage` | `ace5dcf9f20fe20f87542244a225146bb8fe3c4857ce9ee3d86e5fff2f25d43d` | Extracted AppImage smoke, not a mounted wrapper launch |
-| `unilens-desktop_0.2.0_amd64.deb` | `cadd910e5c1dc636e5c0595fe41dfa379bb82e7ddd0c8dcc888cc9eb0cdee014` | Ubuntu 24.04 package install, smoke and remove |
-| `UniLens-0.2.0-windows-x64-setup.exe` | `3edc267a5b2a29912e4eabcacb4848503d070bcc4ad9060658fa0e03f05207d2` | Runner installer, installed app smoke and uninstall |
-| `UniLens-0.2.0-windows-x64-portable.exe` | `33da8035cfa1dfb023fc95997a5285216e95d86c4386361b3da110be9e7266aa` | Executable header only; no portable launch smoke |
+| `UniLens-0.2.0.AppImage` | `b1b85ae06f562c350c66a943eac36b14e21b8dc18ef610191892e44e7ff98a14` | Extracted AppImage smoke, not a mounted wrapper launch |
+| `unilens-desktop_0.2.0_amd64.deb` | `79d6a0cd02c8a63e0b28ee8bf63865353d7a8f0b9fc28b519785fd2ed0c69fec` | Ubuntu 24.04 package install, smoke and remove |
+| `UniLens-0.2.0-windows-x64-setup.exe` | `64ab8566b86b658fe4dbf013165c0c4af855f73e792c04fdc1e3e653b210dcf5` | Runner installer, installed app smoke and uninstall |
+| `UniLens-0.2.0-windows-x64-portable.exe` | `7e5dd33e3a1f466510f845531513acd1bad4bdc350e5440ec305148aabc96823` | Executable header only; no portable launch smoke |
 
 The [packaged smoke](../apps/desktop/smoke.mjs) used a fresh synthetic profile, local sign-up, PDF import/index, diagnostics, AI mock and backup/import. All three reports record Electron 45.6.1 and bundled Node 24.23.0, sandbox enabled and both university sync and private pairing off; the manual calendar import remained available. This Ubuntu run left the host-wide namespace sandbox policy unchanged. No live model, institution, physical device or production updater was tested.
 
 | Target | Startup | PDF import/index | Initial aggregate working set |
 |---|---:|---:|---:|
-| AppImage extracted payload | 506 ms | 354 ms | 585524 KiB |
-| Installed DEB | 1341 ms | 351 ms | 598896 KiB |
-| Installed Windows NSIS | 1477 ms | 418 ms | 379588 KiB |
+| AppImage extracted payload | 397 ms | 249 ms | 582748 KiB |
+| Installed DEB | 811 ms | 247 ms | 416972 KiB |
+| Installed Windows NSIS | 1339 ms | 251 ms | 381796 KiB |
 
-These are single runner observations, not five-sample medians or physical cold-system acceptance. The DEB was ready in 1,341 ms in this run, but this is one sample. The [five-sample and phase follow-ups](LOCAL_PERFORMANCE_CHECKPOINT.md) are from the prior pinned DEB and must not be conflated with this build.
+These are single runner observations, not five-sample medians or physical cold-system acceptance. The DEB was ready in 811 ms in this run, but this is one sample. The [five-sample and phase follow-ups](LOCAL_PERFORMANCE_CHECKPOINT.md) are from the prior pinned DEB and must not be conflated with this build.
 
 ## Independent offline checks for this exact run
+
+- Verified first-attempt merged artifact `16339749527` (ZIP SHA-256 `69ea4e6f0b1281d61b6c89f32f428f191f92d99844ebaf65507df130bec21332`), three smoke reports, both platform ZIPs and the actual hashes of all four packages. Matched the exact DEB ASAR label to the independent index; installed NSIS and extracted AppImage labels were checked by CI. Portable label/runtime not verified.
+- Installed DEB and NSIS created separate daily and manual backup folders, preserved the exact manual timestamp across restart, and restored that manual backup into a fresh disposable profile. Synthetic native tests separately proved retained daily copies survive repeated manual saves and a staged failure, existing older flat backups remain unchanged, and future-dated copies cannot prune or block the other pool. The installed smoke did not change the OS clock.
+- [The separate feature reports](../scripts/verify-local-file-actions.py) matched the exact installer digests: Linux artifact `16339509416` (ZIP SHA-256 `20e72ee6ecb2d9a7877b11f19ee857c6e09ad614f77bc6fe2bf725fe73b0931e`) and Windows artifact `16338743688` (ZIP SHA-256 `d3fd40515f6a7a82f3c66553e33cd5e292422b0a4726203ce2e36551b3f24e8b`). Both observed read-only calendar preview, one explicitly confirmed event, and one selected managed PDF integrity check.
+- Rechecked the selected Linux native file scope and matched Windows installed inventory artifact `16337654511` (ZIP SHA-256 `f2f06959eac6f45e322abfea35cd1184501c4c6e93fd78814e963c7180bcf914`) to this installer and smoke evidence. Previous JS/worker attribution below refers only to the exact earlier package. No publisher signature, full SBOM, clean-hardware test or published release.
+
+## Previously selected candidate: `f3ea2fd` (not the download above)
 
 - Verified first-attempt merged artifact `16335337380` (ZIP SHA-256 `650cb3689b5124d322d8d1d670016330d06bfb4820e17c6d9759d7835a355c38`), three smoke reports, both platform ZIPs and the actual hashes of all four packages. Matched the packaged DEB ASAR label to the same-run index. CI also matched labels in installed NSIS and extracted AppImage, not the portable runtime. Labels do not verify the publisher.
 - Measured 13 selected Linux package files, including six x86-64 ELF files. The same-run [Windows inventory](../scripts/inventory-candidate-nsis.py) verified the main executable, ffmpeg DLL and two notices (artifact `16336296409`, ZIP SHA-256 `5a0161f6045c5f4f42a0306016be354705274656a5bc4add1b12b57d52161e59`). Partial inventory is not full runtime attribution, license review or a release SBOM.
 - The [backend inventory](../scripts/inventory-backend-bundle.ts) rebuilt the exact 1,543,470-byte API stored in the DEB ASAR (SHA-256 `f64a674d6beec044e89d95f1734b76eb9e07eee17e56c96f1a3981928a03a84d`), including inputs from four npm packages. The [renderer inventory](../scripts/inventory-renderer-bundle.ts) byte-matched all 23 emitted files from the exact revision, including 20 JavaScript chunks and entry HTML (SHA-256 `6e3a272af324d25003452a509c81ce39644682d19701fdaeda5226a6f57a25c5`); seven npm packages contributed rendered modules. The emitted PDF worker also matched the pinned `pdfjs-dist@6.4.299` distribution worker exactly (1,264,342 bytes, SHA-256 `9536359f1b8367850d485731ca1d5e45c159a7b7a0912325e539937aa21ceb18`). The package declares Apache-2.0; this does not prove a separate license file shipped, attribute embedded dependencies, or certify the full native/runtime bundle.
 - The [separate feature report verifier](../scripts/verify-local-file-actions.py) matched both exact installed-package observations to their installer digests. Linux artifact `16335301600` (ZIP SHA-256 `e94010b3b6dd367535faceda2b6e9222acc3149b1d51d0d15ea272f3ba4d2029`) and Windows artifact `16334129292` (ZIP SHA-256 `fd3914a8ed4ec46bb7d19dad3497d70d2e3ecde3d008f9faf537a61128d7d711`) report the German UI in a fresh disposable profile: preview creates no events, explicit confirmation creates exactly one synthetic all-day event, and **Check original** verifies only the selected managed PDF. Not tested through AppImage or the Windows portable launcher.
 
-The packaged app includes verification of complete legacy SQLite originals too; that path was exercised against local synthetic/restored data, not the installed runner observation. There is no background scan or file repair. The later concurrent-calendar conflict message change is not in this package.
+That build includes verification of complete legacy SQLite originals too; that path was exercised against local synthetic/restored data, not the installed runner observation. There is no background scan or file repair. The later concurrent-calendar conflict message change is not in this package.
 
 ## Previously selected candidate: `9b9bab9` (not the download above)
 
