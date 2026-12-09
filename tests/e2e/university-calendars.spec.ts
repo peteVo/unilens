@@ -1,16 +1,22 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 import { demo } from "../../apps/web/src/demo";
 
 const endpoint = "https://calendar.example.test/feed.ics?token=synthetic-fixture";
 const label = "Seminar deadlines";
 
-async function openSources(page: Page) {
+async function openSources(page: Page, narrowKeyboard = false) {
   await page.route("**/api/me", (route) => route.fulfill({ json: { email: "calendar@example.test" } }));
   await page.route("**/api/data", (route) => route.fulfill({
     json: { ...demo, items: [], courses: [], changes: [], sources: [] },
   }));
   await page.goto("/");
-  await page.getByRole("navigation").getByRole("button", { name: "Sources", exact: true }).click();
+  const sources = page.getByRole("navigation").getByRole("button", { name: "Sources", exact: true });
+  if (narrowKeyboard) {
+    await tabUntil(page, page.getByRole("button", { name: "Open navigation" }));
+    await page.keyboard.press("Enter");
+    await tabUntil(page, sources, "Shift+Tab");
+    await page.keyboard.press("Enter");
+  } else await sources.click();
   return page.getByRole("region", { name: "University connections" });
 }
 
@@ -139,4 +145,62 @@ test("Moodle setup masks and clears the token, sends only opted-in scopes, and r
   await expect(card).toContainText("Moodle connection revoked");
   expect(created).toBe(1);
   expect(synced).toBe(1);
+});
+
+async function tabUntil(page: Page, target: Locator, key = "Tab") {
+  await expect(target).toBeVisible();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press(key);
+    if (await target.evaluate((node) => node === document.activeElement)) return;
+  }
+  await expect(target).toBeFocused();
+}
+
+test("keyboard users can retry, revoke and remove a saved source at 320px with sync disabled", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const row = { id: "inactive-calendar", kind: "ics_calendar", label: "Existing seminar calendar",
+    last_sync_at: null, last_status: "never_checked", coverage: { stale: true, revoked: false } };
+  let revokes = 0;
+  let removals = 0;
+  let releaseFirst!: () => void;
+  const firstAttempt = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  await page.route("**/api/connectors/institutions", (route) => route.fulfill({ json: { sync_available: false } }));
+  await page.route("**/api/connectors", (route) => route.fulfill({ json: { connectors: [row] } }));
+  await page.route("**/api/connectors/inactive-calendar/revoke", async (route) => {
+    revokes++;
+    if (revokes === 1) await firstAttempt;
+    return revokes === 1 ? route.fulfill({ status: 503, json: { error: "Synthetic retry" } })
+      : route.fulfill({ json: { ...row, last_status: "revoked", coverage: { stale: true, revoked: true } } });
+  });
+  await page.route("**/api/connectors/inactive-calendar", (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    removals++;
+    return route.fulfill({ json: { ok: true } });
+  });
+
+  const panel = await openSources(page, true);
+  const card = panel.getByRole("article", { name: row.label });
+  const disconnect = card.getByRole("button", { name: "Disconnect" });
+  await expect(card.getByRole("button", { name: "Sync calendar" })).toBeDisabled();
+  await tabUntil(page, disconnect);
+  page.once("dialog", dialog => dialog.accept());
+  await page.keyboard.press("Enter");
+  await expect(disconnect).toHaveAttribute("aria-disabled", "true");
+  await expect(disconnect).toBeFocused();
+  // Staying focusable while busy must not make a second Enter submit again.
+  await page.keyboard.press("Enter");
+  releaseFirst();
+  await expect(panel.getByRole("alert")).toContainText("The calendar request failed.");
+  await expect(disconnect).toBeFocused();
+  page.once("dialog", dialog => dialog.accept());
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("Calendar connection revoked");
+  await expect(card.getByRole("heading", { name: row.label })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(card.getByRole("button", { name: "Remove revoked connection" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: "University connections" })).toBeFocused();
+  expect(revokes).toBe(2);
+  expect(removals).toBe(1);
 });

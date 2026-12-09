@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useText } from "./text";
 
 type Connector = {
@@ -17,6 +17,7 @@ export function UniversityCalendars({ api, refreshWorkspace }: {
   refreshWorkspace: () => Promise<void>;
 }) {
   const tx = useText();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [loadKey, reload] = useState(0);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [kind, setKind] = useState<"ics_calendar" | "moodle_api">("ics_calendar");
@@ -123,7 +124,7 @@ export function UniversityCalendars({ api, refreshWorkspace }: {
 
   return (
     <section aria-labelledby="university-calendar-heading" className="card">
-      <h2 id="university-calendar-heading">{tx("University connections")}</h2>
+      <h2 id="university-calendar-heading" ref={heading} tabIndex={-1}>{tx("University connections")}</h2>
       <p>{tx("University connections are read-only and do not access submissions, grades, or course files.")}</p>
       {loadFailed ? (
         <p role="alert">
@@ -198,7 +199,7 @@ export function UniversityCalendars({ api, refreshWorkspace }: {
       {rows.map((row) => (
         <article className="source-detail" key={row.id} aria-label={row.label}>
           <div>
-            <h3>{row.label}</h3>
+            <h3 tabIndex={-1}>{row.label}</h3>
             <p>{tx(row.coverage.revoked ? (row.kind === "moodle_api" ? "Moodle connection revoked" : "Calendar connection revoked")
               : row.last_status === "error" ? (row.kind === "moodle_api"
                 ? "Moodle sync failed. Earlier imports are retained." : "Calendar check failed. Earlier imports are retained.")
@@ -211,18 +212,26 @@ export function UniversityCalendars({ api, refreshWorkspace }: {
             <>
               <button type="button" className="secondary" disabled={!available || pending}
                 onClick={() => void sync(row)}>{tx(row.kind === "moodle_api" ? "Sync Moodle" : "Sync calendar")}</button>
-              <button type="button" className="text-button danger" disabled={pending} onClick={() => {
+              <button type="button" className="text-button danger" aria-disabled={pending} onClick={(event) => {
+                if (pending) return;
+                const trigger = event.currentTarget;
                 if (!window.confirm(tx("Disconnect this source? Stored academic entries will be retained."))) return;
                 void run(async () => {
-                  update(await api<Connector>(`/connectors/${encodeURIComponent(row.id)}/revoke`, "POST"));
+                  const revoked = await api<Connector>(`/connectors/${encodeURIComponent(row.id)}/revoke`, "POST");
+                  // Keep the keyboard in this row before its active control is replaced.
+                  if (document.activeElement === trigger) trigger.closest("article")?.querySelector("h3")?.focus();
+                  update(revoked);
                   setNotice(row.kind === "moodle_api" ? "Moodle connection revoked" : "Calendar connection revoked");
                   await refreshImportedItems();
                 }, row.kind === "moodle_api");
               }}>{tx("Disconnect")}</button>
             </>
-          ) : <button type="button" className="text-button" disabled={pending} onClick={() => {
+          ) : <button type="button" className="text-button" aria-disabled={pending} onClick={(event) => {
+            if (pending) return;
+            const trigger = event.currentTarget;
             void run(async () => {
               await api(`/connectors/${encodeURIComponent(row.id)}`, "DELETE");
+              if (document.activeElement === trigger) heading.current?.focus();
               setRows((previous) => previous.filter((item) => item.id !== row.id));
             }, row.kind === "moodle_api");
           }}>{tx("Remove revoked connection")}</button>}
