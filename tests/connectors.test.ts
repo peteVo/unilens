@@ -89,6 +89,7 @@ describe("M23 university integration framework", () => {
       await seedUsers(db);
       const tokenValue = "synthetic-moodle-token-9876543210";
       const seenBodies: string[] = [];
+      let eventStart = 1797000000;
       const syntheticFetcher: ConnectorFetch = async (url, init) => {
         if (url.includes("calendar.ics")) {
           return new Response(
@@ -110,10 +111,27 @@ describe("M23 university integration framework", () => {
         const params = new URLSearchParams(bodyStr);
         const fn = params.get("wsfunction");
         if (fn === "core_webservice_get_site_info") {
-          return new Response(JSON.stringify({ sitename: "Synthetic Moodle" }), { status: 200 });
+          return new Response(JSON.stringify({ sitename: "Synthetic Moodle", userid: 24 }), { status: 200 });
+        }
+        if (fn === "core_enrol_get_users_courses") {
+          return Response.json([{ id: 12, fullname: "Calendar course", shortname: "CAL" }]);
         }
         if (fn === "core_calendar_get_calendar_events") {
-          return new Response(JSON.stringify({ events: [{ id: 1, name: "Midterm" }] }), { status: 200 });
+          expect(params.get("events[courseids][0]")).toBe("12");
+          expect(params.has("events[courseids][1]")).toBe(false);
+          expect(params.get("options[userevents]")).toBe("0");
+          expect(params.get("options[siteevents]")).toBe("0");
+          expect(params.get("options[ignorehidden]")).toBe("1");
+          const visible = { id: 1, name: "Open seminar", courseid: 12, groupid: 0,
+            visible: 1, eventtype: "course", timestart: eventStart, timeduration: 1800 };
+          return Response.json({ events: [
+            visible, { ...visible, name: "Duplicate" },
+            { ...visible, id: 2, name: "Assignment copy", modulename: "assign", eventtype: "due" },
+            { ...visible, id: 3, name: "Hidden", visible: 0 },
+            { ...visible, id: 4, name: "Private", eventtype: "user" },
+            { ...visible, id: 5, name: "Unowned", courseid: 99 },
+            { ...visible, id: 6, name: "Group", groupid: 21 },
+          ], warnings: [{ message: "do not persist remote warning text" }] });
         }
         return new Response(JSON.stringify({ exception: "accessexception" }), { status: 200 });
       };
@@ -137,7 +155,7 @@ describe("M23 university integration framework", () => {
           label: "Synthetic University Moodle",
           endpoint_url: "https://moodle.example.edu/webservice/rest/server.php",
           api_token: tokenValue,
-          scopes: ["core_webservice_get_site_info", "core_calendar_get_calendar_events"],
+          scopes: ["core_webservice_get_site_info", "core_calendar_get_calendar_events", "core_enrol_get_users_courses"],
           consent: true,
         }),
       });
@@ -176,7 +194,22 @@ describe("M23 university integration framework", () => {
       expect(synced.summary.read_only).toBe(true);
       expect(synced.summary.failed_scopes).toBe(0);
       expect(synced.summary.counts.core_calendar_get_calendar_events).toBe(1);
-      expect(seenBodies).toHaveLength(2);
+      expect(seenBodies).toHaveLength(3);
+      expect(synced.summary).toMatchObject({ calendar_events_applied: 1, calendar_warnings: 1 });
+      const moodleEvents = () => db.prepare(
+        "SELECT i.id,i.title,i.starts_at,i.ends_at,c.name AS course FROM items i JOIN courses c ON c.id=i.course_id WHERE i.source_id=?",
+      ).bind(`connector-moodle-${created.id}`).all();
+      const originalCalendar = (await moodleEvents()).results;
+      expect(originalCalendar).toEqual([expect.objectContaining({
+        title: "Open seminar", course: "Calendar course",
+        starts_at: new Date(eventStart * 1000).toISOString(),
+        ends_at: new Date((eventStart + 1800) * 1000).toISOString(),
+      })]);
+      eventStart += 3600;
+      expect((await synthApi.fetch(`/api/connectors/${created.id}/sync`, { method: "POST" })).status).toBe(200);
+      expect((await moodleEvents()).results).toEqual([expect.objectContaining({
+        id: originalCalendar[0].id, starts_at: new Date(eventStart * 1000).toISOString(),
+      })]);
 
       // Generic ICS calendar connector sync
       const icsCreated = (await (await synthApi.fetch("/api/connectors", {

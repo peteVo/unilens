@@ -1587,9 +1587,9 @@
     "de": "Dein persönlicher Arbeitsbereich",
     "vi": "Tùy chỉnh không gian học tập"
   },
-  "Moodle assignments · manual checks": {
-    "de": "Moodle-Aufgaben · manuelle Prüfungen",
-    "vi": "Bài tập Moodle · kiểm tra thủ công"
+  "Moodle coursework · manual checks": {
+    "de": "Moodle-Kursdaten · manuelle Prüfungen",
+    "vi": "Dữ liệu khóa học Moodle · kiểm tra thủ công"
   },
   "University calendar · manual checks": {
     "de": "Universitätskalender · manuelle Prüfungen",

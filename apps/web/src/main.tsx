@@ -1436,7 +1436,7 @@ function App() {
                                 : s.kind === "connector"
                                   ? tx("University calendar · manual checks")
                                   : s.kind === "moodle_connector"
-                                    ? tx("Moodle assignments · manual checks")
+                                    ? tx("Moodle coursework · manual checks")
                                     : tx(
                                       "Calendar subscription · scheduled checks every 30 minutes for up to 10 feeds per run",
                                     )}

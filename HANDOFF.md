@@ -32,6 +32,10 @@ Moodle's consented course scope now adds owned workspace courses using the token
 
 The assignment scope sends only course IDs returned by the consented token owner's enrollment lookup, then imports dated assignments as workspace items with stable per-account/site identity and source provenance. It skips unowned/undated rows, retains earlier records on partial results, preserves completion on due-date updates, and blocks writes if consent is revoked before commit. No live university requests were made. Next: map Moodle calendar events alongside assignment deadlines without duplicate task entries, then finish the Moodle setup UI. Private device transport and the owner-only gates below remain open.
 
+### M32 Moodle course calendar checkpoint (2026-12-09)
+
+Moodle calendar sync requests only courses from the consented enrollment lookup. It imports visible, non-group course events with stable IDs and an end time when supplied. Hidden, personal, site, group, category and unowned events are excluded. Assignment-module echoes are skipped because the assignment scope owns those deadlines. Builds and tests use synthetic data only. The previous deadline commit `f69e036` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48309832818). Next: graphical Moodle token setup and opt-in scope selection, then private device access without changing the existing security gates.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

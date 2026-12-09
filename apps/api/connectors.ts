@@ -42,6 +42,30 @@ const moodleAssignmentResponse = z.object({
   warnings: z.array(z.unknown()).default([]),
 });
 
+const moodleCalendarResponse = z.object({
+  events: z.array(z.object({
+    id: moodleId,
+    courseid: moodleId.or(z.literal(0)),
+    groupid: z.number().int().nonnegative().default(0),
+    name: z.string().trim().min(1),
+    eventtype: z.string(),
+    modulename: z.string().nullish(),
+    timestart: z.number().int().positive().max(253402300799),
+    timeduration: z.number().int().nonnegative().max(253402300799),
+    visible: z.union([z.literal(0), z.literal(1)]),
+  })).max(500),
+  warnings: z.array(z.unknown()).default([]),
+});
+
+type MoodleWorkspaceItem = {
+  id: string;
+  courseId: string;
+  title: string;
+  kind: "assignment" | "lecture";
+  startsAt: string;
+  endsAt: string | null;
+};
+
 type ConnectorRow = {
   id: string;
   user_id: string;
@@ -346,13 +370,16 @@ universityConnectors.post("/:id/sync", async (c) => {
       const siteInfoScope = "core_webservice_get_site_info";
       const courseScope = "core_enrol_get_users_courses";
       const assignmentScope = "mod_assign_get_assignments";
+      const calendarScope = "core_calendar_get_calendar_events";
       const orderedScopes = [siteInfoScope, courseScope, ...scopes.filter((scope) => scope !== siteInfoScope && scope !== courseScope)]
         .filter((scope): scope is MoodleScope => scopes.includes(scope as MoodleScope));
       const siteOrigin = new URL(cleanUrl).origin;
       const sourceId = `connector-moodle-${id}`;
       const ownedCourses = new Map<number, string>();
-      const deadlines: { id: string; courseId: string; title: string; startsAt: string }[] = [];
+      const deadlines: MoodleWorkspaceItem[] = [];
+      const events: MoodleWorkspaceItem[] = [];
       let assignmentWarnings = 0;
+      let calendarWarnings = 0;
       const counts: Partial<Record<MoodleScope, number>> = {};
       const attempted: MoodleScope[] = [];
       const courseRequestIdentity = z.object({ userid: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
@@ -380,19 +407,25 @@ universityConnectors.post("/:id/sync", async (c) => {
           body.set("userid", String(moodleUserId));
           body.set("returnusercount", "0");
         }
-        if (wsfunction === assignmentScope) {
+        if (wsfunction === assignmentScope || wsfunction === calendarScope) {
           if (!Number.isInteger(counts[courseScope])) {
-            // An unfiltered assignment request is never needed or sent.
+            // Neither upstream scope should be called with an unbounded course selection.
             failedScopes++;
             continue;
           }
           if (ownedCourses.size === 0) {
-            counts[assignmentScope] = 0;
+            counts[wsfunction] = 0;
             continue;
           }
+          const prefix = wsfunction === calendarScope ? "events[courseids]" : "courseids";
           [...ownedCourses.keys()].forEach((course, index) => {
-            body.set(`courseids[${index}]`, String(course));
+            body.set(`${prefix}[${index}]`, String(course));
           });
+          if (wsfunction === calendarScope) {
+            body.set("options[userevents]", "0");
+            body.set("options[siteevents]", "0");
+            body.set("options[ignorehidden]", "1");
+          }
         }
         try {
           attempted.push(wsfunction);
@@ -447,19 +480,35 @@ universityConnectors.post("/:id/sync", async (c) => {
                   id: "moodle-assignment-" + await hash(JSON.stringify([user, siteOrigin, assignment.id])),
                   courseId: ownedCourses.get(course.id)!,
                   title: assignment.name.slice(0, 250),
+                  kind: "assignment",
                   startsAt: new Date(assignment.duedate * 1000).toISOString(),
+                  endsAt: null,
                 });
               }
             }
             counts[wsfunction] = seen.size;
-          } else if (Array.isArray(payload)) {
-            counts[wsfunction] = payload.length;
-          } else if (Array.isArray(payload.events)) {
-            counts[wsfunction] = payload.events.length;
-          } else if (Array.isArray(payload.courses)) {
-            counts[wsfunction] = payload.courses.length;
-          } else {
-            counts[wsfunction] = 0;
+          } else if (wsfunction === calendarScope) {
+            const response = moodleCalendarResponse.parse(payload);
+            calendarWarnings = response.warnings.length;
+            const seen = new Set<number>();
+            for (const event of response.events) {
+              const courseId = ownedCourses.get(event.courseid);
+              const end = event.timestart + event.timeduration;
+              if (!courseId || event.visible !== 1 || event.groupid !== 0 ||
+                  ["site", "user", "group", "category"].includes(event.eventtype) ||
+                  event.modulename?.toLowerCase() === "assign" || seen.has(event.id) ||
+                  end > 253402300799) continue;
+              seen.add(event.id);
+              events.push({
+                id: "moodle-event-" + await hash(JSON.stringify([user, siteOrigin, event.id])),
+                courseId,
+                title: event.name.slice(0, 250),
+                kind: "lecture",
+                startsAt: new Date(event.timestart * 1000).toISOString(),
+                endsAt: event.timeduration ? new Date(end * 1000).toISOString() : null,
+              });
+            }
+            counts[wsfunction] = seen.size;
           }
         } catch {
           failedScopes++;
@@ -467,10 +516,34 @@ universityConnectors.post("/:id/sync", async (c) => {
       }
 
       const status = failedScopes === scopes.length ? "error" : "partial";
-      const note = failedScopes > 0 || assignmentWarnings > 0
-        ? `Read-only Moodle API sync completed with ${failedScopes} failed scope(s) and ${assignmentWarnings} assignment warning(s). Submissions, registration and grades are never accessed.`
+      const warningCount = assignmentWarnings + calendarWarnings;
+      const note = failedScopes > 0 || warningCount > 0
+        ? `Read-only Moodle API sync completed with ${failedScopes} failed scope(s) and ${warningCount} upstream warning(s). Submissions, registration and grades are never accessed.`
         : "Read-only Moodle API sync completed. Submissions, registration and grades remain outside connector scope.";
-      const [imported, , assignments, , result] = await db.batch<ConnectorRow>([
+      const prepareMoodleItems = (rows: MoodleWorkspaceItem[]) => db.prepare(
+          `INSERT INTO items
+             (id,user_id,course_id,source_id,external_id,title,kind,starts_at,ends_at,verification,last_verified)
+           SELECT entry.value->>'id',?2,c.id,s.id,entry.value->>'id',entry.value->>'title',
+                  entry.value->>'kind',entry.value->>'startsAt',entry.value->>'endsAt','confirmed',?4
+           FROM json_each(?5) AS entry
+           JOIN sources s ON s.id=?3 AND s.user_id=?2 AND s.kind='moodle_connector'
+           JOIN courses c ON c.id=entry.value->>'courseId' AND c.user_id=?2
+           WHERE EXISTS (SELECT 1 FROM university_connectors
+                         WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL)
+           ON CONFLICT(user_id,external_id) WHERE source_id IS NOT NULL AND external_id IS NOT NULL
+           DO UPDATE SET source_id=excluded.source_id,course_id=COALESCE(items.course_id,excluded.course_id),
+             title=excluded.title,starts_at=excluded.starts_at,ends_at=excluded.ends_at,last_verified=excluded.last_verified
+           WHERE EXISTS (SELECT 1 FROM sources previous
+                         WHERE previous.id=items.source_id AND previous.user_id=items.user_id
+                           AND previous.kind='moodle_connector')
+           ON CONFLICT(id) DO UPDATE SET source_id=excluded.source_id,course_id=COALESCE(items.course_id,excluded.course_id),
+             title=excluded.title,starts_at=excluded.starts_at,ends_at=excluded.ends_at,last_verified=excluded.last_verified
+           WHERE items.user_id=excluded.user_id AND items.external_id=excluded.external_id
+             AND (items.source_id IS NULL OR EXISTS (SELECT 1 FROM sources previous
+                  WHERE previous.id=items.source_id AND previous.user_id=items.user_id
+                    AND previous.kind='moodle_connector'))`,
+        ).bind(id, user, sourceId, now, JSON.stringify(rows));
+      const [imported, , assignments, calendarEvents, , result] = await db.batch<ConnectorRow>([
         db.prepare(
           `INSERT INTO courses (id,user_id,name,code,color)
            SELECT entry.value->>'id',?2,entry.value->>'name',entry.value->>'code','sage'
@@ -485,30 +558,9 @@ universityConnectors.post("/:id/sync", async (c) => {
            WHERE ?6>0 AND EXISTS (SELECT 1 FROM university_connectors
                                   WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL)
            ON CONFLICT(id) DO NOTHING`,
-        ).bind(id, user, sourceId, row.label, now, deadlines.length),
-        db.prepare(
-          `INSERT INTO items
-             (id,user_id,course_id,source_id,external_id,title,kind,starts_at,verification,last_verified)
-           SELECT entry.value->>'id',?2,c.id,s.id,entry.value->>'id',entry.value->>'title',
-                  'assignment',entry.value->>'startsAt','confirmed',?4
-           FROM json_each(?5) AS entry
-           JOIN sources s ON s.id=?3 AND s.user_id=?2 AND s.kind='moodle_connector'
-           JOIN courses c ON c.id=entry.value->>'courseId' AND c.user_id=?2
-           WHERE EXISTS (SELECT 1 FROM university_connectors
-                         WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL)
-           ON CONFLICT(user_id,external_id) WHERE source_id IS NOT NULL AND external_id IS NOT NULL
-           DO UPDATE SET source_id=excluded.source_id,course_id=COALESCE(items.course_id,excluded.course_id),
-             title=excluded.title,starts_at=excluded.starts_at,last_verified=excluded.last_verified
-           WHERE EXISTS (SELECT 1 FROM sources previous
-                         WHERE previous.id=items.source_id AND previous.user_id=items.user_id
-                           AND previous.kind='moodle_connector')
-           ON CONFLICT(id) DO UPDATE SET source_id=excluded.source_id,course_id=COALESCE(items.course_id,excluded.course_id),
-             title=excluded.title,starts_at=excluded.starts_at,last_verified=excluded.last_verified
-           WHERE items.user_id=excluded.user_id AND items.external_id=excluded.external_id
-             AND (items.source_id IS NULL OR EXISTS (SELECT 1 FROM sources previous
-                  WHERE previous.id=items.source_id AND previous.user_id=items.user_id
-                    AND previous.kind='moodle_connector'))`,
-        ).bind(id, user, sourceId, now, JSON.stringify(deadlines)),
+        ).bind(id, user, sourceId, row.label, now, deadlines.length + events.length),
+        prepareMoodleItems(deadlines),
+        prepareMoodleItems(events),
         db.prepare(
           `UPDATE sources SET last_attempt=?4,
              last_success=COALESCE(CASE WHEN ?5 THEN ?4 END,last_success),
@@ -516,7 +568,7 @@ universityConnectors.post("/:id/sync", async (c) => {
            WHERE user_id=?2 AND kind='moodle_connector'
              AND id=?3 AND EXISTS (SELECT 1 FROM university_connectors
                                   WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL)`,
-        ).bind(id, user, sourceId, now, Number.isInteger(counts[assignmentScope])),
+        ).bind(id, user, sourceId, now, Number.isInteger(counts[assignmentScope]) || Number.isInteger(counts[calendarScope])),
         db.prepare(
           `UPDATE university_connectors
            SET last_sync_at=CASE WHEN ?2='error' THEN last_sync_at ELSE ?1 END,
@@ -539,6 +591,8 @@ universityConnectors.post("/:id/sync", async (c) => {
           courses_imported: imported.meta.changes,
           assignments_applied: assignments.meta.changes,
           assignment_warnings: assignmentWarnings,
+          calendar_events_applied: calendarEvents.meta.changes,
+          calendar_warnings: calendarWarnings,
           failed_scopes: failedScopes,
           counts,
           partial: true,
