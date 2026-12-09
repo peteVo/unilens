@@ -61,3 +61,17 @@ These are host-observed test boundaries, not Electron CPU attribution. The late 
 ### Split first-action timing
 
 [Hosted run 48387888795](https://github.com/peteVo/unilens/actions/runs/48387888795), exact same DEB, verified and removed on a disposable Ubuntu runner. The phase archive independently matched SHA-256 `a34d45bc73339215aa9044d73e13564a08ed02069df3e81ca586fd8a405a0ffe`. First launch awaited Electron for **3,828 ms** and reached Today in **3,921 ms**; the visible demo label and the visible/enabled setup button followed within another **10 ms**. The **6,020 ms** remaining was observed inside the Playwright trial click, which checks stability and event hit-testing but does not click. Subsequent trials took 35–44 ms. This isolates the long post-heading sample to the automation trial boundary, not page/button initialization, but does not itself prove the actual input latency on a physical computer. The first Electron launch remains above budget at this boundary; no particular in-app startup operation has been blamed or changed.
+
+### Bounds around owned Electron main-process creation
+
+[Hosted run 48390674228](https://github.com/peteVo/unilens/actions/runs/48390674228) used the same earlier DEB as the phase diagnostics (not the newly selected candidate), no full smoke before timing, and removed the test installation. The five reports were independently checked from archive SHA-256 `b948d55335e3fe7ff3e0df51ee7d7847684d6f59a202fcf3bb67d0dfa5b2baa6`. The diagnostic uses only a host monotonic interval, Linux boot-clock bounds, and the Playwright-owned process’s own creation tick after the UI check. It never reports process identifiers or raw timing origins.
+
+| Launch sample (ms, sequence) | Before owned process creation (bounds) | After creation to launch await return (bounds) |
+| --- | ---:| ---:|
+| 800 | 0–20 | 780–800 |
+| 349 | 0–10 | 338–349 |
+| 275 | 0–20 | 254–275 |
+| 435 | 0–10 | 425–436 |
+| 618 | 0–20 | 598–619 |
+
+The earlier 3.8–4.2-second first launch did **not** repeat in this hosted guest. These bounds show where time fell in this run, not what caused the earlier outlier; time after PID creation is not CPU time or application initialization. No product startup change was made based on these observations.
