@@ -341,21 +341,32 @@ async function run(args) {
       stage = "checking installed managed PDF bytes and identity";
       const observed = await page.evaluate(async ({courseId, maxBytes}) => {
         const listing = await fetch("/api/library?course_id=" + encodeURIComponent(courseId), {cache:"no-store"});
-        if (!listing.ok) throw Error("No fixture library");
-        const {documents} = await listing.json();
-        if (documents.length !== 1 || documents[0].revisions.length !== 1) throw Error("Unexpected fixture document inventory");
+        if (!listing.ok) return { failure: "managed PDF source listing" };
+        const result = await listing.json();
+        // Other Library item kinds are projections, not duplicate managed originals.
+        const documents = result.documents.filter(document => document.kind === "pdf");
+        if (documents.length !== 1 || documents[0].revisions.length !== 1) return { failure: "managed PDF source inventory" };
         const doc = documents[0], rev = doc.revisions[0];
         const part = await fetch("/api/library/revisions/" + encodeURIComponent(rev.id) + "/parts/0", {cache:"no-store"});
-        if (!part.ok || rev.byte_length !== maxBytes) throw Error("No exact original fixture");
+        if (!part.ok) return { failure: "managed PDF original response" };
+        if (rev.byte_length !== maxBytes) return { failure: "managed PDF listed byte length" };
         const bytes = new Uint8Array(await part.arrayBuffer());
-        if (bytes.length !== maxBytes) throw Error("Wrong fixture byte length");
+        if (bytes.length !== maxBytes) return { failure: "managed PDF downloaded byte length" };
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
         const sha256 = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
         return { documentId:doc.id, revisionId:rev.id, courseId:doc.course_id,
           name:doc.name, sha256, indexedHash:rev.sha256, pageCount:rev.page_count };
       }, {courseId, maxBytes:pdfFixture.bytes});
+      if (["managed PDF source listing", "managed PDF source inventory", "managed PDF original response",
+        "managed PDF listed byte length", "managed PDF downloaded byte length"].includes(observed.failure)) {
+        stage = observed.failure;
+        assert.fail();
+      }
+      stage = "managed PDF record identifiers";
       assert(uuid.test(observed.documentId) && uuid.test(observed.revisionId));
+      stage = "managed PDF course title and page identity";
       assert(observed.courseId === courseId && observed.name === pdfFixture.name && observed.pageCount === 1);
+      stage = "managed PDF exact original fingerprint";
       assert(observed.sha256 === pdfFixture.sha256 && observed.indexedHash === pdfFixture.sha256);
       pdf = { documentId:observed.documentId, revisionId:observed.revisionId, courseId,
         sha256:observed.sha256, bytes:pdfFixture.bytes };
