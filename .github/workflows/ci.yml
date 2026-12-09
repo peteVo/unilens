@@ -43,6 +43,7 @@ jobs:
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-evidence.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-deb-inventory.test.py
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-nsis-inventory.test.py
       - run: pnpm test
       - run: pnpm build
       - name: Generate synthetic local secrets

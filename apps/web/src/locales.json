@@ -1495,6 +1495,14 @@
     "de": "Erinnerungen bei geöffneter App aktivieren",
     "vi": "Bật lời nhắc khi ứng dụng mở"
   },
+  "Start date": {
+    "de": "Startdatum",
+    "vi": "Ngày bắt đầu"
+  },
+  "End date (exclusive, optional)": {
+    "de": "Enddatum (nicht eingeschlossen, optional)",
+    "vi": "Ngày kết thúc (không tính ngày này, tùy chọn)"
+  },
   "End date & time (optional)": {
     "de": "Enddatum & Uhrzeit (optional)",
     "vi": "Ngày và giờ kết thúc (tùy chọn)"

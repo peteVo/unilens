@@ -1791,11 +1791,15 @@ function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
-                const starts =
-                  form.get("all_day") === "on"
-                    ? String(form.get("starts_at")).slice(0, 10) +
-                      "T00:00:00.000Z"
-                    : new Date(String(form.get("starts_at"))).toISOString();
+                const allDay = form.get("all_day") === "on";
+                const bound = (name: "starts_at" | "ends_at") => {
+                  const value = String(form.get(name) || "");
+                  if (!value) return null;
+                  const original = editing?.[name];
+                  // A label/status edit must not round a timed instant or rewrite a legacy endpoint.
+                  if (original && allDay === Boolean(editing?.all_day) && value === dateFieldValue(original, allDay)) return original;
+                  return allDay ? value + "T00:00:00.000Z" : new Date(value).toISOString();
+                };
                 act(() =>
                   api(
                     "/items" + (editing?.id ? "/" + editing.id : ""),
@@ -1807,11 +1811,9 @@ function App() {
                       description: form.get("description"),
                       kind: form.get("kind"),
                       course_id: form.get("course_id") || null,
-                      starts_at: starts,
-                      ends_at: form.get("ends_at")
-                        ? new Date(String(form.get("ends_at"))).toISOString()
-                        : null,
-                      all_day: form.get("all_day") === "on",
+                      starts_at: bound("starts_at"),
+                      ends_at: bound("ends_at"),
+                      all_day: allDay,
                       status: form.get("status"),
                       source_url: form.get("source_url"),
                       verification: form.get("verification"),
@@ -1867,33 +1869,7 @@ function App() {
                   </select>
                 </label>
               </div>
-              <label>
-                {tx("Date & time (this device’s timezone)")}
-                <input
-                  type="datetime-local"
-                  name="starts_at"
-                  required
-                  defaultValue={editing ? localDate(editing.starts_at) : ""}
-                />
-              </label>
-              <label>
-                {tx("End date & time (optional)")}
-                <input
-                  type="datetime-local"
-                  name="ends_at"
-                  defaultValue={
-                    editing?.ends_at ? localDate(editing.ends_at) : ""
-                  }
-                />
-              </label>
-              <label className="checkbox-label">
-                <input
-                  name="all_day"
-                  type="checkbox"
-                  defaultChecked={editing?.all_day}
-                />
-                {tx("All-day event")}
-              </label>
+              <ItemDateFields key={editing?.id || "new"} item={editing} />
               <label>
                 {tx("Status")}
                 <select name="status" defaultValue={editing?.status || "open"}>
@@ -2205,11 +2181,32 @@ function App() {
     </LanguageContext.Provider>
   );
 }
-function localDate(value: string) {
+function dateFieldValue(value: string | null | undefined, allDay: boolean) {
+  if (!value) return "";
+  if (allDay) return value.slice(0, 10); // stored DATE sentinel, never device-local midnight
   const d = new Date(value);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16);
+}
+function ItemDateFields({item}: {item: Item | null}) {
+  const tx = useText();
+  const [allDay, setAllDay] = useState(Boolean(item?.all_day));
+  const [start, setStart] = useState(() => dateFieldValue(item?.starts_at, allDay));
+  const [end, setEnd] = useState(() => dateFieldValue(item?.ends_at, allDay));
+  const field = (name: string, value: string, set: (value: string) => void) => (
+    <input type={allDay ? "date" : "datetime-local"} name={name} required={name === "starts_at"}
+      value={allDay ? value.slice(0, 10) : value.length === 10 ? value + "T00:00" : value}
+      onChange={e => set(e.target.value)} />
+  );
+  return <>
+    <label>{tx(allDay ? "Start date" : "Date & time (this device’s timezone)")}{field("starts_at", start, setStart)}</label>
+    <label>{tx(allDay ? "End date (exclusive, optional)" : "End date & time (optional)")}{field("ends_at", end, setEnd)}</label>
+    <label className="checkbox-label">
+      <input type="checkbox" name="all_day" checked={allDay} onChange={e => setAllDay(e.target.checked)} />
+      {tx("All-day event")}
+    </label>
+  </>;
 }
 function Empty({ text }: { text: string }) {
   const tx = useText();
