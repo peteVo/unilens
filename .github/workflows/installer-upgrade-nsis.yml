@@ -6,6 +6,10 @@ on:
         description: Install, upgrade, uninstall and reinstall only on a fresh hosted Windows runner
         type: boolean
         default: false
+      exercise_data_recovery:
+        description: Also restore an older synthetic backup into a fresh A profile
+        type: boolean
+        default: false
       a_run:
         description: Successful desktop-candidates.yml run containing the 0.2.0 NSIS setup
         type: string
@@ -50,6 +54,7 @@ jobs:
       B_RUN: ${{ inputs.b_run }}
       B_COMMIT: ${{ inputs.b_commit }}
       B_DIGEST: ${{ inputs.b_sha256 }}
+      EXERCISE_RECOVERY: ${{ inputs.exercise_data_recovery }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,6 +119,10 @@ jobs:
             "$scratch/b/REHEARSAL-ONLY.json" > /dev/null
           printf 'Verified NSIS setup pins:\n\n- A: run %s, commit `%s`, SHA-256 `%s`\n- B: run %s, commit `%s` + fixture override, SHA-256 `%s`\n\n' \
             "$A_RUN" "$A_COMMIT" "$A_DIGEST" "$B_RUN" "$B_COMMIT" "$B_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the synthetic recovery reader
+        if: inputs.exercise_data_recovery
+        run: node --import tsx --test tests/manual/installed-profile-checkpoint.test.mjs
 
       - name: Install A, upgrade to B, then uninstall B and reinstall A
         timeout-minutes: 12
@@ -190,6 +199,7 @@ jobs:
               $env:TEMP = Join-Path $env:REHEARSAL 'profiles'; $env:TMP = $env:TEMP
               $argv = @('tests/manual/rehearse-installed-profile.mjs', '--disposable-guest', $phase, $exe)
               if ($id) { $argv += $id }
+              if ($phase -ne 'restore-a' -and $env:EXERCISE_RECOVERY -ceq 'true') { $argv += '--with-recovery' }
               Write-Host "Starting the disposable app observation: $phase."
               $nodeCmd = Get-Command node.exe -CommandType Application | Select-Object -First 1
               if (!$nodeCmd -or !(Test-Path -LiteralPath $nodeCmd.Source -PathType Leaf)) { throw 'No exact Node executable found' }
@@ -219,15 +229,32 @@ jobs:
           $seed = Probe 'seed-a' ''
           if ($seed.result -cne 'synthetic-profile-seeded' -or $seed.version -cne '0.2.0' -or
               $seed.runId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or !$seed.courseId) { throw 'Missing A observation' }
+          if ($env:EXERCISE_RECOVERY -ceq 'true' -and $seed.checkpoint -cne 'a-only') { throw 'No retained A recovery point' }
           InstallPinned $b $env:B_DIGEST
           if ((CheckInventory '0.2.1') -cne $key) { throw 'B did not replace the original registered product' }
           $seen = Probe 'verify-b' $seed.runId
           if ($seen.result -cne 'same-synthetic-course-visible' -or $seen.version -cne '0.2.1' -or
               $seen.courseId -cne $seed.courseId -or $seen.runId -cne $seed.runId) { throw 'B profile observation differs' }
+          if ($env:EXERCISE_RECOVERY -ceq 'true' -and ($seen.checkpoint -cne 'a-plus-b' -or
+              !$seen.bOnlyCourseId -or $seen.bOnlyCourseId -ceq $seed.courseId)) { throw 'No distinct retained B recovery point' }
           'Same synthetic account and course ID observed after per-user A to B install.' >> $env:GITHUB_STEP_SUMMARY
           RemoveOwned '0.2.1' $key
           InstallPinned $a $env:A_DIGEST
           if ((CheckInventory '0.2.0') -cne $key) { throw 'A registration was not restored' }
-          'B removed and A reinstalled; A was not launched against B data. No data-recovery or automatic rollback claim.' >> $env:GITHUB_STEP_SUMMARY
+          'B removed and A reinstalled; A was not launched against B data.' >> $env:GITHUB_STEP_SUMMARY
+          if ($env:EXERCISE_RECOVERY -ceq 'true') {
+            $restored = Probe 'restore-a' $seed.runId
+            if ($restored.phase -cne 'restore-a' -or $restored.version -cne '0.2.0' -or
+                $restored.result -cne 'a-checkpoint-restored-on-fresh-profile' -or
+                $restored.runId -cne $seed.runId -or $restored.courseId -cne $seed.courseId -or
+                $restored.bOnlyCourseId -cne $seen.bOnlyCourseId -or
+                $restored.bOnlyAbsent -cne $true -or $restored.retainedCheckpointsUnchanged -cne $true) {
+              throw 'Independent recovery observation differs'
+            }
+            $finding = 'An independent fresh A profile recovered the original synthetic course ID and excluded the B-only course. Both retained snapshots matched.'
+            Write-Host $finding
+            $finding >> $env:GITHUB_STEP_SUMMARY
+          }
+          'No automatic rollback, real-user recovery, or portable GUI claim.' >> $env:GITHUB_STEP_SUMMARY
           RemoveOwned '0.2.0' $key
           # Never remove an unknown registration or kill by name on failure. The hosted VM is discarded.
