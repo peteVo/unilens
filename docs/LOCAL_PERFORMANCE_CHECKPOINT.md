@@ -40,9 +40,9 @@ Both sets met the 3,000 ms median startup/PDF and 650 MiB initial working-set ta
 
 Reproduce the summary from the two small performance artifacts using `node --import tsx scripts/summarize-desktop-smoke.ts linux-deb-x64 capture1 capture2 capture3 capture4 capture5` (or `windows-nsis-x64`), passing the matching capture directories from the same runner. The helper does not establish provenance by itself.
 
-## Exact selected 0.2.0 DEB follow-up
+## Exact earlier 0.2.0 DEB follow-up
 
-[Ubuntu 24.04 timing run 48385450119](https://github.com/peteVo/unilens/actions/runs/48385450119) at `b7abe02` downloaded and installed the already-built [selected candidate](CANDIDATE_EVIDENCE.md) `b6bdc6c`, rather than building another package. It verified full DEB SHA-256 `2988424f26f96e67695ccbfa9f91c63797ebfaec4a9d5672c51b7033aada114b` and confirmed cleanup. Timing archive `16326382374` independently matched SHA-256 `6ab2a883e9bacb41f4388b6dc16996bdcb1fc0f040e08bf429d8bce2c84a3586`. Recalculating the metrics from all five captured manifests and reports reproduced the summary.
+[Ubuntu 24.04 timing run 48385450119](https://github.com/peteVo/unilens/actions/runs/48385450119) at `b7abe02` downloaded and installed the already-built [then-selected candidate](https://github.com/peteVo/unilens/actions/runs/48383276413) `b6bdc6c`, rather than building another package. It verified full DEB SHA-256 `2988424f26f96e67695ccbfa9f91c63797ebfaec4a9d5672c51b7033aada114b` and confirmed cleanup. Timing archive `16326382374` independently matched SHA-256 `6ab2a883e9bacb41f4388b6dc16996bdcb1fc0f040e08bf429d8bce2c84a3586`. Recalculating the metrics from all five captured manifests and reports reproduced the summary.
 
 | Series in run order | Samples | Summary |
 | --- | --- | --- |

@@ -4,22 +4,22 @@
 
 A local-first academic desktop workspace for organizing course materials, reading and translating PDFs, practicing with flashcards and quizzes, asking source-grounded questions and preparing for exams. RWTH Aachen is the first university integration target, not a restriction on who can use the app.
 
-> **Development beta: unsigned test candidates, not a stable release.** The packages below are UniLens 0.2.0 at commit `b6bdc6c` (9 December 2026). [Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48383278176) and the [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48383276413) passed for that revision only.
+> **Development beta: unsigned test candidates, not a stable release.** The packages below are UniLens 0.2.0 at commit `ce1153f` (9 December 2026). [Linux and Windows checks](https://github.com/peteVo/unilens/actions/runs/48389051444) and the [desktop candidate build](https://github.com/peteVo/unilens/actions/runs/48389076510) passed for that revision only.
 
 ![Earlier UniLens dashboard with synthetic demo data; not a current release screenshot](docs/assets/dashboard.png)
 
 ## Download and install
 
-Open the [candidate run’s Artifacts section](https://github.com/peteVo/unilens/actions/runs/48383276413#artifacts). Sign in to GitHub with repository access if prompted. Download `unilens-linux-x64-candidates` or `unilens-windows-x64-candidates` and extract it. The separate `unilens-candidate-manifest` artifact contains `SHA256SUMS`. Workflow retention is 30 days; an expired artifact is not a permanent download.
+Open the [candidate run’s Artifacts section](https://github.com/peteVo/unilens/actions/runs/48389076510#artifacts). Sign in to GitHub with repository access if prompted. Download `unilens-linux-x64-candidates` or `unilens-windows-x64-candidates` and extract it. The separate `unilens-candidate-manifest` artifact contains `SHA256SUMS`. Workflow retention is 30 days; an expired artifact is not a permanent download.
 
 Compare the SHA-256 of your **extracted package**, not the ZIP, with its entry below. If it differs, do not open it. A match identifies the tested file; it is not a publisher signature. Do not bypass OS security warnings.
 
 | Platform / package | SHA-256 | What CI verified |
 |---|---|---|
-| `UniLens-0.2.0.AppImage` | `dbe86a6650b6096a36ae493a5fd218d75a437a7dd41cb29009334d83e07ba76b` | Linux x64: extracted payload launched and smoke-tested; a mounted AppImage launch was not tested. |
-| `unilens-desktop_0.2.0_amd64.deb` | `2988424f26f96e67695ccbfa9f91c63797ebfaec4a9d5672c51b7033aada114b` | Debian/Ubuntu x64: package installed, app smoke-tested and package removed on a runner. |
-| `UniLens-0.2.0-windows-x64-setup.exe` | `0f27320bd0e45bb85b53cf5d1c09a6e1f531a0ef4b0d599cfd7d702e164d5c17` | Windows x64: NSIS installed, app smoke-tested and uninstalled on a runner. |
-| `UniLens-0.2.0-windows-x64-portable.exe` | `20e89115b92bb7e5f3f9a2c08099cabc5a0b44fa2e912bcf5ba18f356458d26b` | Windows x64 portable: executable header checked; the portable app was not launched. |
+| `UniLens-0.2.0.AppImage` | `518cbc7bef11f28f0ba474ee452214e5cf7f09c36248e87e6f2898e7e4475b1e` | Linux x64: extracted payload launched and smoke-tested; a mounted AppImage launch was not tested. |
+| `unilens-desktop_0.2.0_amd64.deb` | `dee8bcbf4fb90c3d879d47c2a7d99155ad770f8a781b9a99321067d0aed549d4` | Debian/Ubuntu x64: package installed, app smoke-tested and package removed on a runner. |
+| `UniLens-0.2.0-windows-x64-setup.exe` | `90ee897e6a297843048d43628bf2ba4fdef98095448433a0860e89510ef9f5e0` | Windows x64: NSIS installed, app smoke-tested and uninstalled on a runner. |
+| `UniLens-0.2.0-windows-x64-portable.exe` | `d5dc3021779ae742a13803f923cdf6a6b72a3fec3c26c43baac7b987f2c34e58` | Windows x64 portable: executable header checked; the portable app was not launched. |
 
 For Windows, prefer the setup EXE if you want the GUI path exercised by CI. On Debian/Ubuntu, prefer the DEB for the same reason. See [package evidence](docs/CANDIDATE_EVIDENCE.md) and [Quickstart](docs/QUICKSTART.md). Runner checks used synthetic data; they are not physical clean-machine acceptance.
 
