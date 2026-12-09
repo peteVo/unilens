@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { lstat, mkdir, open, readdir, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { manualBackupObservation, verifiedBackupLocation } from "../../apps/desktop/smoke-backup-selection.mjs";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const format = "unilens-installed-profile-rehearsal-v1";
@@ -170,10 +171,11 @@ export async function inspectCheckpoint(directory, email, expectedCourses, pdf, 
   return fingerprints;
 }
 
-export async function holdCheckpoint(profile, iso, destination, email, courses, pdf, migration) {
-  assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso));
-  const backups = path.join(profile, "backups"), source = path.join(backups, iso.replaceAll(":", "-"));
-  await directoryId(backups); await directoryId(source);
+export async function holdCheckpoint(profile, iso, destination, email, courses, pdf, migration, pool = "legacy") {
+  const {root,parent,source} = verifiedBackupLocation(profile,{pool,iso});
+  await directoryId(root);
+  if (parent !== root) await directoryId(parent);
+  await directoryId(source);
   await mkdir(destination, { mode: 0o700 });
   for (const [name, limit] of Object.entries(limits))
     await writeFile(path.join(destination, name), await checkpointBytes(path.join(source, name), limit), { flag: "wx", mode: 0o600 });
@@ -290,7 +292,7 @@ async function run(args) {
     page.setDefaultTimeout(10000);
     return page;
   }
-  let courseId, bOnlyCourseId, backupTime, pdf;
+  let courseId, bOnlyCourseId, backupVisit, pdf;
   try {
     let page = await checkedPage();
     if (restore) {
@@ -454,18 +456,15 @@ async function run(args) {
       await navigate("Settings");
       await page.getByRole("button", { name: "Back up now", exact: true }).click();
       await expect(page.getByText("Local backup verified.", { exact: true })).toBeVisible({ timeout: 20000 });
-      backupTime = await page.evaluate(async () => {
-        const status = await (await fetch("/local-status")).json();
-        if (!status.desktop || status.backup_failed) throw Error("No verified desktop recovery point");
-        return status.last_backup;
-      });
+      backupVisit = manualBackupObservation(await page.evaluate(async () =>
+        (await fetch("/local-status",{cache:"no-store"})).json()));
     }
   } finally { await app?.close(); }
   stage = "retaining and verifying fixture recovery evidence";
   const courses = [{ name: course, id: courseId }];
   if (bOnlyCourseId) courses.push({ name: bCourse, id: bOnlyCourseId });
   const schema = seed || restore ? schemaA : schemaB;
-  const backup = recovery ? await holdCheckpoint(profile, backupTime, seed ? checkpointA : checkpointB, email, courses, pdf, schema) : undefined;
+  const backup = recovery ? await holdCheckpoint(profile, backupVisit.iso, seed ? checkpointA : checkpointB, email, courses, pdf, schema, backupVisit.pool) : undefined;
   if (seed || recovery) await writeFile(seed ? ledger : bLedger, JSON.stringify({ ownership, version, courseId, bOnlyCourseId, backup, pdf, schema }), { flag: "wx", mode: 0o600 });
   if (restore) {
     // Re-check the retained evidence after GUI recovery; never open A on the B profile.

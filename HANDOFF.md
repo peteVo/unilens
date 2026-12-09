@@ -17,6 +17,7 @@ Hosted or synthetic evidence is not the same as physical, real-user or productio
 | **M38: long-session reliability** | Synthetic indexing restarts, explicit recovery of interrupted managed PDF reads, and foreground reminder deduplication across desktop port changes. | Physical suspend/resume, actual OS notifications and resource use over representative long sessions. |
 | **M39: manual calendar preview** | Read-only preview counts proposed additions, changes and unchanged events; reviewed file/source requires separate confirmation and current-data revalidation. | Observed after actual DEB and NSIS installation; no live feeds. |
 | **M40: local original integrity** | Explicit localized Library control checks one selected managed PDF or a complete restored SQLite original. Mixed or incomplete parts are inconclusive; mapped files are unsupported. | Managed-original path observed after actual DEB and NSIS installation. Legacy verified locally; no background scans or repair. |
+| **M41: desktop backup retention** | Identified shared daily/manual retention in the selected build; disposable recovery helpers support the planned separate manual pool. | Split future retention and cadence, preserve every existing snapshot, and verify real data recovery using synthetic records. |
 
 Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [orchestration](docs/ORCHESTRATOR.md), [defects](docs/DEFECTS.md) and the relevant [plans](PLANS.md). Continue safe independent work; real accounts, production keys, publication and physical devices require separate scope.
 

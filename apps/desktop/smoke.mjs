@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, statfs } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, statfs } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "@playwright/test";
+import { manualBackupObservation, verifiedBackupLocation } from "./smoke-backup-selection.mjs";
 
 const executable = process.argv[2];
 const observeLocal = process.argv[3] === "--observe-calendar-and-pdf";
@@ -144,6 +145,9 @@ try {
   await expect(page.getByText("Workspace storage limit saved.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
   await expect(page.getByText("Local backup verified.", { exact: true })).toBeVisible();
+  const backupStatus = page => page.evaluate(async () =>
+    (await fetch("/local-status",{cache:"no-store"})).json());
+  const manualBackup = manualBackupObservation(await backupStatus(page));
   const modelManifest = await readFile(new URL("../../tests/fixtures/ollama-qwen2.5-1.5b-manifest.json", import.meta.url), "utf8");
   const disk = await statfs(profile);
   const exerciseDownload = disk.bavail * disk.bsize > 2.1e9 && os.totalmem() >= 4 * 1024 ** 3;
@@ -201,14 +205,15 @@ try {
   await expect(reopened.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
   assert.equal(await reopened.evaluate(async () => (await window.uniLensDesktop.profile()).storageGiB), 1);
 
-  const backupDirectory = path.join(profile, "backups");
-  const [backupName] = (await readdir(backupDirectory)).sort().reverse();
-  assert.ok(backupName);
+  if (manualBackup.pool === "manual") {
+    assert.deepEqual(manualBackupObservation(await backupStatus(reopened)),manualBackup);
+  }
+  const {source:backupPath} = verifiedBackupLocation(profile,manualBackup);
   await app.close();
   app = await launch(importedProfile);
   await app.evaluate(({ dialog }, backup) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backup] });
-  }, path.join(backupDirectory, backupName));
+  }, backupPath);
   const importer = await app.firstWindow();
   await setupLanguage(importer).selectOption("en");
   await importer.getByRole("button", { name: "Choose backup folder", exact: true }).click();

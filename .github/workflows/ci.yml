@@ -45,8 +45,8 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-deb-inventory.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-nsis-inventory.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/local-file-actions-evidence.test.py
-      - name: Validate sanitized installed feature evidence
-        run: node --test tests/manual/local-actions-evidence.test.mjs
+      - name: Validate installed test evidence and backup selection
+        run: node --test tests/manual/local-actions-evidence.test.mjs tests/manual/smoke-backup-selection.test.mjs
       - name: Validate retained installer backup checkpoint fixtures
         run: node --import tsx --test tests/manual/installed-profile-checkpoint.test.mjs
       - run: pnpm test
