@@ -38,6 +38,19 @@ Both exact outer Windows EXEs matched the table above. The [repeatable offline c
 
 Neither wrapper ran. This confirms equality of the embedded regular-file payloads, not identical wrapper bytes, install transformations, privileges, normal portable launch, publisher trust, or a full component/license SBOM.
 
+## Overnight reminder-fix development build (not the selected download above)
+
+The [unsigned hosted build](https://github.com/peteVo/unilens/actions/runs/48433012331#artifacts) and [ordinary Windows and Ubuntu CI](https://github.com/peteVo/unilens/actions/runs/48433012743) passed at exact commit `29d64cfdf9d0a4f916c01ef8fa8fdbae560e34a3`. CI passed browser regression and isolated registration/recovery on each system. Independently verified the first-attempt merged artifact 16349495607 (ZIP SHA-256 `87ee3078f0e1dbb2c3afc7e9831b1be2d6140f7a6df829f94f74ea03a426a41d`), platform archives, and all four actual file hashes:
+
+| Package | SHA-256 |
+| --- | --- |
+| `UniLens-0.2.0.AppImage` | `2da867c32e7f164f7f656d4c64be9917746832798a6290e67780cbf0db7ef2d9` |
+| `unilens-desktop_0.2.0_amd64.deb` | `a54c645b0b40d471abf8b9557dc90b6256709432f150e0b0e0e9da89f0518bac` |
+| `UniLens-0.2.0-windows-x64-setup.exe` | `aa31db86d6fb54dffd861c89d38f53c69c48c160612274fb157cf4d672b91200` |
+| `UniLens-0.2.0-windows-x64-portable.exe` | `90e306f7169f4abf2fef4a51c7102137df088cd1a352ea604d6fe5b2a9a1b1fd` |
+
+Separate same-run reports matched both installed package hashes and confirmed preview writes nothing, explicit calendar confirmation imports one event, and a selected managed PDF can be verified. The standard installed smoke includes manual backup and recovery. The reminder opt-out fix itself was observed in the native API and the built app with a synthetic browser notification sink, not through a physical device. AppImage smoke used the extracted app and Windows portable was checked as a binary, not launched. No signing, physical/live test, external approval, or publication was performed. Earlier PDF.js and cross-package matches above apply to their separately identified bytes.
+
 ## Previously selected candidate: `f3ea2fd` (not the download above)
 
 - Verified first-attempt merged artifact `16335337380` (ZIP SHA-256 `650cb3689b5124d322d8d1d670016330d06bfb4820e17c6d9759d7835a355c38`), three smoke reports, both platform ZIPs and the actual hashes of all four packages. Matched the packaged DEB ASAR label to the same-run index. CI also matched labels in installed NSIS and extracted AppImage, not the portable runtime. Labels do not verify the publisher.
