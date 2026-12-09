@@ -38,3 +38,8 @@ The [pair verifier](../scripts/verify-installer-rehearsal-pair.ts) accepts one D
 ### Same-profile application observation
 
 The [rehearsal harness](../tests/manual/rehearse-installed-profile.mjs) is a test-only companion to the separate package-manager steps. It seeds a new synthetic account/course on installed A, then checks the original disposable profile and exact visible course ID, no duplicates, sandbox constraints and installed app version under B. It never adopts an operator-provided profile path nor installs software. Local validation covers syntax/malformed input refusal only. Backup restoration, package inventory and operating-system rollback require separate assertions.
+
+
+### Build-only 0.2.1 fixture B
+
+[Rehearsal run 48372340796](https://github.com/peteVo/unilens/actions/runs/48372340796) built both Linux DEB and Windows NSIS using exact source `df82081b89838c9759ef5e853562f2337432721c` plus the recorded, disposable desktop-version-only override (0.2.0 → 0.2.1). On omarchy, the Linux artifact ZIP matched GitHub's published archive digest, its extracted package SHA-256 matched the manifest, and the actual DEB control entry identifies `unilens-desktop` 0.2.1 amd64. DEB SHA-256: `93d03faf3ca3e3ad50f2bfcf614387b56bc2d70110355b6cf9d671f26f844c0a`. The Windows build succeeded; independent Windows package-byte/installer verification remains separate. These are rehearsal-only, time-limited outputs, not the selected user download candidates, a signed upgrade, or any install/rollback evidence.
