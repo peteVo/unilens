@@ -608,3 +608,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### 2026-12-09 — M34 record restore status and keyboard retry
 
 - Built UI reproduced focus loss on cancel and a second-write prompt after a successful restore followed by refresh failure. Fixed focus/retry and distinguish accepted records from a stale view. Two narrow Chromium cases passed in the implementation worktree; integrated TypeScript and localization passed. No actual user records restored.
+
+
+### 2026-12-09 — M34 PDF keyboard edge and packaged performance sampling
+
+- Verified the PDF reader retains actionable keyboard focus at the first and last pages by rendering real synthetic PDF bytes with the built app at 320 CSS pixels. Two Chromium passes, strict TypeScript/Vite in the implementation worktree, and integrated localization checks.
+- Added an offline five-sample summary contract and an optional existing candidate workflow mode for actual installed DEB/NSIS smoke captures. [Exact run](https://github.com/peteVo/unilens/actions/runs/48365891035) pending; no earlier single sample is relabeled, and private networking/release remain disabled.

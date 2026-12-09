@@ -124,6 +124,10 @@ A synthetic caller uses the actual verified-backup and native recovery helpers b
 
 The built restore screen now keeps a keyboard retry available on a failed write and returns focus to the file field after cancel or success. A successful write followed by a failed UI refresh reports restored counts and reload guidance, not a second restore prompt. Two Chromium restore scenarios passed with synthetic uploads and responses; integrated TypeScript and localization passed. Data verification and confirmation remain required.
 
+## M34 PDF reader keyboard access and packaged timing (2026-12-09)
+
+At a page boundary the built PDF reader lost keyboard focus as the active Previous/Next control disabled. It now focuses the page selector only at that boundary, preserving repeated navigation through intermediate pages. Two 320 CSS pixel Chromium runs rendered an actual synthetic three-page PDF and returned to the selected catalog entry. No screen-reader or physical-device claim. A separate [opt-in packaged run](https://github.com/peteVo/unilens/actions/runs/48365891035) for `ed29226` is collecting five fresh-profile DEB/NSIS samples; it is not a release or a physical cold-start result.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
