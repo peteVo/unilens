@@ -288,6 +288,34 @@ deviceSyncRoutes.get("/", async (c) => {
   });
 });
 
+// Keep the preview independent of the legacy combined response (all courses, items and alerts).
+deviceSyncRoutes.get("/changes", async (c) => {
+  if (c.env.PRIVATE_SYNC_ENABLED !== "1")
+    return c.json({ error: "Private cross-device sync is disabled." }, 503);
+  const db = c.env.DB;
+  const device = await authenticateDevice(db, c.req.header("Authorization"), new Date().toISOString());
+  if (!device) return c.json({ error: "Invalid, expired, or revoked device token." }, 401);
+  const query = new URL(c.req.url).searchParams;
+  const after = changePageInput.safeParse(query.get("after"));
+  if (query.size !== 1 || !after.success)
+    return c.json({ error: "Use one valid device change cursor." }, 400);
+
+  const { results } = await db.prepare(
+    `SELECT ordered.seq, change.id, change.title, change.kind, change.created_at
+     FROM device_change_order ordered JOIN changes change
+       ON change.id=ordered.change_id AND change.user_id=ordered.user_id
+     WHERE ordered.user_id=?1 AND ordered.seq>?2
+     ORDER BY ordered.seq LIMIT ?3`,
+  ).bind(device.user_id, after.data, snapshotPageSize + 1).all<{
+    seq: number; id: string; title: string; kind: string; created_at: string;
+  }>();
+  const records = results.slice(0, snapshotPageSize);
+  c.header("Cache-Control", "no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  return c.json({ kind: "changes", records, after: String(records.at(-1)?.seq ?? after.data),
+    has_more: results.length > snapshotPageSize });
+});
+
 deviceSyncRoutes.get("/snapshot", async (c) => {
   if (c.env.PRIVATE_SYNC_ENABLED !== "1") {
     return c.json({ error: "Private cross-device sync is disabled." }, 503);

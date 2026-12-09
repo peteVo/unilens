@@ -4837,5 +4837,25 @@
   "Enter the complete pairing token from Settings.": {
     "de": "Gib das vollständige Kopplungstoken aus den Einstellungen ein.",
     "vi": "Nhập đầy đủ mã ghép nối từ phần Cài đặt."
+  },
+  "Changes": {
+    "de": "Änderungen",
+    "vi": "Thay đổi"
+  },
+  "Item added": {
+    "de": "Eintrag hinzugefügt",
+    "vi": "Đã thêm mục"
+  },
+  "Item updated": {
+    "de": "Eintrag aktualisiert",
+    "vi": "Đã cập nhật mục"
+  },
+  "Oldest first. Check for newer changes from the last page.": {
+    "de": "Älteste zuerst. Auf der letzten Seite kannst du nach neuen Änderungen suchen.",
+    "vi": "Các thay đổi cũ nhất được hiển thị trước. Từ trang cuối, bạn có thể kiểm tra thay đổi mới."
+  },
+  "Check for newer changes": {
+    "de": "Nach neuen Änderungen suchen",
+    "vi": "Kiểm tra thay đổi mới"
   }
 }

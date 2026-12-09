@@ -160,3 +160,95 @@ test("a stalled snapshot times out and releases the session without waiting for 
   await page.unrouteAll({ behavior: "wait" });
   await expect(page.getByText("Late response")).toHaveCount(0);
 });
+
+const changesPath = "/api/device-sync/changes";
+const change = (seq: number) => ({
+  seq, id: "fixture-change-" + seq, kind: "deadline_earlier",
+  title: "Synthetic journal " + seq, created_at: "2026-11-10T13:00:00.250Z",
+});
+const emptyCourses = { kind: "courses", records: [], next_after: null };
+
+test("change pages follow sequence, not time; explicit forward checks and restarts stay bounded", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "session", value: "desktop-cookie", url: baseURL! }]);
+  const starts: string[] = [];
+  let late = false, revoked = false;
+  const first = Array.from({ length: 100 }, (_, i) => change(i < 5 ? i + 1 : i + 2));
+  await page.route("**/api/**", async route => {
+    const req = route.request(), url = new URL(req.url());
+    expect(url.origin).toBe(new URL(baseURL!).origin);
+    expect(req.method()).toBe("GET");
+    expect(await req.headerValue("authorization")).toBe("Bearer " + secret);
+    expect(await req.headerValue("cookie")).toBeNull();
+    expect(await req.headerValue("referer")).toBeNull();
+    if (url.pathname === apiPath) return route.fulfill({ json: emptyCourses });
+    expect(url.pathname).toBe(changesPath);
+    expect([...url.searchParams.keys()]).toEqual(["after"]);
+    const after = url.searchParams.get("after")!;
+    starts.push(after);
+    if (revoked) return route.fulfill({ status: 401, json: {} });
+    const records = after === "0" ? first : after === "101" ? [change(102), change(104)]
+      : after === "104" && late ? [change(105)] : [];
+    return route.fulfill({ json: { kind: "changes", records, after: String(records.at(-1)?.seq ?? after),
+      has_more: after === "0" } });
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const titles = page.getByRole("listitem").locator("strong");
+  await page.goto("/?device=1");
+  await connect(page);
+  await button("Changes").click();
+  await expect(titles).toHaveText(first.map(r => r.title));
+  await expect(page.getByRole("listitem").first()).toContainText("Deadline moved earlier");
+  await button("Next page").click();
+  await expect(titles).toHaveText([change(102).title, change(104).title]);
+  await button("Courses").click();
+  await button("Changes").click();
+  await expect(titles).toHaveText([change(102).title, change(104).title]);
+  await button("Check for newer changes").click();
+  await expect(page.getByText("No records on this page.")).toBeVisible();
+  late = true;
+  await button("Check for newer changes").click();
+  await expect(titles).toHaveText([change(105).title]);
+  await button("Refresh from first page").click();
+  await expect(titles).toHaveText(first.map(r => r.title));
+  revoked = true;
+  await button("Next page").click();
+  await expect(page.getByRole("alert")).toContainText("expired or was revoked");
+  await expect(tokenField(page)).toHaveValue("");
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  expect(starts).toEqual(["0", "101", "101", "104", "104", "0", "101"]);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("Synthetic journal");
+  expect(page.url()).not.toContain("after");
+});
+
+test("malformed change rows or cursors clear the journal and require a fresh token", async ({ page }) => {
+  const cases = [
+    { records: [change(8)], after: "8" }, // Already consumed.
+    { records: [change(9)], after: "99" }, // Cursor skips unread rows.
+    { records: [], after: "08" }, // Ambiguous encoding.
+    { records: [], after: "8", has_more: true }, // Would loop forever.
+    { records: [change(10), change(9)], after: "9" }, // Not ascending.
+    { records: [change(9), { ...change(10), id: change(9).id }], after: "10" },
+    { records: [change(Number.MAX_SAFE_INTEGER + 1)], after: "9007199254740992" },
+  ];
+  let attempt = 0;
+  await page.route("**/api/**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === apiPath) return route.fulfill({ json: emptyCourses });
+    expect(url.pathname).toBe(changesPath);
+    const start = url.searchParams.get("after");
+    expect(["0", "8"]).toContain(start);
+    const result = start === "0" ? { records: [change(8)], after: "8" } : cases[attempt++];
+    return route.fulfill({ json: { kind: "changes", has_more: false, ...result } });
+  });
+  await page.goto("/?device=1");
+  for (const _case of cases) {
+    await connect(page);
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    await expect(page.getByText(change(8).title, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Check for newer changes" }).click();
+    await expect(page.getByRole("alert")).toContainText("could not be verified");
+    await expect(tokenField(page)).toHaveValue("");
+    await expect(page.getByRole("listitem")).toHaveCount(0);
+  }
+  expect(attempt).toBe(cases.length);
+});

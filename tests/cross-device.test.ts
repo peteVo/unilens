@@ -382,3 +382,62 @@ describe("M24 optional private cross-device access", () => {
     }
   });
 });
+
+it("projects only the authenticated device’s bounded forward change journal", async () => {
+  const db = openTestDb();
+  try {
+    const userB = "22222222-2222-4222-8222-222222222222";
+    const cookie = await createSessionCookie(db, userA, "change-a@example.test");
+    await createSessionCookie(db, userB, "change-b@example.test");
+    const device = "fixture-device", token = "uld_" + "9".repeat(64);
+    const created = "2026-11-10T13:00:00.250Z";
+    await db.batch([
+      db.prepare(`INSERT INTO paired_devices(id,user_id,device_name,token_hash,scope,created_at,expires_at)
+        VALUES (?,?,'Read only',?,'read_only',?,'2099-01-01T00:00:00Z')`).bind(device, userA, await hash(token), created),
+      db.prepare(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<103)
+        INSERT INTO changes(id,user_id,title,kind,created_at) SELECT printf('s-%03d', n),?,'Due','added',?
+        FROM seq ORDER BY n DESC`).bind(userA, created),
+      db.prepare("INSERT INTO changes(id,user_id,title,kind,created_at) VALUES ('foreign',?,'Private','added',?)")
+        .bind(userB, created),
+      db.prepare("DELETE FROM changes WHERE id='s-102'"),
+    ]);
+    const auth = { Authorization: "Bearer " + token };
+    const get = (query: string, headers: HeadersInit = auth, enabled = true) => app.fetch(
+      new Request("http://localhost/api/device-sync/changes" + query, { headers }),
+      { DB: db, SESSION_SECRET: sessionSecret, PRIVATE_SYNC_ENABLED: enabled ? "1" : undefined } as never,
+    );
+    expect((await get("?after=0", auth, false)).status).toBe(503);
+    expect((await get("?after=0", { Cookie: cookie })).status).toBe(401);
+    expect((await get("?after=0", { Authorization: "Bearer uld_invalid" })).status).toBe(401);
+    for (const bad of ["", "?after=01", "?after=9007199254740992", "?after=0&after=1", "?after=0&since=0"])
+      expect((await get(bad)).status).toBe(400);
+    async function read(after: string) {
+      const response = await get("?after=" + after);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      return await response.json() as { kind: string; after: string; has_more: boolean;
+        records: { seq: number; id: string; created_at: string }[] };
+    }
+    const first = await read("0");
+    expect(Object.keys(first).sort()).toEqual(["after", "has_more", "kind", "records"]);
+    expect(first.kind).toBe("changes");
+    expect(first.records).toHaveLength(100);
+    expect(first.records[0]).toEqual({ seq: 1, id: "s-103", title: "Due", kind: "added", created_at: created });
+    expect(first.after).toBe("101");
+    expect(first.has_more).toBe(true);
+    const second = await read(first.after);
+    expect(second.after).toBe("103");
+    expect(second.has_more).toBe(false);
+    const all = [...first.records, ...second.records];
+    expect(all.map(r => r.id)).toEqual(Array.from({ length: 103 }, (_, i) =>
+      "s-" + String(103 - i).padStart(3, "0")).filter(id => id !== "s-102"));
+    expect(await read(second.after)).toEqual({ kind: "changes", after: "103", records: [], has_more: false });
+    await db.prepare("INSERT INTO changes(id,user_id,title,kind,created_at) VALUES ('late',?,'Later arrival','updated',?)")
+      .bind(userA, created).run();
+    const late = await read(second.after);
+    expect(late.after).toBe("104");
+    expect(late.records.map(r => r.id)).toEqual(["late"]);
+    await db.prepare("UPDATE paired_devices SET revoked_at=? WHERE id=?").bind(created, device).run();
+    expect((await get("?after=104")).status).toBe(401);
+  } finally { db.close(); }
+});
