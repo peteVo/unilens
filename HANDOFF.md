@@ -160,6 +160,10 @@ Added a [manual pilot script](tests/manual/windows-portable-acceptance.ps1) that
 
 The [installer plan](docs/INSTALLER_UPDATE_ACCEPTANCE.md) identifies both verified package sets as 0.2.0: different commits and hashes do not test a version upgrade. The plan requires a genuinely newer fixture on disposable Linux/Windows hosts and separates same-profile upgrade, package return and independently verified older data recovery. No installer ran. Windows CI now parses the portable preflight script without executing it; the actual portable launcher still needs a proper Windows observation.
 
+## M33 two-version installer preflight (2026-12-09)
+
+An offline CLI now rejects same-version candidates and verifies two independent commit/digest pins and both exact staged files for one Linux DEB or Windows NSIS target. It returns bounded metadata and does not install or inspect the running system. [Acceptance plan](docs/INSTALLER_UPDATE_ACCEPTANCE.md#offline-pair-preflight) still requires a genuine higher-version fixture and same-profile operating-system rehearsal.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

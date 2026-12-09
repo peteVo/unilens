@@ -28,3 +28,8 @@ Use one fresh Debian/Ubuntu amd64 guest and one fresh interactive Windows x64 gu
 **Verdict:** record each stage as pass, failed or not run for its specific OS, A/B digests, versions and restore point. Record installer/uninstaller results, inventory and app versions, identity/count comparisons, recovery outcome and final cleanup. Retain no profile, secret values or screenshots in a public report. Dispose of the guests. A whole-VM rewind is containment only. Never infer Windows success from Linux, physical-machine acceptance from runner results, or automatic rollback from a successful operator recovery.
 
 Unsigned internal fixture builds and isolated test-key preparation need no production signing identity. Provisioning/dispatch, paid resources or installation require authorization for that environment. Production key custody, publisher signing, release numbering, distribution, automatic installation and any real-user recovery remain separate owner decisions. No binaries were built, fetched or launched for this plan.
+
+
+### Offline pair preflight
+
+The [pair verifier](../scripts/verify-installer-rehearsal-pair.ts) accepts one DEB or NSIS target and two independently pinned local manifests/files. It rejects identical or non-increasing versions even if their source revisions differ, and checks canonical target, independent full commit and SHA-256, file size and actual bytes separately. Use it before staging test-key metadata or touching an OS. A successful preflight supplies no signer trust, internal installed-version, launch, or rollback evidence.
