@@ -369,8 +369,8 @@ function App() {
     }
     await act(() => api("/preferences", "PUT", next), "Preferences saved");
   };
-  function TaskRow({ item }: { item: Item }) {
-    const tx = useText();
+  // Keep the row DOM stable across dialog and data updates so focus can return to its opener.
+  function renderTaskRow(item: Item) {
     const c = course(item.course_id),
       outdated =
         item.source_id &&
@@ -382,7 +382,7 @@ function App() {
               Date.now() - new Date(s.last_success).getTime() > 3600000),
         );
     return (
-      <div className={`task-row ${item.status === "done" ? "completed" : ""}`}>
+      <div key={item.id} className={`task-row ${item.status === "done" ? "completed" : ""}`}>
         <button
           className="check-button"
           aria-label={`${item.status === "done" ? tx("Reopen") : tx("Complete")} ${item.title}`}
@@ -924,17 +924,13 @@ function App() {
                                     overdueDeadlines.length,
                                   )}
                                 </h3>
-                                {overdueDeadlines.slice(0, 2).map((i) => (
-                                  <TaskRow item={i} key={i.id} />
-                                ))}
+                                {overdueDeadlines.slice(0, 2).map(renderTaskRow)}
                               </>
                             )}
                             {upcomingDeadlines.length > 0 && (
                               <>
                                 <h3>{tx("Upcoming assignments")}</h3>
-                                {upcomingDeadlines.slice(0, 4).map((i) => (
-                                  <TaskRow item={i} key={i.id} />
-                                ))}
+                                {upcomingDeadlines.slice(0, 4).map(renderTaskRow)}
                               </>
                             )}
                             {openDeadlines.length > 0 &&
@@ -1172,9 +1168,7 @@ function App() {
                     <section className="wide-list">
                       {items
                         .filter((i) => filter === "all" || i.status === filter)
-                        .map((i) => (
-                          <TaskRow item={i} key={i.id} />
-                        ))}
+                        .map(renderTaskRow)}
                       {!items.filter(
                         (i) => filter === "all" || i.status === filter,
                       ).length && <Empty text={t.empty} />}
