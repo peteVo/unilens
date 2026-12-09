@@ -46,3 +46,9 @@ On this installation the LF-terminated TSV had SHA-256 `8c2674147136336639313af1
 
 
 For structured output, pipe the path-free TSV above to `node --import tsx scripts/report-local-dependencies.ts`. This offline command emits stable JSON, exact declared-label counts, redacted nonstandard declarations, and distinct locked/TSV digests. It verifies neither inclusion in the produced binaries nor their licenses or provenance; packaged runtime, native assets, notices and format validation remain necessary for a release SBOM.
+
+### Direct native files in the hosted `b6bdc6c` Debian package
+
+The [offline DEB inventory](../scripts/inventory-candidate-deb.py) also supports `--native`. It reuses the verified archive stream and reports headers and whole-file SHA-256 digests for direct regular ELF files under the packaged application directory. On the independently pinned [DEB for run 48383276413](https://github.com/peteVo/unilens/actions/runs/48383276413) (SHA-256 `2988424f26f96e67695ccbfa9f91c63797ebfaec4a9d5672c51b7033aada114b`), it measured six ELF64 little-endian x86-64 files totaling **247,022,840 bytes**. The application executable, Chromium sandbox/crash helpers, FFmpeg and Vulkan/SwiftShader binaries all use `ET_DYN`; that header type does not imply they are all shared libraries.
+
+No executable ran and no package was installed. Nested ASAR/native files, linkage and host versions, Windows/AppImage, licensing conclusions and a complete release SBOM remain unverified.

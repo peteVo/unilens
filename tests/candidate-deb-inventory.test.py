@@ -15,15 +15,15 @@ module = runpy.run_path(str(script))
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
 
-def deb_fixture(omit=None):
+def deb_fixture(omit=None, content_for=None, extra_names=()):
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w:xz") as tf:
-        names = [*module["fixed"], "resources/app/assets/pdf.worker.min-abc123.mjs", "unlisted-file"]
+        names = [*module["fixed"], "resources/app/assets/pdf.worker.min-abc123.mjs", "unlisted-file", *extra_names]
         for name in names:
             if name == omit:
                 continue
             member = tarfile.TarInfo("./opt/UniLens/" + name)
-            content = ("synthetic " + name).encode()
+            content = (content_for or {}).get(name, ("synthetic " + name).encode())
             member.size = len(content); tf.addfile(member, io.BytesIO(content))
     result = bytearray(b"!<arch>\n")
     for name, body in (("debian-binary", b"2.0\n"), ("control.tar.xz", b"inert"), ("data.tar.xz", data.getvalue())):
@@ -65,6 +65,38 @@ class PackagedSubset(unittest.TestCase):
         self.assertNotIn("unlisted-file", str(result))
         cli = subprocess.run([sys.executable, "-B", str(script), str(self.index), str(self.smoke), str(self.deb)], capture_output=True, check=True)
         self.assertEqual(json.loads(cli.stdout), result)
+
+    def test_native_reports_direct_elf_headers_and_whole_bytes_only(self):
+        elf = bytearray(64)
+        elf[:7] = b"\x7fELF\x02\x01\x01"
+        elf[16:24] = bytes.fromhex("02003e0001000000")
+        elf[52:54] = b"\x40\x00"
+        exe = bytes(elf) + b"synthetic runtime"
+        elf[16] = 3
+        library = bytes(elf) + b"synthetic library"
+        data = {"unilens": exe, "libffmpeg.so": library, "resources/nested.node": library}
+        self.stage(deb_fixture(content_for=data, extra_names=["libffmpeg.so", "resources/nested.node"]))
+        cli = [sys.executable, "-B", str(script), "--native", str(self.index), str(self.smoke), str(self.deb)]
+        report = json.loads(subprocess.run(cli, capture_output=True, check=True).stdout)
+        self.assertEqual(report["measuredPackageFiles"], self.verify()["measuredPackageFiles"])
+        self.assertEqual(report["nativePayload"]["files"], [
+            {"name": "libffmpeg.so", "elfType": "ET_DYN", "bytes": len(library), "sha256": sha(library)},
+            {"name": "unilens", "elfType": "ET_EXEC", "bytes": len(exe), "sha256": sha(exe)}])
+        self.assertNotIn("nested.node", str(report))
+        self.assertNotIn("nativePayload", self.verify())
+        for content, names in [
+                ({"unilens": exe[:-25]}, []),
+                ({"unilens": exe[:18] + b"\xb7\x00" + exe[20:]}, []),
+                ({"unilens": exe, "unreviewed-helper": library}, ["unreviewed-helper"]),
+                ({"unilens": exe, "libffmpeg.so": b"text only"}, ["libffmpeg.so"]),
+                ({"unilens": exe, "libffmpeg.so": library}, ["libffmpeg.so", "libffmpeg.so"])]:
+            with self.subTest(names=names):
+                self.stage(deb_fixture(content_for=content, extra_names=names))
+                attempt = subprocess.run(cli, capture_output=True)
+                self.assertNotEqual(attempt.returncode, 0)
+                self.assertFalse(attempt.stdout)
+                self.assertNotIn(str(self.root).encode(), attempt.stderr)
+                self.assertNotIn(b"unreviewed-helper", attempt.stderr)
 
     def test_rejects_relabelled_tampered_or_incomplete_deb(self):
         self.deb.write_bytes(self.deb.read_bytes()[:-1])

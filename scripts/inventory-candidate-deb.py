@@ -1,6 +1,6 @@
 """Measure selected files inside a verified UniLens DEB, without extracting or running it.
 
-python3 scripts/inventory-candidate-deb.py VERIFIED_INDEX.json SMOKE_LINUX_DEB.json CANDIDATE.deb
+python3 scripts/inventory-candidate-deb.py [--native] VERIFIED_INDEX.json SMOKE_LINUX_DEB.json CANDIDATE.deb
 Use the trusted output of verify-candidate-evidence.py, not a document from the package.
 This consumes that provenance decision; it does not authenticate the input index itself.
 """
@@ -36,9 +36,10 @@ def small(file):
         return data
 
 
-def hashed(f, size):
-    h = hashlib.sha256()
-    left = size
+def hashed(f, size, head=b""):
+    h = hashlib.sha256(head)
+    left = size - len(head)
+    check(left >= 0)
     while left:
         part = f.read(min(left, 512 * 1024))
         check(part)
@@ -67,7 +68,25 @@ for family, license_name in (("source-sans-3", "sourcesans3"), ("source-serif-4"
         fixed["resources/app/fonts/" + family + "-" + subset + ".woff2"] = family + "-" + subset
 
 
-def payload(f, size):
+# Only fixed electron-builder platform basenames may be published. An unfamiliar direct
+# ELF or native suffix is a layout change requiring review, not a name to emit or skip.
+native_names = {"unilens", "chrome-sandbox", "chrome_crashpad_handler", "libEGL.so",
+                "libGLESv2.so", "libffmpeg.so", "libvk_swiftshader.so", "libvulkan.so.1"}
+
+
+def native_type(name, header):
+    if not (name in native_names or re.search(r"(?:\.so(?:\.[0-9]+)*|\.node)$", name) or header.startswith(b"\x7fELF")):
+        return None
+    # Header evidence only. ET_DYN is used by both PIE executables and shared objects.
+    check(name in native_names and len(header) == 64 and header[:7] == b"\x7fELF\x02\x01\x01"
+          and int.from_bytes(header[18:20], "little") == 62 and int.from_bytes(header[20:24], "little") == 1
+          and int.from_bytes(header[52:54], "little") == 64)
+    kind = int.from_bytes(header[16:18], "little")
+    check(kind in (2, 3))
+    return "ET_EXEC" if kind == 2 else "ET_DYN"
+
+
+def payload(f, size, native=None):
     # Debian 2.0 ar members, with a single xz data tarball. Refuse alternate layouts
     # rather than substitute the host's runtime or execute maintainer scripts.
     check(f.read(8) == b"!<arch>\n")
@@ -94,21 +113,35 @@ def payload(f, size):
             total += member.size
             check(i < 10000 and 0 <= member.size <= 512 * 1024**2 and total <= 1024**3)
             name = member.name.removeprefix("./")
+            if native is not None and name not in ("", "."):
+                check(all(part not in ("", ".", "..") for part in name.split("/")))
             if not name.startswith(prefix):
                 continue
             relative = name[len(prefix):]
             label = fixed.get(relative)
             if re.fullmatch(r"resources/app/assets/pdf\.worker\.min-[A-Za-z0-9_-]+\.mjs", relative):
                 label = "bundled-pdf-worker"
-            if label:
-                check(label not in out and member.isfile() and member.size > 0)
+            direct = native is not None and relative and "/" not in relative
+            if direct and not member.isfile():
+                check(relative not in native_names and not re.search(r"(?:\.so(?:\.[0-9]+)*|\.node)$", relative))
+            if label or (direct and member.isfile()):
+                check(member.isfile())
                 with contents.extractfile(member) as reader:  # byte stream, never filesystem extraction
-                    out[label] = {"component": label, "bytes": member.size, "sha256": hashed(reader, member.size)}
+                    head = reader.read(min(64, member.size)) if direct else b""
+                    kind = native_type(relative, head) if direct else None
+                    if kind or label:
+                        digest = hashed(reader, member.size, head)
+                    if kind:
+                        check(relative not in native)
+                        native[relative] = {"name": relative, "elfType": kind, "bytes": member.size, "sha256": digest}
+                    if label:
+                        check(label not in out and member.size > 0)
+                        out[label] = {"component": label, "bytes": member.size, "sha256": digest}
     check(set(out) == set(fixed.values()) | {"bundled-pdf-worker"})
     return [out[k] for k in sorted(out)]
 
 
-def inventory(index_path, smoke_path, deb_path):
+def inventory(index_path, smoke_path, deb_path, include_native=False):
     idx = json.loads(small(index_path)); raw = small(smoke_path)
     check(idx["repository"] == "peteVo/unilens" and re.fullmatch(r"[a-f0-9]{40}", idx["commit"])
           and re.fullmatch(r"[1-9][0-9]{0,17}", idx["runId"]) and type(idx["attempt"]) is int and idx["attempt"] == 1
@@ -127,20 +160,34 @@ def inventory(index_path, smoke_path, deb_path):
         before = os.fstat(f.fileno())
         check(type(row["bytes"]) is int and before.st_size == row["bytes"] and hashed(f, before.st_size) == row["sha256"])
         f.seek(0)
-        components = payload(f, before.st_size)
+        native = {} if include_native else None
+        components = payload(f, before.st_size, native)
         after = os.fstat(f.fileno())
         check((before.st_size, before.st_mtime_ns, before.st_ctime_ns) == (after.st_size, after.st_mtime_ns, after.st_ctime_ns))
-    return {"target": "linux-deb-x64", "runId": idx["runId"], "commit": idx["commit"], "version": idx["version"],
+    result = {"target": "linux-deb-x64", "runId": idx["runId"], "commit": idx["commit"], "version": idx["version"],
             "archiveSha256": idx["archiveSha256"], "debSha256": row["sha256"], "smokeSha256": row["reportSha256"],
             "runtimeReportedByInstalledSmoke": {"electron": smoke["electron"], "node": smoke["node"]},
             "measuredPackageFiles": components,
             "limits": "Selected DEB file bytes, not a release SBOM. No Chromium version, native-library or ASAR module inventory, license determination, Windows or AppImage coverage."}
 
+    if include_native:
+        check("unilens" in native)
+        result["nativePayload"] = {
+            "scope": "Regular files directly under opt/UniLens only; ELF64 little-endian x86-64 headers and whole-file hashes. ET_DYN includes PIE and shared objects.",
+            "files": [native[k] for k in sorted(native)],
+            "exclusions": "No nested/ASAR contents, host dependencies, linkage, licenses, signatures or proof of execution."}
+        result["limits"] = "Selected Linux DEB only; not a release SBOM, license determination, or cross-platform inventory."
+    return result
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        sys.exit("Usage: inventory-candidate-deb.py VERIFIED_INDEX.json SMOKE_LINUX_DEB.json CANDIDATE.deb")
+    args = sys.argv[1:]
+    include_native = args[:1] == ["--native"]
+    if include_native:
+        args = args[1:]
+    if len(args) != 3:
+        sys.exit("Usage: inventory-candidate-deb.py [--native] VERIFIED_INDEX.json SMOKE_LINUX_DEB.json CANDIDATE.deb")
     try:
-        print(json.dumps(inventory(*sys.argv[1:]), indent=2))
+        print(json.dumps(inventory(*args, include_native=include_native), indent=2))
     except Exception:
         sys.exit("Packaged component inventory rejected: check verified index, smoke report, DEB pins and package layout.")
