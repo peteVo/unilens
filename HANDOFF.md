@@ -56,6 +56,10 @@ Settings → Paired devices lists and revokes devices even while sync is off, an
 
 At `ba14416`, the checkout was clean and matched the fetched upstream. See [the audit and downstream backlog](docs/ROADMAP_AUDIT.md#december-9-milestone-re-audit). [Snapshot CI](https://github.com/peteVo/unilens/actions/runs/48319579817) passed both platforms. [Pairing commit CI](https://github.com/peteVo/unilens/actions/runs/48319982354) failed the same four existing Settings scenarios on both platforms; each run had 49 passing and four failing browser checks. Recover Settings and reverify the exact commit before continuing M32 phone work. M36–M38 are planned, not started; they do not dilute the M32–M35 acceptance gates.
 
+## M32 Settings repair (2026-12-09)
+
+The graphical Settings crash was reproduced in Chromium before a fix. The panel now validates device replies, confines unavailable-data feedback to the panel, refuses pairing when setup data is invalid, and reads the server's actual revoke response. On omarchy strict TypeScript/Vite, diff checks and all 11 targeted language, reminders, restore and pairing Chromium tests passed. Exact Windows and Ubuntu CI is the next D016 gate; independently verify the synthetic setup-to-workspace connector journey (D008). Network exposure stays unchanged.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
@@ -69,7 +73,7 @@ At `ba14416`, the checkout was clean and matched the fetched upstream. See [the 
 | M29 | Passed (`5ba4f5e`, `6fe8877`, `2a54e98`): D001–D005, D007, D014, D015 closed; green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates, `6212ff4`, `f58cd58`): 4-target Linux/Windows candidates, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified |
 | M31 | Passed (GUI/diagnostics/mocked self-test, `f9ffeb5`): green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392); live Ollama eval deferred to M34 |
-| M32 | Active — fix Settings regression (D016), then integrated connector verification and private phone client/transport (D008–D009) |
+| M32 | Active — verify Settings repair in CI (D016), then integrated connector verification and private phone client/transport (D008–D009) |
 | M33–M35 | Trusted updates/recovery, usability/AI/security evidence, integrated functional acceptance and truthful user documentation |
 | M36–M38 | Post-acceptance backlog; no new publication authority |
 

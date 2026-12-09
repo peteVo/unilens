@@ -31,7 +31,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 | M29 | Passed — D001–D005, D007, D014, D015 closed (`5ba4f5e`, `6fe8877`, `2a54e98`); green on Windows & Ubuntu CI ([Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825)) |
 | M30 | Passed (unsigned CI candidates) — 4-target Linux/Windows packages, `SHA256SUMS`, `desktop-candidate.json`, and packaged smoke verified (`6212ff4`, `f58cd58`, [Desktop candidates #47831864356](https://github.com/peteVo/unilens/actions/runs/47831864356)) |
 | M31 | Passed (GUI/diagnostics/mocked self-test) — `DesktopDiagnostics`, tray sync, `APPIMAGE` relaunch, RAM/disk recommendations & `Test local AI` (`f9ffeb5`, [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528), [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392)); real Ollama eval deferred to M34 |
-| M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; Settings regression D016, integrated connector tests, phone view and private transport remain open |
+| M32 | In progress — calendar/Moodle import and setup, device change/snapshot paging and pairing controls implemented; locally verified D016 fix awaiting hosted CI, integrated connector tests, phone view and private transport remain open |
 | M33 | Pending — trusted updates, migration and recovery |
 | M34 | Pending — usability, real AI evaluation, security and performance |
 | M35 | Pending — integrated functional acceptance and accurate user documentation |
@@ -500,3 +500,10 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Added gated graphical pairing, one-time token display/copy, expiration/scope controls, and independent revocation while sync is off. No network exposure changed.
 - Omarchy: `pnpm build`, `pnpm test` (220 passed, 1 skipped) and Chromium `tests/e2e/private-devices.spec.ts` (2 passed). Browser requests and tokens were synthetic. Earlier change-paging commit `cf10edf` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48318881917), including browser regression and isolated registration/recovery.
 - Next: a same-origin phone view using a session-only credential in memory and scoped read-only snapshot/change API; add synthetic client coverage and keep private transport off until the boundary is verified.
+
+
+### 2026-12-09 — milestone re-audit and M32 Settings repair
+
+- Compared current source, test entry points and pinned verification with M0–M35 in [the milestone audit](docs/ROADMAP_AUDIT.md#december-9-milestone-re-audit); added measurable post-acceptance M36–M38 without moving the release gates.
+- [Checks #120](https://github.com/peteVo/unilens/actions/runs/48319982354) failed four Settings scenarios on both runners. Reproduced the crash on the built UI; validated pair/list/profile/revoke responses, fixed the revoke payload handling, and added two failure/retry cases. Strict TypeScript, Vite and targeted Chromium passed (11/11); confirm the exact hosted run before marking D016 closed.
+- Continue D008 via the actual UI and native storage with synthetic upstream fixtures only; no live service or new listener exposure.
