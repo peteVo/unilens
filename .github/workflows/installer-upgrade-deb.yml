@@ -169,6 +169,7 @@ jobs:
             rc=$?
             printf '%s: display or harness exit %s; report bytes: %s\n' 'seed-a' "$rc" "$(wc -c < "$REHEARSAL/seed.json")" >&2
             jq -ce 'if type=="object" then {phase,version,result,checkpoint} else {reportType:type} end' "$REHEARSAL/seed.json" 2>/dev/null || true
+            grep -Eo '^Installed-profile rehearsal did not pass: [A-Za-z -]{1,65}[.]' "$REHEARSAL/seed.json" >&2 || true
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/seed.json"
@@ -200,6 +201,7 @@ jobs:
             rc=$?
             printf '%s: display or harness exit %s; report bytes: %s\n' 'verify-b' "$rc" "$(wc -c < "$REHEARSAL/verified.json")" >&2
             jq -ce 'if type=="object" then {phase,version,result,checkpoint} else {reportType:type} end' "$REHEARSAL/verified.json" 2>/dev/null || true
+            grep -Eo '^Installed-profile rehearsal did not pass: [A-Za-z -]{1,65}[.]' "$REHEARSAL/verified.json" >&2 || true
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/verified.json"
@@ -238,6 +240,7 @@ jobs:
             rc=$?
             printf '%s: display or harness exit %s; report bytes: %s\n' 'restore-a' "$rc" "$(wc -c < "$REHEARSAL/restored.json")" >&2
             jq -ce 'if type=="object" then {phase,version,result,checkpoint} else {reportType:type} end' "$REHEARSAL/restored.json" 2>/dev/null || true
+            grep -Eo '^Installed-profile rehearsal did not pass: [A-Za-z -]{1,65}[.]' "$REHEARSAL/restored.json" >&2 || true
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/restored.json"

@@ -311,19 +311,34 @@ async function run(args) {
     assert(uuid.test(courseId));
     if (!seed) assert.equal(courseId, before.courseId);
     if (managedPdf) {
-      stage = "managed PDF rendering and original bytes";
+      // Match the established installed smoke: reload after the new course is
+      // committed so Library resolves a fresh persisted account/course snapshot.
+      stage = "reloading seeded account for PDF";
+      if (seed) {
+        await page.reload();
+        await expect(personal).toBeVisible();
+      }
+      stage = "opening installed Library for PDF";
       await navigate("Library");
       if (seed) {
+        stage = "checking pinned PDF fixture";
         const fixture = await checkpointBytes(pdfFixture.source, pdfFixture.bytes);
         assert.equal(createHash("sha256").update(fixture).digest("hex"), pdfFixture.sha256);
+        stage = "opening exact PDF import control";
         await page.getByText("Import PDF", { exact: true }).click();
+        stage = "selecting pinned PDF file in Library";
         await page.getByLabel("PDF file · up to 10 MB and 200 pages").setInputFiles(pdfFixture.source);
+        stage = "submitting PDF to synthetic course";
         await page.getByRole("button", { name: "Save PDF", exact: true }).click();
+        stage = "waiting for managed PDF text result";
         await expect(page.getByText("PDF text indexing finished.", { exact: true })).toBeVisible({ timeout: 20000 });
       } else {
+        stage = "choosing the retained managed PDF";
         await page.getByRole("button", { name: /blank-page\.pdf/ }).click();
       }
+      stage = "rendering retained managed PDF first page";
       await expect(page.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20000 });
+      stage = "checking installed managed PDF bytes and identity";
       const observed = await page.evaluate(async ({courseId, maxBytes}) => {
         const listing = await fetch("/api/library?course_id=" + encodeURIComponent(courseId), {cache:"no-store"});
         if (!listing.ok) throw Error("No fixture library");
