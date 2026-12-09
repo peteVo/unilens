@@ -3,7 +3,7 @@ import { demo } from "../../apps/web/src/demo";
 
 const device = { id: "fixture-device", device_name: "Test phone", scope: "read_only",
   expires_at: "2099-12-09T12:00:00Z", revoked_at: null, active: true };
-const token = "uld_synthetic_pairing_token_for_browser_tests_only";
+const token = `uld_${"0".repeat(64)}`;
 
 async function openDevices(page: Page) {
   await page.route("**/api/me", (route) => route.fulfill({ json: { email: "device@example.test" } }));
@@ -17,7 +17,7 @@ test("device pairing is off by default and existing device access can still be r
   await page.route("**/api/devices/profile", (route) => route.fulfill({ json: { enabled: false } }));
   await page.route("**/api/devices", (route) => route.fulfill({ json: { devices: [device] } }));
   await page.route("**/api/devices/fixture-device/revoke", (route) => route.fulfill({
-    json: { ...device, active: false, revoked_at: "2026-12-09T12:10:00Z" },
+    json: { device: { ...device, active: false, revoked_at: "2026-12-09T12:10:00Z" } },
   }));
   const panel = await openDevices(page);
   await expect(panel.getByText("Private device sync is off in this workspace.", { exact: false })).toBeVisible();
@@ -48,4 +48,48 @@ test("pairing shows a one-time read-only token without writing it into browser s
   await page.getByRole("navigation").getByRole("button", { name: "Settings", exact: true }).click();
   await expect(panel.getByText("Test phone", { exact: true })).toBeVisible();
   await expect(panel.getByLabel("Pairing token", { exact: true })).toHaveCount(0);
+});
+
+test("an invalid device reply cannot enable pairing or break unrelated Settings; retry recovers", async ({ page }) => {
+  let profile: unknown = { enabled: true };
+  let list: unknown = { courses: [] }; // A non-device response, like the wider Settings fixtures.
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  await page.route("**/api/devices/profile", (route) => route.fulfill({ json: profile }));
+  await page.route("**/api/devices", (route) => route.fulfill({ json: list }));
+  const panel = await openDevices(page);
+  const retry = panel.getByRole("button", { name: "Retry" });
+  const create = panel.getByRole("button", { name: "Create pairing token" });
+  await expect(retry).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Language", exact: true })).toBeVisible();
+
+  // An invalid timestamp would otherwise throw during rendering, taking Settings down.
+  list = { devices: [{ ...device, expires_at: "not a timestamp" }] };
+  await retry.click();
+  await expect(retry).toBeVisible();
+  await expect(create).toHaveCount(0);
+
+  profile = { enabled: "true" };
+  list = { devices: [] };
+  await retry.click();
+  await expect(retry).toBeVisible();
+  await expect(create).toHaveCount(0);
+
+  profile = { enabled: true };
+  await retry.click();
+  await expect(create).toBeVisible();
+  expect(crashes).toEqual([]);
+});
+
+test("a malformed pairing result is not shown as an issued token", async ({ page }) => {
+  await page.route("**/api/devices/profile", (route) => route.fulfill({ json: { enabled: true } }));
+  await page.route("**/api/devices", (route) => route.fulfill({ json: { devices: [] } }));
+  await page.route("**/api/devices/pair", (route) => route.fulfill({ json: { token } }));
+  const panel = await openDevices(page);
+  await panel.getByLabel("Device name").fill(device.device_name);
+  await panel.getByRole("button", { name: "Create pairing token" }).click();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(panel.getByLabel("Pairing token", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Language", exact: true })).toBeVisible();
 });

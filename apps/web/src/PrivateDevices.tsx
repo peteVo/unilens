@@ -1,14 +1,22 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { z } from "zod";
 import { useLocale, useText } from "./text";
 
-type Device = {
-  id: string;
-  device_name: string;
-  expires_at: string;
-  scope: "read_only" | "sync_readonly_alerts";
-  revoked_at: string | null;
-  active: boolean;
-};
+// Type parameters on api() do not validate JSON received over the wire.
+const timestamp = z.string().refine((value) => Number.isFinite(Date.parse(value)));
+const deviceSchema = z.object({
+  id: z.string().min(1),
+  device_name: z.string().min(1),
+  expires_at: timestamp,
+  scope: z.enum(["read_only", "sync_readonly_alerts"]),
+  revoked_at: timestamp.nullable(),
+  active: z.boolean(),
+});
+type Device = z.infer<typeof deviceSchema>;
+const profileReply = z.object({ enabled: z.boolean() });
+const listReply = z.object({ devices: z.array(deviceSchema) });
+const revokeReply = z.object({ device: deviceSchema });
+const pairReply = z.object({ device: deviceSchema, token: z.string().regex(/^uld_[0-9a-f]{64}$/) });
 type DevicesApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
 export function PrivateDevices({ api }: { api: DevicesApi }) {
@@ -27,13 +35,21 @@ export function PrivateDevices({ api }: { api: DevicesApi }) {
   useEffect(() => {
     let current = true;
     void Promise.all([
-      api<{ enabled: boolean }>("/devices/profile"),
-      api<{ devices: Device[] }>("/devices"),
+      api<unknown>("/devices/profile"),
+      api<unknown>("/devices"),
     ]).then(([profile, list]) => {
       if (!current) return;
-      setEnabled(profile.enabled === true);
-      setDevices(list.devices);
-    }).catch(() => { if (current) setLoadError(true); });
+      const { enabled } = profileReply.parse(profile);
+      const { devices } = listReply.parse(list);
+      setDevices(devices);
+      setEnabled(enabled);
+    }).catch(() => {
+      if (!current) return;
+      setDevices([]);
+      setEnabled(null);
+      setIssued(null);
+      setLoadError(true);
+    });
     return () => { current = false; };
   }, [api, retry]);
 
@@ -52,11 +68,11 @@ export function PrivateDevices({ api }: { api: DevicesApi }) {
     const form = event.currentTarget;
     const input = new FormData(form);
     void run(async () => {
-      const result = await api<{ device: Device; token: string }>("/devices/pair", "POST", {
+      const result = pairReply.parse(await api<unknown>("/devices/pair", "POST", {
         device_name: input.get("device"),
         scope: input.get("scope"),
         ttl_days: Number(input.get("days")),
-      });
+      }));
       setDevices((old) => [result.device, ...old]);
       setIssued({ deviceId: result.device.id, token: result.token });
       form.reset();
@@ -68,12 +84,14 @@ export function PrivateDevices({ api }: { api: DevicesApi }) {
       <h2 id="private-devices-heading">{tx("Paired devices")}</h2>
       <p>{tx("Paired devices have read-only workspace access. Adding a device does not turn on private networking.")}</p>
       {loadError ? (
-        <p role="alert">{tx("Could not load paired devices.")}{" "}
+        <div>
+          {/* This optional panel loads in the background. Do not interrupt other Settings actions. */}
+          <p role="status">{tx("Could not load paired devices.")}</p>
           <button type="button" className="secondary" onClick={() => {
             setLoadError(false);
             setRetry((old) => old + 1);
           }}>{tx("Retry")}</button>
-        </p>
+        </div>
       ) : enabled === null ? <p role="status">{tx("Loading view…")}</p>
         : !enabled ? <p>{tx("Private device sync is off in this workspace. You can still revoke previously paired devices.")}</p>
         : !issued && (
@@ -124,7 +142,11 @@ export function PrivateDevices({ api }: { api: DevicesApi }) {
             {device.active && <button type="button" className="text-button danger" disabled={pending} onClick={() => {
               if (!window.confirm(tx("Revoke access for this device?"))) return;
               void run(async () => {
-                const result = await api<Device>(`/devices/${encodeURIComponent(device.id)}/revoke`, "POST");
+                const { device: result } = revokeReply.parse(
+                  await api<unknown>(`/devices/${encodeURIComponent(device.id)}/revoke`, "POST"),
+                );
+                if (result.id !== device.id || result.active || !result.revoked_at)
+                  throw new Error("Unconfirmed device revocation");
                 setDevices((old) => old.map((entry) => entry.id === result.id ? result : entry));
                 setIssued((old) => old?.deviceId === result.id ? null : old);
               });
