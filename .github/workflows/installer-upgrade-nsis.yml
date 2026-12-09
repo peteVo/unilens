@@ -191,7 +191,9 @@ jobs:
               $argv = @('tests/manual/rehearse-installed-profile.mjs', '--disposable-guest', $phase, $exe)
               if ($id) { $argv += $id }
               Write-Host "Starting the disposable app observation: $phase."
-              $settings = [Diagnostics.ProcessStartInfo]::new((Get-Command node.exe -CommandType Application).Source)
+              $nodeCmd = Get-Command node.exe -CommandType Application | Select-Object -First 1
+              if (!$nodeCmd -or !(Test-Path -LiteralPath $nodeCmd.Source -PathType Leaf)) { throw 'No exact Node executable found' }
+              $settings = [Diagnostics.ProcessStartInfo]::new($nodeCmd.Source)
               $settings.UseShellExecute = $false
               $settings.RedirectStandardOutput = $true
               $settings.RedirectStandardError = $true
