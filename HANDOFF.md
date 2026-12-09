@@ -166,7 +166,7 @@ An offline CLI now rejects same-version candidates and verifies two independent 
 
 ## M33 same-profile installer rehearsal harness (2026-12-09)
 
-Added separate application-observation phases to seed a disposable profile on A and verify persistence and exact installed app version on B. Syntax and invalid-input refusal passed on omarchy, without launching an app. The [fixture B build](https://github.com/peteVo/unilens/actions/runs/48372340796) passed on both runners with no publication or install; Linux 0.2.1 archive/package/control were independently checked. See [fixture evidence](docs/INSTALLER_UPDATE_ACCEPTANCE.md#build-only-021-fixture-b). Actual OS upgrade and data recovery remain unverified.
+Added separate application-observation phases to seed a disposable profile on A and verify persistence and exact installed app version on B. Syntax and invalid-input refusal passed on omarchy, without launching an app. The [fixture B build](https://github.com/peteVo/unilens/actions/runs/48372340796) passed on both runners with no publication or install; Linux 0.2.1 archive/package/control were independently checked. See [fixture evidence](docs/INSTALLER_UPDATE_ACCEPTANCE.md#build-only-021-fixture-b). The [Ubuntu 24.04 hosted rehearsal](https://github.com/peteVo/unilens/actions/runs/48377682529) passed an actual A→B package upgrade on one synthetic course, A package return, and separate fresh A profile recovery with the B data untouched. Windows, actual device tests, managed PDFs in the installer rehearsal and production signing remain open.
 
 ## Progress and next sequence
 
