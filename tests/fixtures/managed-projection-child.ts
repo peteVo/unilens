@@ -2,7 +2,7 @@
 import { lstatSync, readFileSync, realpathSync, writeSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { libraryText } from "../../apps/api/library-text";
@@ -23,7 +23,7 @@ async function interruptible() {
   const [stage,nonce]=process.argv.slice(2), root=realpathSync(".");
   // No path argument, existing user profile, arbitrary SQL, or process selector.
   if (process.argv.length!==4 || !["in-statement","after-commit"].includes(stage) || !/^[a-f0-9]{32}$/.test(nonce) ||
-      path.dirname(root)!==realpathSync(os.tmpdir()) || !/^unilens-index-crash-[A-Za-z0-9_-]{6}$/.test(path.basename(root)))
+      path.relative(path.dirname(root),realpathSync(os.tmpdir()))!=="" || !/^unilens-index-crash-[A-Za-z0-9_-]{6}$/.test(path.basename(root)))
     throw Error("Not a synthetic interruption fixture");
   for (const n of ["fixture-owner","fixture.sqlite"]) {
     const s=lstatSync(n);
@@ -50,6 +50,6 @@ async function interruptible() {
   } finally {db.close();}
 }
 
-if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+if(process.argv[1] && path.relative(fileURLToPath(import.meta.url),process.argv[1])==="") {
   interruptible().catch(()=>{process.exitCode=82;});
 }

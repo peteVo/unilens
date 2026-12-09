@@ -32,8 +32,12 @@ async function interruptOwnedChild(root:string, stage:Stage, nonce:string) {
         else if(!(stage+"\n").startsWith(seen)){invalid=true;stop();}
       });
       child.once("close",(code,signal)=>{
-        if(!invalid && requested && child.killed && (signal==="SIGKILL" || (process.platform==="win32" && code===1)))resolve();
-        else reject(Error("Synthetic child did not stop at the requested checkpoint"));
+        // libuv can expose a Win32 termination as a nonzero exit code instead of a POSIX signal.
+        // 81/82 are the fixture's own timeout/error codes, never successful interruption.
+        const terminated = signal==="SIGKILL" ||
+          (process.platform==="win32" && code!==null && code!==0 && code!==81 && code!==82);
+        if (!invalid && requested && child.killed && terminated) resolve();
+        else reject(Error(`Synthetic checkpoint was not interrupted (marker=${requested}, stopped=${child.killed}, invalid=${invalid}, code=${code}, signal=${signal})`));
       });
     });
   } finally {clearTimeout(timer);}
