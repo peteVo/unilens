@@ -2,9 +2,13 @@
 // node tests/manual/rehearse-installed-profile.mjs --disposable-guest seed-a ABSOLUTE_INSTALLED_EXE
 // After the operator's separate upgrade, use the same OS account and temporary directory:
 // node tests/manual/rehearse-installed-profile.mjs --disposable-guest verify-b ABSOLUTE_INSTALLED_EXE RUN_ID
+// Recovery variant: append --with-recovery to BOTH commands. Then, only after A is reinstalled:
+// node tests/manual/rehearse-installed-profile.mjs --disposable-guest restore-a ABSOLUTE_INSTALLED_EXE RUN_ID
+// Never upload the synthetic profile, checkpoints or secrets. Only the small JSON results are evidence.
 // Never supply a profile path. Discard the guest afterwards; no recursive cleanup or installer runs here.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { lstat, mkdir, open, readdir, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -49,10 +53,71 @@ async function readLedger(file) {
   } finally { await handle.close(); }
 }
 
+// These tiny, course-only synthetic backups have no managed files. Keep the two full
+// native backups outside the mutable profile, and never print file paths or secret hashes.
+const limits = { "manifest.json": 65536, "secrets.json": 8192, "workspace.sqlite": 32 * 1024 * 1024 };
+async function checkpointBytes(file, limit) {
+  const stat = await lstat(file);
+  assert(stat.isFile() && stat.nlink === 1 && stat.size > 0 && stat.size <= limit);
+  const handle = await open(file, "r");
+  try {
+    const bytes = Buffer.alloc(stat.size + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const n = (await handle.read(bytes, used, bytes.length - used, used)).bytesRead;
+      if (!n) break;
+      used += n;
+    }
+    assert.equal(used, stat.size);
+    return bytes.subarray(0, used);
+  } finally { await handle.close(); }
+}
+
+export async function inspectCheckpoint(directory, email, expectedCourses) {
+  await directoryId(directory);
+  assert.deepEqual((await readdir(directory)).sort(), Object.keys(limits).sort());
+  const fingerprints = {};
+  let manifest;
+  for (const [name, limit] of Object.entries(limits)) {
+    const bytes = await checkpointBytes(path.join(directory, name), limit);
+    fingerprints[name] = createHash("sha256").update(bytes).digest("hex");
+    if (name === "manifest.json") manifest = JSON.parse(bytes.toString("utf8"));
+  }
+  assert.equal(manifest.sha256, fingerprints["workspace.sqlite"]);
+  assert(!manifest.managed_files);
+  // Inspect only the bounded retained backup, never the active A/B profile database.
+  const { DatabaseSync } = await import("node:sqlite");
+  const check = new DatabaseSync(":memory:");
+  try {
+    const uri = pathToFileURL(path.join(directory, "workspace.sqlite"));
+    uri.search = "?mode=ro&immutable=1";
+    check.prepare("ATTACH DATABASE ? AS held").run(uri.href);
+    const users = check.prepare("SELECT email FROM held.users LIMIT 2").all();
+    assert.deepEqual(users.map(u => u.email), [email]);
+    const courses = check.prepare("SELECT c.id,c.name,u.email FROM held.courses c LEFT JOIN held.users u ON u.id=c.user_id ORDER BY c.id LIMIT 3").all();
+    assert.deepEqual(courses.map(c => [c.id, c.name, c.email]),
+      expectedCourses.map(c => [c.id, c.name, email]).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
+  } finally { check.close(); }
+  return fingerprints;
+}
+
+export async function holdCheckpoint(profile, iso, destination, email, courses) {
+  assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso));
+  const backups = path.join(profile, "backups"), source = path.join(backups, iso.replaceAll(":", "-"));
+  await directoryId(backups); await directoryId(source);
+  await mkdir(destination, { mode: 0o700 });
+  for (const [name, limit] of Object.entries(limits))
+    await writeFile(path.join(destination, name), await checkpointBytes(path.join(source, name), limit), { flag: "wx", mode: 0o600 });
+  return inspectCheckpoint(destination, email, courses);
+}
+
 async function run(args) {
+  const recovery = args.at(-1) === "--with-recovery";
+  if (recovery) args = args.slice(0, -1);
   const [consent, phase, exe, priorId] = args;
+  const restore = phase === "restore-a";
   const seed = phase === "seed-a";
-  assert(consent === "--disposable-guest" && (seed ? args.length === 3 : phase === "verify-b" && args.length === 4 && uuid.test(priorId)));
+  assert(consent === "--disposable-guest" && (seed ? args.length === 3 : (phase === "verify-b" || (restore && !recovery)) && args.length === 4 && uuid.test(priorId)));
   assert(["linux", "win32"].includes(process.platform) && process.arch === "x64");
   assert(!process.getuid || process.getuid() !== 0);
   assert(!process.env.DEBUG && !process.env.PWDEBUG && !process.env.NODE_OPTIONS &&
@@ -70,23 +135,37 @@ async function run(args) {
   }
   stage = "owned fixture and seed-evidence checks";
   const ownership = { format, runId, root: await directoryId(root), profile: await directoryId(profile) };
-  let before;
+  const checkpointA = path.join(root, "checkpoint-a"), checkpointB = path.join(root, "checkpoint-b");
+  const bLedger = path.join(root, "b-evidence.json");
+  const email = `fixture-${runId}@example.test`, course = `Installer rehearsal ${runId}`, bCourse = `B-only rehearsal ${runId}`;
+  let before, after;
   if (!seed) {
     before = await readLedger(ledger);
     assert.deepEqual(before.ownership, ownership);
     assert(before.version === "0.2.0" && uuid.test(before.courseId));
-    await checkTree(profile);
+    if (restore || recovery) {
+      assert.deepEqual(await inspectCheckpoint(checkpointA, email, [{ id: before.courseId, name: course }]), before.backup);
+    }
+    if (restore) {
+      after = await readLedger(bLedger);
+      assert.deepEqual(after.ownership, ownership);
+      assert(after.version === "0.2.1" && after.courseId === before.courseId && uuid.test(after.bOnlyCourseId) && after.bOnlyCourseId !== before.courseId);
+      assert.deepEqual(await inspectCheckpoint(checkpointB, email, [
+        { id: before.courseId, name: course }, { id: after.bOnlyCourseId, name: bCourse },
+      ]), after.backup);
+    } else await checkTree(profile);
     // Single attempt. A failed/interrupted B run is not silently retried on mutated data.
-    await writeFile(path.join(root, "verify-started"), format, { flag: "wx", mode: 0o600 });
+    await writeFile(path.join(root, restore ? "restore-started" : "verify-started"), format, { flag: "wx", mode: 0o600 });
   }
 
   const { _electron: electron, expect } = await import("@playwright/test");
-  const email = `fixture-${runId}@example.test`, course = `Installer rehearsal ${runId}`;
-  const version = seed ? "0.2.0" : "0.2.1";
+  const activeProfile = restore ? path.join(root, "fresh-recovered-a") : profile;
+  if (restore) await mkdir(activeProfile, { mode: 0o700 }); // Refuse to reuse any previous recovery destination.
+  const version = seed || restore ? "0.2.0" : "0.2.1";
   stage = "installed app startup and isolation checks";
-  const app = await electron.launch({ executablePath: exe, args: [`--user-data-dir=${profile}`], chromiumSandbox: true, timeout: 20000 });
-  let courseId;
-  try {
+  const launch = () => electron.launch({ executablePath: exe, args: [`--user-data-dir=${activeProfile}`], chromiumSandbox: true, timeout: 20000 });
+  let app = await launch();
+  async function checkedPage() {
     const info = await app.evaluate(({ app }) => ({
       name: app.getName(), version: app.getVersion(), packaged: app.isPackaged,
       profile: app.getPath("userData"), noSandbox: app.commandLine.hasSwitch("no-sandbox"),
@@ -95,7 +174,7 @@ async function run(args) {
     assert.equal(info.packaged, true);
     assert.equal(info.version, version);
     assert.equal(info.noSandbox, false);
-    assert.equal(path.relative(profile, info.profile), "");
+    assert.equal(path.relative(activeProfile, info.profile), "");
     const page = await app.firstWindow({ timeout: 20000 });
     await page.waitForURL(url => /^http:\/\/127\.0\.0\.1:[1-9]\d*$/.test(url.origin), { timeout: 10000 });
     const win = await app.browserWindow(page);
@@ -105,6 +184,20 @@ async function run(args) {
     });
     assert.deepEqual(prefs, { sandbox: true, contextIsolation: true, nodeIntegration: false });
     page.setDefaultTimeout(10000);
+    return page;
+  }
+  let courseId, bOnlyCourseId, backupTime;
+  try {
+    let page = await checkedPage();
+    if (restore) {
+      stage = "importing retained A recovery point into a fresh A profile";
+      await app.evaluate(({ dialog }, selected) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] }); }, checkpointA);
+      await page.locator("section[aria-labelledby=desktop-setup-title]").getByRole("combobox").selectOption("en");
+      await page.getByRole("button", { name: "Choose backup folder", exact: true }).click();
+      await expect(page.getByText("Backup verified. Restart UniLens to open your imported workspace.", { exact: true })).toBeVisible({ timeout: 20000 });
+      await app.close(); app = undefined;
+      app = await launch(); page = await checkedPage();
+    }
     async function credentials() {
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Password · at least 12 characters").fill("disposable-rehearsal-fixture-only");
@@ -128,33 +221,75 @@ async function run(args) {
       } else assert.equal(session, 200);
     }
     await expect(personal).toBeVisible();
-    const toggle = page.getByRole("button", { name: "Open navigation" });
-    if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
-    await page.getByRole("navigation").getByRole("button", { name: "My courses", exact: true }).click();
-    if (seed) {
+    async function navigate(label) {
+      const toggle = page.getByRole("button", { name: "Open navigation" });
+      if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+      await page.getByRole("navigation").getByRole("button", { name: label, exact: true }).click();
+    }
+    await navigate("My courses");
+    async function addCourse(name) {
       await page.getByRole("button", { name: "Add course", exact: true }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByLabel("Course name", { exact: true }).fill(course);
+      await dialog.getByLabel("Course name", { exact: true }).fill(name);
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
     }
+    if (seed) await addCourse(course);
     await expect(page.getByRole("heading", { name: course, exact: true })).toBeVisible();
-    const data = await page.evaluate(async () => {
+    const snapshot = () => page.evaluate(async () => {
       const [me, snapshot] = await Promise.all([fetch("/api/me"), fetch("/api/data")]);
       if (!me.ok || !snapshot.ok) throw Error("Local identity unavailable");
       return { email: (await me.json()).email, courses: (await snapshot.json()).courses.map(c => ({ id: c.id, name: c.name })) };
     });
+    const data = await snapshot();
     assert.equal(data.email, email);
     assert.equal(data.courses.length, 1);
     assert.equal(data.courses[0].name, course);
     courseId = data.courses[0].id;
     assert(uuid.test(courseId));
     if (!seed) assert.equal(courseId, before.courseId);
-  } finally { await app.close(); }
-  stage = "persisting synthetic seed evidence";
-  if (seed) await writeFile(ledger, JSON.stringify({ ownership, version, courseId }), { flag: "wx", mode: 0o600 });
-  return { phase, version, runId, courseId, result: seed ? "synthetic-profile-seeded" : "same-synthetic-course-visible",
-    scope: "Packaged app/profile observation only; OS package inventory, backup recovery and rollback not verified." };
+    if (recovery && !seed) {
+      await addCourse(bCourse);
+      await expect(page.getByRole("heading", { name: bCourse, exact: true })).toBeVisible();
+      const next = await snapshot();
+      assert.equal(next.email, email);
+      assert.equal(next.courses.length, 2);
+      assert.equal(next.courses.find(c => c.name === course)?.id, courseId);
+      bOnlyCourseId = next.courses.find(c => c.name === bCourse)?.id;
+      assert(uuid.test(bOnlyCourseId) && bOnlyCourseId !== courseId);
+    }
+    if (restore) {
+      await expect(page.getByRole("heading", { name: bCourse, exact: true })).toHaveCount(0);
+    }
+    if (recovery) {
+      stage = "creating full synthetic recovery point in the packaged app";
+      await navigate("Settings");
+      await page.getByRole("button", { name: "Back up now", exact: true }).click();
+      await expect(page.getByText("Local backup verified.", { exact: true })).toBeVisible({ timeout: 20000 });
+      backupTime = await page.evaluate(async () => {
+        const status = await (await fetch("/local-status")).json();
+        if (!status.desktop || status.backup_failed) throw Error("No verified desktop recovery point");
+        return status.last_backup;
+      });
+    }
+  } finally { await app?.close(); }
+  stage = "retaining and verifying fixture recovery evidence";
+  const courses = [{ name: course, id: courseId }];
+  if (bOnlyCourseId) courses.push({ name: bCourse, id: bOnlyCourseId });
+  const backup = recovery ? await holdCheckpoint(profile, backupTime, seed ? checkpointA : checkpointB, email, courses) : undefined;
+  if (seed || recovery) await writeFile(seed ? ledger : bLedger, JSON.stringify({ ownership, version, courseId, bOnlyCourseId, backup }), { flag: "wx", mode: 0o600 });
+  if (restore) {
+    // Re-check the retained evidence after GUI recovery; never open A on the B profile.
+    assert.deepEqual(await inspectCheckpoint(checkpointA, email, courses), before.backup);
+    assert.deepEqual(await inspectCheckpoint(checkpointB, email, [...courses, { id: after.bOnlyCourseId, name: bCourse }]), after.backup);
+  }
+  return { phase, version, runId, courseId,
+    result: seed ? "synthetic-profile-seeded" : restore ? "a-checkpoint-restored-on-fresh-profile" : "same-synthetic-course-visible",
+    ...(recovery ? { checkpoint: seed ? "a-only" : "a-plus-b", bOnlyCourseId } : {}),
+    ...(restore ? { bOnlyCourseId: after.bOnlyCourseId, bOnlyAbsent: true, retainedCheckpointsUnchanged: true } : {}),
+    scope: "Synthetic packaged app/profile observation; not OS inventory, whole-profile rollback or real-user recovery." };
 }
 
-try { console.log(JSON.stringify(await run(process.argv.slice(2)))); }
-catch { console.error("Installed-profile rehearsal did not pass: " + stage + ". No profile cleanup was performed."); process.exitCode = 1; }
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try { console.log(JSON.stringify(await run(process.argv.slice(2)))); }
+  catch { console.error("Installed-profile rehearsal did not pass: " + stage + ". No profile cleanup was performed."); process.exitCode = 1; }
+}
