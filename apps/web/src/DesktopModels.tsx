@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DesktopModelStatus, DesktopModelTransfer } from "../../desktop/local-models";
 import type { DesktopProfile } from "./DesktopSetup";
 import { useLocale, useText } from "./text";
@@ -17,13 +17,16 @@ export function DesktopModels({ profile, onProfile }: {
   const [notice, setNotice] = useState("");
   const [testOutput, setTestOutput] = useState<{ latencyMs: number; sample: string } | null>(null);
   const transferStatus = transfer?.status;
+  const readVersion = useRef(0);
   useEffect(() => {
     if (!bridge) return;
-    let active = true;
+    const version = ++readVersion.current;
     void bridge.modelStatus().then((current) => {
-      if (active) setInventory(current);
-    }).catch(() => undefined);
-    return () => { active = false; };
+      if (version === readVersion.current) setInventory(current);
+    }).catch(() => {
+      if (version === readVersion.current) setNotice("Local model status is unavailable.");
+    });
+    return () => { readVersion.current++; };
   }, [bridge]);
   useEffect(() => {
     if (!bridge) return;
@@ -48,14 +51,19 @@ export function DesktopModels({ profile, onProfile }: {
   if (!bridge) return null;
 
   const checkModels = async () => {
+    if (busy || testing) return;
+    const version = ++readVersion.current;
     setBusy(true);
     setNotice("");
+    // Setup/download actions derived from the last inventory aren't valid while rechecking it.
+    setInventory(undefined);
     try {
-      setInventory(await bridge.modelStatus());
+      const current = await bridge.modelStatus();
+      if (version === readVersion.current) setInventory(current);
     } catch {
-      setNotice("Local model status is unavailable.");
+      if (version === readVersion.current) setNotice("Local model status is unavailable.");
     } finally {
-      setBusy(false);
+      if (version === readVersion.current) setBusy(false);
     }
   };
   const startRuntime = async () => {
@@ -160,7 +168,7 @@ export function DesktopModels({ profile, onProfile }: {
         ? tx("Selected local model: {0}", profile.localModel)
         : tx("Local AI is off. Your workspace works offline without it.")}</p>
       <div className="form-actions">
-        <button type="button" className="secondary" disabled={busy || testing} onClick={() => void checkModels()}>{tx("Check installed models")}</button>
+        <button type="button" className="secondary" aria-disabled={busy || testing} onClick={() => void checkModels()}>{tx("Check installed models")}</button>
         {profile.localModel && (
           <>
             <button type="button" className="secondary" disabled={busy || testing} onClick={() => void testSelectedModel()}>{tx("Test local AI")}</button>
