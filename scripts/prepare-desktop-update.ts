@@ -23,7 +23,7 @@ type Input = {
   candidate: Candidate;
 };
 type Outcome =
-  | { status: "consent-required" | "recovery-not-confirmed" | "candidate-not-accepted"; installAuthorized: false }
+  | { status: "consent-required" | "metadata-not-accepted" | "recovery-not-confirmed" | "candidate-not-accepted"; installAuthorized: false }
   | { status: "prepared" | "already-prepared"; sequence: number; installAuthorized: false };
 
 /**
@@ -41,6 +41,10 @@ export async function prepareDesktopUpdate(input: Input): Promise<Outcome> {
       metadata.byteLength < 1 || metadata.byteLength > 65536 || signature.byteLength !== 64)
     return { status: "candidate-not-accepted", installAuthorized: false };
   const bytes = Buffer.from(metadata), sig = Buffer.from(signature), policy = { ...trust };
+  // Reject an ineligible offer before making a disposable copy of any academic records.
+  // This is a read-only screen, not an accepted update. Recheck after recovery in acceptStaged.
+  try { replay.checkMetadata(bytes, sig, policy); }
+  catch { return { status: "metadata-not-accepted", installAuthorized: false }; }
   try {
     const scratch = await mkdtemp(path.join(os.tmpdir(), "unilens-prepare-"));
     try {

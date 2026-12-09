@@ -43,6 +43,8 @@ jobs:
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-evidence.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/manual/test_appimage_host.py
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/manual/test_candidate_bom.py
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/pdfjs-notices-inventory.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-deb-inventory.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-nsis-inventory.test.py
           PYTHONDONTWRITEBYTECODE=1 python3 tests/local-file-actions-evidence.test.py

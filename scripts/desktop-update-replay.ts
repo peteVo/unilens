@@ -30,8 +30,25 @@ export function desktopUpdateReplayStore(db: DatabaseSync) {
     return row === undefined ? null : state.parse(row);
   }
 
+  function candidateContext(bytes: Uint8Array, caller: Caller) {
+    requireOwnTransaction();
+    const { publicKey, target, channel, currentVersion, now } = caller;
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const previous = read(channel, target);
+    // Strict except for an exact retry of previously accepted signed bytes.
+    const floor = previous ? previous.sequence - Number(previous.digest === digest) : 0;
+    return { digest, context: { publicKey, target, channel, currentVersion, highestAcceptedSequence: floor, nowMs: now() } };
+  }
+
   return {
     read,
+    /** No state transition, file read or recovery. A preview is never acceptance. */
+    checkMetadata(metadata: Uint8Array, signature: Uint8Array, caller: Caller) {
+      if (!metadata.byteLength || metadata.byteLength > 65536 || signature.byteLength !== 64)
+        throw new Error("Invalid update metadata or signature size");
+      const bytes = Buffer.from(metadata);
+      return preflightDesktopUpdate(bytes, Buffer.from(signature), candidateContext(bytes, caller).context);
+    },
     /**
      * Explicit acceptance transition; do not call merely because metadata was seen.
      * Save only AFTER the existing verifier authenticates policy and measures staged bytes.
@@ -44,13 +61,9 @@ export function desktopUpdateReplayStore(db: DatabaseSync) {
       if (!metadata.byteLength || metadata.byteLength > 65536 || signature.byteLength !== 64)
         throw new Error("Invalid update metadata or signature size");
       const bytes = Buffer.from(metadata), sig = Buffer.from(signature);
-      const digest = createHash("sha256").update(bytes).digest("hex");
-      const { publicKey, target, channel, currentVersion, now } = caller;
-      const previous = read(channel, target);
-      // The strict verifier normally rejects equality. Admit it only for these exact
-      // already-recorded bytes, while still rechecking signature, time, target and file.
-      const floor = previous ? previous.sequence - Number(previous.digest === digest) : 0;
-      const context = { publicKey, target, channel, currentVersion, highestAcceptedSequence: floor, nowMs: now() };
+      const { digest, context } = candidateContext(bytes, caller);
+      const { channel, target } = context;
+      const { now } = caller;
       const verified = await verifyStagedDesktopUpdate(bytes, sig, context, file);
 
       requireOwnTransaction();

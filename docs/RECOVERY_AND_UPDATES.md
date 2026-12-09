@@ -51,3 +51,8 @@ Apply creates and verifies a full backup, stops only the identified runner tree,
 The script does not fetch code, switch branches, reset files, merge the draft PR, change billing or deploy anything. It operates on the revision already present. If a check fails, it stops with the verified backup retained; it does not guess a rollback across schema or dependency changes. Resolve the failure before restarting. The Windows startup and update scripts are platform-specific. On Linux, follow the manual procedure above.
 
 On 17 October 2026, the procedure was rehearsed on this PC: a verified backup, frozen install, 64 passing checks, production build, local migration check and hidden restart completed. The first readiness probe was corrected to reuse the runner's public auth-options endpoint. After the successful rehearsal, 230 personal items, 226 connected feed events, zero duplicate event IDs and the saved recovery configuration were verified; runner heartbeat/check/backup status remained healthy. No personal records were rolled back or imported during the rehearsal.
+
+
+### Offline update preparation rejects ineligible metadata before recovery
+
+The preparation helper checks signature, target/channel, version, validity and the current replay floor before reading the backup or making a disposable recovery copy. This check is read-only and does not authorize an install. Passed metadata still requires explicit recovery confirmation, a verified staged-file digest, and a fresh replay/time check under the write lock before readiness can be recorded. No production trust or installer is enabled.

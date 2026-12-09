@@ -75,6 +75,17 @@ it("rehearses recovery before accepting a verified staged candidate without chan
       get backupDirectory(): string { throw new Error("Must not inspect inputs without consent"); },
     })).toEqual({ status: "consent-required", installAuthorized: false });
     expect(recoveryCalls).toBe(0);
+    // A missing recovery source is a tripwire: the metadata-specific result is returned
+    // without attempting import, without confirming a recovered copy and without saving state.
+    for (const candidate of [
+      { ...request.candidate, signature: Buffer.alloc(64) },
+      { ...request.candidate, trust: { ...request.candidate.trust, now: () => Date.parse("2030-01-05") } },
+    ]) {
+      expect(await prepareDesktopUpdate({ ...request, backupDirectory: at("not-read"), candidate }))
+        .toEqual({ status: "metadata-not-accepted", installAuthorized: false });
+      expect(accepted()).toBeNull();
+      expect(recoveryCalls).toBe(0);
+    }
     for (const backupDirectory of [at("missing-backup"), damaged]) {
       expect(await prepareDesktopUpdate({ ...request, backupDirectory })).toEqual({ status: "recovery-not-confirmed", installAuthorized: false });
       expect(accepted()).toBeNull();
@@ -92,6 +103,13 @@ it("rehearses recovery before accepting a verified staged candidate without chan
     expect(accepted()).toBeNull();
     await writeFile(staged, bytes);
     expect(await prepareDesktopUpdate(request)).toEqual({ status: "prepared", sequence: 2, installAuthorized: false });
+    expect(accepted()).toEqual({ sequence: 2, digest: sha(envelope) });
+    const stale = Buffer.from(envelope.toString().replace('"sequence":2', '"sequence":1'));
+    const countBeforeStale = recoveryCalls;
+    expect(await prepareDesktopUpdate({ ...request, candidate: { ...request.candidate,
+      metadata: stale, signature: sign(null, stale, keys.privateKey) } }))
+      .toEqual({ status: "metadata-not-accepted", installAuthorized: false });
+    expect(recoveryCalls).toBe(countBeforeStale);
     expect(accepted()).toEqual({ sequence: 2, digest: sha(envelope) });
     expect(await prepareDesktopUpdate(request)).toEqual({ status: "already-prepared", sequence: 2, installAuthorized: false });
     await writeFile(staged, Buffer.alloc(bytes.length));
