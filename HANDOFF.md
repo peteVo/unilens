@@ -94,7 +94,7 @@ An executable JSON report uses the production lexical retrieval and grounded cit
 
 ## M34 local performance and installed dependency evidence (2026-12-09)
 
-Five serial trials passed existing graph/retrieval component guards. Median whole-test envelopes were 129.7 ms and 108.0 ms; no packaged startup, per-query, Windows or Electron working-set conclusion is implied. See [measurements](docs/LOCAL_PERFORMANCE_CHECKPOINT.md). The [installed license inventory](docs/LOCAL_DEPENDENCY_INVENTORY.md) found 101 listed local production package/version/license rows; the current release SBOM must still include platform/runtime/asset notices. [Unsigned candidate workflow](https://github.com/peteVo/unilens/actions/runs/48359281007) is running for `3cebdbd`; no release was published. [Offline private-policy CI](https://github.com/peteVo/unilens/actions/runs/48358470380) passed Windows and Ubuntu.
+Five serial trials passed existing graph/retrieval component guards. Median whole-test envelopes were 129.7 ms and 108.0 ms; no packaged startup, per-query, Windows or Electron working-set conclusion is implied. See [measurements](docs/LOCAL_PERFORMANCE_CHECKPOINT.md). The [installed license inventory](docs/LOCAL_DEPENDENCY_INVENTORY.md) found 101 listed local production package/version/license rows; the current release SBOM must still include platform/runtime/asset notices. [Unsigned candidates](docs/CANDIDATE_EVIDENCE.md) for `3cebdbd` passed both platform jobs and the four-target checksum manifest; no release was published. [Offline private-policy CI](https://github.com/peteVo/unilens/actions/runs/48358470380) passed Windows and Ubuntu.
 
 ## M32 in-process paired read adapter (2026-12-09)
 
