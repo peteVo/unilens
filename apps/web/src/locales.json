@@ -4874,9 +4874,9 @@
     "de": "Archivierter Kurs",
     "vi": "Học phần đã lưu trữ"
   },
-  "Archiving changes this list only. Dates, files and study history stay in place.": {
-    "de": "Das Archivieren ändert nur diese Liste. Termine, Dateien und Lernverlauf bleiben erhalten.",
-    "vi": "Việc lưu trữ chỉ thay đổi danh sách này. Ngày tháng, tệp và lịch sử học tập vẫn được giữ nguyên."
+  "Find archived courses using the Archived courses filter here or in search. Dates, files and study history stay in place.": {
+    "de": "Archivierte Kurse findest du hier oder in der Suche über den Filter „Archivierte Kurse“. Termine, Dateien und Lernverlauf bleiben erhalten.",
+    "vi": "Bạn có thể tìm lại học phần đã lưu trữ bằng bộ lọc Học phần đã lưu trữ tại đây hoặc khi tìm kiếm. Ngày tháng, tệp và lịch sử học tập vẫn được giữ nguyên."
   },
   "Archive course": {
     "de": "Kurs archivieren",
@@ -4913,5 +4913,21 @@
   "Could not confirm the change. Check the course list before trying again.": {
     "de": "Die Änderung konnte nicht bestätigt werden. Prüfe die Kursliste, bevor du es erneut versuchst.",
     "vi": "Không thể xác nhận thay đổi. Hãy kiểm tra danh sách học phần trước khi thử lại."
+  },
+  "Search course filter": {
+    "de": "Kursfilter für die Suche",
+    "vi": "Bộ lọc học phần khi tìm kiếm"
+  },
+  "Only courses you archived and their records are shown.": {
+    "de": "Zeigt nur die von dir archivierten Kurse und deren Einträge.",
+    "vi": "Chỉ hiển thị các học phần bạn đã lưu trữ và những mục thuộc các học phần đó."
+  },
+  "Completed and dismissed records are included.": {
+    "de": "Erledigte und ausgeblendete Einträge sind enthalten.",
+    "vi": "Bao gồm cả những mục đã hoàn thành và đã bỏ qua."
+  },
+  "Includes active courses and workspace records without a course, such as sources.": {
+    "de": "Enthält aktive Kurse und Einträge ohne Kurszuordnung, zum Beispiel Quellen.",
+    "vi": "Bao gồm học phần đang học và các mục không thuộc học phần nào, chẳng hạn như nguồn dữ liệu."
   }
 }

@@ -14,20 +14,25 @@ export const normalizeSearch = (text: string) =>
     .replaceAll("ß", "ss")
     .replaceAll("đ", "d");
 
-export function searchWorkspace(data: Snapshot, query: string): SearchResult[] {
+export type SearchCourseScope = "active" | "archived" | "all";
+// Keep the existing all-records contract for other callers (including the read-only MCP).
+export function searchWorkspace(data: Snapshot, query: string, scope: SearchCourseScope = "all"): SearchResult[] {
   const terms = normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
+  const byId = new Map(data.courses.map(c => [c.id, c]));
+  const inScope = (id: string | null) =>
+    scope === "all" || Boolean(id && byId.get(id)?.archived_at) === (scope === "archived");
   const module = (id: string | null) => {
-    const course = data.courses.find((c) => c.id === id);
+    const course = id && byId.get(id);
     return course ? `${course.name} ${course.code}` : "";
   };
   const candidates: SearchResult[] = [
-    ...data.items.map((record) => ({ type: "item" as const, record })),
-    ...(data.actions ?? []).map((record) => ({
+    ...data.items.filter(i => inScope(i.course_id)).map((record) => ({ type: "item" as const, record })),
+    ...(data.actions ?? []).filter(a => inScope(a.course_id)).map((record) => ({
       type: "action" as const,
       record,
     })),
-    ...data.courses.map((record) => ({ type: "course" as const, record })),
-    ...data.sources.map((record) => ({ type: "source" as const, record })),
+    ...data.courses.filter(c => inScope(c.id)).map((record) => ({ type: "course" as const, record })),
+    ...(scope === "archived" ? [] : data.sources).map((record) => ({ type: "source" as const, record })),
   ];
   return candidates
     .map((result) => {

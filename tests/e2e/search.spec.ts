@@ -1,9 +1,26 @@
-import { test, expect } from "@playwright/test";
+import path from "node:path";
+import { readFileSync } from "node:fs";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
   defaultPreferences,
   itemInput,
   type Snapshot,
 } from "../../packages/core/index";
+
+// Only the built renderer and explicit synthetic API responses; no listener or live workspace.
+test.use({serviceWorkers:"block"});
+test.beforeEach(async ({page, baseURL}) => {
+  const origin = new URL(baseURL!).origin, dist = path.resolve("dist");
+  await page.route("**/*",async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === "/") return route.fulfill({path:path.join(dist,"index.html"),contentType:"text/html"});
+    if (/^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)$/.test(url.pathname)) return route.fulfill({path:path.join(dist,url.pathname.slice(1)),
+      contentType:url.pathname.endsWith(".js") ? "text/javascript" : "text/css"});
+    if (/^\/fonts\/[A-Za-z0-9_-]+\.woff2$/.test(url.pathname)) return route.fulfill({path:path.join(dist,url.pathname.slice(1)),contentType:"font/woff2"});
+    return route.fulfill({status:404});
+  });
+});
 
 test("workspace search opens hidden work, actions, modules and sources without changing records", async ({
   page,
@@ -148,5 +165,51 @@ test("workspace search opens hidden work, actions, modules and sources without c
       ),
     ).toBe(true);
   }
+  expect(writes).toEqual([]);
+});
+
+const catalogue: Record<string,{de:string;vi:string}> = JSON.parse(readFileSync(path.resolve("apps/web/src/locales.json"),"utf8"));
+async function tabTo(page: Page, target: Locator) {
+  for (let i=0;i<50;i++) {
+    if (await target.evaluate(el => el === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+}
+for (const language of ["en","de","vi"] as const) test(`workspace search can open archived evidence and return by keyboard without changing records (${language})`, async ({page}) => {
+  const t = (key:string) => language === "en" ? key : catalogue[key][language];
+  await page.setViewportSize({width:320,height:720});
+  const courses: Snapshot["courses"] = [
+    {id:"summer",name:"Methods",code:"SS",color:"sage"},
+    {id:"winter",name:"Methods",code:"WS",color:"blue",archived_at:"2026-12-01T12:00:00.000Z"},
+  ];
+  const items = courses.map(c => ({...itemInput.parse({title:"Term worksheet",course_id:c.id,document_name:"Methods.pdf",
+    starts_at:"2030-01-02T12:00:00.000Z",status:"done",kind:"material",evidence:"Saved quotation "+c.code}),
+    id:"item-"+c.id,source_id:null,last_verified:null}));
+  const data: Snapshot = {courses, items, preferences:{...defaultPreferences,language},changes:[],sources:[]};
+  const writes: string[] = [];
+  await page.route("**/api/**",route => {
+    const req=route.request(), uri=new URL(req.url()).pathname;
+    if (req.method()!=="GET") writes.push(uri);
+    return uri === "/api/me" ? route.fulfill({json:{email:"semester-search@example.test"}}) :
+      uri === "/api/data" ? route.fulfill({json:data}) : route.fulfill({status:404});
+  });
+  await page.goto("/");
+  await expect(page.getByText(t("PERSONAL WORKSPACE"),{exact:true})).toBeVisible();
+  const input = page.getByRole("searchbox"); await page.keyboard.press("/"); await expect(input).toBeFocused();
+  await page.keyboard.type("term worksheet");
+  const scope = page.getByRole("group",{name:t("Search course filter")}), active = scope.getByRole("button",{name:t("Active courses")}),
+    archived = scope.getByRole("button",{name:t("Archived courses")}), result = page.locator(".search-result");
+  await expect(active).toHaveAttribute("aria-pressed","true"); await expect(result).toHaveCount(1); await expect(result).toContainText("Saved quotation SS");
+  await tabTo(page,archived); await page.keyboard.press("Enter"); await expect(archived).toBeFocused();
+  await expect(archived).toHaveAttribute("aria-pressed","true"); await expect(result).toHaveCount(1);
+  await expect(result).toContainText("Methods (WS)"); await expect(result).toContainText("Saved quotation WS");
+  await tabTo(page,result); await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("textbox",{name:t("Evidence / source quotation"),exact:true})).toHaveValue("Saved quotation WS");
+  await page.keyboard.press("Escape"); await expect(result).toBeFocused(); await expect(archived).toHaveAttribute("aria-pressed","true");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.keyboard.press("/"); await expect(input).toBeFocused(); await input.press("Escape");
+  await expect(input).toHaveValue(""); await input.pressSequentially("term worksheet");
+  await expect(active).toHaveAttribute("aria-pressed","true"); await expect(result).toContainText("Saved quotation SS");
   expect(writes).toEqual([]);
 });

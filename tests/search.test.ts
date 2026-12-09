@@ -92,3 +92,18 @@ it("uses literal words, excludes identifiers and URLs, and handles older snapsho
   expect(searchWorkspace({ ...data, actions: undefined }, "")).toHaveLength(3);
   expect(data.items[0].status).toBe("dismissed");
 });
+
+it("scopes by course identity, keeping neutral sources and unassigned work discoverable without changing the all-records caller", () => {
+  const course = data.courses[0], item = data.items[0], action = data.actions![0];
+  const snapshot = {
+    ...data, courses: [course, {...course, id:"past", archived_at:"2025-01-02T00:00:00.000Z"}],
+    items: [item, {...item,id:"past-item",course_id:"past"}, {...item,id:"neutral",course_id:null}],
+    actions: [action, {...action,id:"past-action",course_id:"past"}],
+  };
+  const ids = (scope?: "active"|"archived"|"all") => searchWorkspace(snapshot,"",scope).map(r => r.record.id);
+  expect(ids("active")).toEqual(["i","neutral","a","c","s"]);
+  expect(ids("archived")).toEqual(["past-item","past-action","past"]);
+  expect(ids()).toEqual(["i","past-item","neutral","a","past-action","c","past","s"]);
+  expect(searchWorkspace(snapshot,"abgabe freitag","archived")).toEqual([{type:"item",record:snapshot.items[1]}]);
+  expect(searchWorkspace(snapshot,"dang ky","active")).toEqual([{type:"action",record:action}]);
+});

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useText } from "./text";
 /* Hallmark · component critique: P4 H4 E4 S5 R5 V4 · existing workbench tokens */
 import type { Snapshot } from "../../../packages/core/index";
@@ -18,7 +19,8 @@ export function SearchResults({
   open: (result: SearchResult) => void;
 }) {
   const tx = useText();
-  const results = searchWorkspace(data, query);
+  const [scope, setScope] = useState<"active" | "archived">("active");
+  const results = searchWorkspace(data, query, scope);
   const groups = [
     ["item", tx("Tasks, events & saved materials")],
     ["action", tx("Next actions")],
@@ -27,6 +29,12 @@ export function SearchResults({
   ] as const;
   return (
     <div className="workspace-search">
+      <div className="tabs search-course-scope" role="group" aria-label={tx("Search course filter")}>
+        {(["active","archived"] as const).map(value => <button key={value} aria-pressed={scope === value}
+          className={scope === value ? "selected" : ""} onClick={() => setScope(value)}>
+          {value === "active" ? tx("Active courses") : tx("Archived courses")}
+        </button>)}
+      </div>
       <p className="small muted" role="status">
         {tx(
           results.length === 1
@@ -34,9 +42,10 @@ export function SearchResults({
             : "{0} matching records.",
           results.length,
         )}{" "}
-        {tx(
-          "Includes completed and dismissed records, across all courses and types.",
-        )}
+        {scope === "active"
+          ? tx("Includes active courses and workspace records without a course, such as sources.")
+          : tx("Only courses you archived and their records are shown.")}
+        {" "}{tx("Completed and dismissed records are included.")}
       </p>
       <p className="small muted">
         {tx(
@@ -94,7 +103,7 @@ export function SearchResults({
                   >
                     <strong>{title}</strong>
                     <span className="course-label">
-                      {course?.name && `${course.name} · `}
+                      {course && `${course.name}${course.code ? " (" + course.code + ")" : ""} · `}
                       {result.type === "item"
                         ? `${tx(result.record.kind)} · ${tx(result.record.status)} · ${stamp(result.record.starts_at, result.record.all_day ? { dateStyle: "medium" } : undefined)}${result.record.all_day ? tx(" · date only") : ""} · ${outdated ? tx("Source outdated") : result.record.verification === "needs_review" ? tx("Needs review") : tx("Confirmed")}`
                         : result.type === "action"

@@ -39,7 +39,7 @@ export function Courses({ courses, items, signedIn, onTasks, onLibrary, onEdit, 
         {value ? tx("Archived courses") : tx("Active courses")}
       </button>)}
     </div>
-    <p className="muted small">{tx("Archiving changes this list only. Dates, files and study history stay in place.")}</p>
+    <p className="muted small">{tx("Find archived courses using the Archived courses filter here or in search. Dates, files and study history stay in place.")}</p>
     <p role="status" className="small">{notice}</p>
     {error && <p className="alert error" role="alert">{error}</p>}
     <div className="course-grid">
