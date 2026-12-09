@@ -3,7 +3,7 @@ import {
   validateFeed,
   itemChangeKind,
 } from "../../packages/core/index";
-import { classifyCalendar, sourceLeaseCutoff } from "./calendar-import";
+import { CalendarOverlap, calendarUidsBelongElsewhere, classifyCalendar, sourceLeaseCutoff } from "./calendar-import";
 import { crypt, hash } from "./security";
 export async function acquireSource(db: D1Database, user: string, id: string) {
   const result = await db
@@ -119,7 +119,17 @@ export async function ingest(
       )
       .bind(now, now, events.length, source, user),
   );
-  await db.batch(statements);
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    // A different source can acquire a UID after classification. Migration 0002 rejects
+    // the write and SQLite rolls back the batch. Report the same overlap as a normal
+    // import; don't parse adapter-specific constraint text or replay any write.
+    const uids = JSON.stringify(events.map(event => event.external_id));
+    if (await calendarUidsBelongElsewhere(db, user, source, uids).catch(() => false))
+      throw new CalendarOverlap();
+    throw error;
+  }
   return { imported: events.length, changed };
 }
 export async function syncFeed(

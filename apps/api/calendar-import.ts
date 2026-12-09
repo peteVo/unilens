@@ -33,12 +33,15 @@ export async function selectManualSource(db:D1Database,user:string,{source_id,te
 
 export const sourceLeaseCutoff=()=>new Date(Date.now()-120_000).toISOString();
 type Prior = {id:string; external_id:string; content_hash:string|null; starts_at:string; all_day:number};
+export async function calendarUidsBelongElsewhere(db:D1Database,user:string,source:string,uids:string){
+  return Boolean(await db.prepare("SELECT id FROM items WHERE user_id=? AND source_id IS NOT NULL AND source_id!=? AND external_id IN (SELECT value FROM json_each(?)) LIMIT 1")
+    .bind(user,source,uids).first());
+}
+
 export async function classifyCalendar(db:D1Database,user:string,source:string,events:ImportedEvent[]){
   // parseCalendar bounds the list to 500 distinct UIDs. Never scan/return the full source.
   const uids=JSON.stringify(events.map(e=>e.external_id));
-  const elsewhere=await db.prepare("SELECT id FROM items WHERE user_id=? AND source_id IS NOT NULL AND source_id!=? AND external_id IN (SELECT value FROM json_each(?)) LIMIT 1")
-    .bind(user,source,uids).first();
-  if(elsewhere)throw new CalendarOverlap();
+  if(await calendarUidsBelongElsewhere(db,user,source,uids))throw new CalendarOverlap();
   const {results}=await db.prepare(
     "SELECT id,external_id,content_hash,starts_at,all_day FROM items WHERE user_id=? AND source_id=? AND external_id IN (SELECT value FROM json_each(?))",
   ).bind(user,source,uids).all<Prior>();
