@@ -33,3 +33,8 @@ Unsigned internal fixture builds and isolated test-key preparation need no produ
 ### Offline pair preflight
 
 The [pair verifier](../scripts/verify-installer-rehearsal-pair.ts) accepts one DEB or NSIS target and two independently pinned local manifests/files. It rejects identical or non-increasing versions even if their source revisions differ, and checks canonical target, independent full commit and SHA-256, file size and actual bytes separately. Use it before staging test-key metadata or touching an OS. A successful preflight supplies no signer trust, internal installed-version, launch, or rollback evidence.
+
+
+### Same-profile application observation
+
+The [rehearsal harness](../tests/manual/rehearse-installed-profile.mjs) is a test-only companion to the separate package-manager steps. It seeds a new synthetic account/course on installed A, then checks the original disposable profile and exact visible course ID, no duplicates, sandbox constraints and installed app version under B. It never adopts an operator-provided profile path nor installs software. Local validation covers syntax/malformed input refusal only. Backup restoration, package inventory and operating-system rollback require separate assertions.

@@ -164,6 +164,10 @@ The [installer plan](docs/INSTALLER_UPDATE_ACCEPTANCE.md) identifies both verifi
 
 An offline CLI now rejects same-version candidates and verifies two independent commit/digest pins and both exact staged files for one Linux DEB or Windows NSIS target. It returns bounded metadata and does not install or inspect the running system. [Acceptance plan](docs/INSTALLER_UPDATE_ACCEPTANCE.md#offline-pair-preflight) still requires a genuine higher-version fixture and same-profile operating-system rehearsal.
 
+## M33 same-profile installer rehearsal harness (2026-12-09)
+
+Added separate application-observation phases to seed a disposable profile on A and verify persistence and exact installed app version on B. Syntax and invalid-input refusal passed on omarchy, without launching an app. The explicit two-version [fixture B build](https://github.com/peteVo/unilens/actions/runs/48372340796) is running separately with no publication or install. Actual OS upgrade and data recovery remain unverified.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
