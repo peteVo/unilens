@@ -5022,5 +5022,69 @@
   "All coursework includes archived and personal items. This filter does not change dates or reminders.": {
     "de": "Unter „Alle Kurseinträge“ siehst du auch archivierte Kurse und persönliche Einträge. Der Filter ändert weder Termine noch Erinnerungen.",
     "vi": "Tất cả nội dung học tập bao gồm cả mục thuộc học phần đã lưu trữ và mục cá nhân. Bộ lọc này không thay đổi ngày tháng hay lời nhắc."
+  },
+  "Filter courses by term": {
+    "de": "Kurse nach Semester filtern",
+    "vi": "Lọc học phần theo học kỳ"
+  },
+  "All terms": {
+    "de": "Alle Semester",
+    "vi": "Tất cả học kỳ"
+  },
+  "No term assigned": {
+    "de": "Kein Semester zugeordnet",
+    "vi": "Chưa gán học kỳ"
+  },
+  "This filter changes only the course list, not deadlines or the rollover preview.": {
+    "de": "Dieser Filter ändert nur die Kursliste, nicht die Fristen oder die Vorschau zum Semesterwechsel.",
+    "vi": "Bộ lọc này chỉ thay đổi danh sách học phần, không thay đổi hạn chót hay bản xem trước khi chuyển học kỳ."
+  },
+  "Course term: {0}": {
+    "de": "Semester: {0}",
+    "vi": "Học kỳ: {0}"
+  },
+  "Edit course term: {0}": {
+    "de": "Semester bearbeiten: {0}",
+    "vi": "Chỉnh sửa học kỳ của học phần: {0}"
+  },
+  "Edit course term": {
+    "de": "Semester bearbeiten",
+    "vi": "Chỉnh sửa học kỳ của học phần"
+  },
+  "No courses match this term filter.": {
+    "de": "Keine Kurse entsprechen diesem Semesterfilter.",
+    "vi": "Không có học phần nào phù hợp với bộ lọc học kỳ này."
+  },
+  "Course term saved.": {
+    "de": "Semesterzuordnung gespeichert.",
+    "vi": "Đã lưu học kỳ của học phần."
+  },
+  "Course term": {
+    "de": "Semester des Kurses",
+    "vi": "Học kỳ của học phần"
+  },
+  "Enter a term label, or leave it blank to remove it. This does not archive the course.": {
+    "de": "Gib eine Semesterbezeichnung ein oder lasse das Feld leer, um die Zuordnung zu entfernen. Der Kurs wird dadurch nicht archiviert.",
+    "vi": "Nhập tên học kỳ hoặc để trống để bỏ gán. Thao tác này không lưu trữ học phần."
+  },
+  "The term changed. Your edit was not saved. Close and review the current course label.": {
+    "de": "Die Semesterzuordnung wurde geändert. Deine Änderung wurde nicht gespeichert. Schließe das Fenster und prüfe die aktuelle Zuordnung.",
+    "vi": "Học kỳ đã thay đổi. Chỉnh sửa của bạn chưa được lưu. Hãy đóng hộp thoại và kiểm tra học kỳ hiện tại của học phần."
+  },
+  "The term change could not be confirmed. Reload the workspace and check the label before trying again.": {
+    "de": "Die Änderung der Semesterzuordnung konnte nicht bestätigt werden. Lade den Arbeitsbereich neu und prüfe die Zuordnung, bevor du es erneut versuchst.",
+    "vi": "Không xác nhận được thay đổi học kỳ. Hãy tải lại không gian làm việc và kiểm tra tên học kỳ trước khi thử lại."
+  },
+  "Save course term": {
+    "de": "Semesterzuordnung speichern",
+    "vi": "Lưu học kỳ của học phần"
+  },
+  "Course ID: {0}": {
+    "de": "Kurs-ID: {0}",
+    "vi": "Mã định danh học phần: {0}"
+  },
+  "Use a single line of plain text, up to 64 characters.": {
+    "de": "Verwende eine einzelne Textzeile mit höchstens 64 Zeichen.",
+    "vi": "Dùng một dòng văn bản thuần, tối đa 64 ký tự."
   }
 }

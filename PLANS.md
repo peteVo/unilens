@@ -41,7 +41,7 @@ Lead updates this status summary and HANDOFF.md after integrated slices; actual 
 
 ### Latest M37 verification: confirmed semester rollover
 
-Preview and selection remain read-only. A second confirmation lists the exact courses and archives at most 20 in one transaction. If the selection changed, nothing is partially archived; if the response is lost, check Archived courses rather than repeating the write. Existing individual reopen remains available. Dates, files and study history do not move. Term grouping can be evaluated separately.
+Preview and selection remain read-only. A second confirmation lists the exact courses and archives at most 20 in one transaction. If the selection changed, nothing is partially archived; if the response is lost, check Archived courses rather than repeating the write. Existing individual reopen remains available. Dates, files and study history do not move. Optional term labels and exact filters now apply only to My courses. There is no inferred term, no automatic archive, and no effect on deadlines; verify the installer upgrade proof before claiming packaged acceptance.
 
 ## Milestones
 

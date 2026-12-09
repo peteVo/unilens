@@ -32,6 +32,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import {
+  courseTermLabel,
   calendarDates,
   shiftCalendarPeriod,
   type CalendarView,
@@ -1206,6 +1207,29 @@ function App() {
                       requestAnimationFrame(() => document.getElementById("main")?.focus());
                     }}
                     onEdit={c => { if (!needAccount()) { setEditingCourse(c); setModal("course"); } }}
+                    onTerm={async (course,label) => {
+                      const options = {mode:"same-origin", credentials:"same-origin", redirect:"error", cache:"no-store"} as const;
+                      const apply = (term_label:string|null) => setData(prev=>({...prev,courses:prev.courses.map(c=>
+                        c.id===course.id ? {...c,term_label} : c)}));
+                      // Never retry a write. On a conflict re-read only to display the current, server-confirmed label.
+                      try {
+                        const res=await fetch("/api/courses/"+encodeURIComponent(course.id)+"/term",{...options,method:"PUT",headers:{"Content-Type":"application/json"},
+                          body:JSON.stringify({term_label:label,expected_term_label:course.term_label??null}),signal:AbortSignal.timeout(15_000)});
+                        if(res.status===409){
+                          const current=await fetch("/api/data",{...options,signal:AbortSignal.timeout(15_000)});
+                          if(!current.ok)return "unknown";
+                          const row=(await current.json() as Snapshot).courses.find(c=>c.id===course.id);
+                          if(!row)return "unknown";
+                          const parsed=courseTermLabel.nullable().safeParse(row.term_label);
+                          if(!parsed.success)return "unknown";
+                          apply(parsed.data);return "stale";
+                        }
+                        if(!res.ok)return "unknown";
+                        const row=await res.json() as {id:string;term_label:string|null};
+                        if(row.id!==course.id||row.term_label!==label)return "unknown";
+                        apply(label);return "saved";
+                      }catch{return "unknown";}
+                    }}
                     onArchiveBatch={ids => archiveConfirmedSelection(ids, marks => setData(prev => ({
                       ...prev, courses:prev.courses.map(c => marks.has(c.id) ? {...c, archived_at:marks.get(c.id)!} : c),
                     })))}
