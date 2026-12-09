@@ -1,6 +1,6 @@
 # Unsigned desktop candidate evidence
 
-**9 December 2026 · UniLens 0.2.0 · exact commit `0813697b6c75eb4c4b11ebd8cc19909579a495f7`.** [Desktop candidates run](https://github.com/peteVo/unilens/actions/runs/48361381600) succeeded on Ubuntu and Windows, and the merged four-target manifest job passed. The downloaded metadata's commit matches the run and its four manifest digests match `SHA256SUMS`. These are unsigned workflow artifacts, not a published release or a claim about a newer commit. File bytes were verified when recording each runner's manifest; this checkpoint did not locally download or install those bytes.
+**9 December 2026 · UniLens 0.2.0 · exact commit `0813697b6c75eb4c4b11ebd8cc19909579a495f7`.** [Desktop candidates run](https://github.com/peteVo/unilens/actions/runs/48361381600) succeeded on Ubuntu and Windows, and the merged four-target manifest job passed. The downloaded metadata's commit matches the run and its four manifest digests match `SHA256SUMS`. These are unsigned workflow artifacts, not a published release or a claim about a newer commit. The runner verified file bytes when producing each manifest. The selected DEB has since been independently hashed and inspected without a local installation.
 
 | Package | SHA-256 | Packaged verification |
 |---|---|---|
@@ -20,3 +20,9 @@ The [packaged smoke script](../apps/desktop/smoke.mjs) used a fresh synthetic pr
 These are single runner observations, not five-sample medians or physical clean-system acceptance. This does not close installer update/rollback, portable GUI acceptance, platform accessibility, phone transport or public distribution gates.
 
 The previous unsigned package checkpoint at `3cebdbd` is available in [its historical run](https://github.com/peteVo/unilens/actions/runs/48359281007), not the file hashes above. Workflow artifacts are time-limited.
+
+
+## Independent offline checks for this exact run
+
+- The [archive verifier](../scripts/verify-candidate-evidence.py) checked downloaded merged metadata artifact `16311614680` against its archive SHA-256 `a38f14e5bcf50f5113a507740ff7cc7c082f8f176aa0b43c4e0ccfcbc5c712d1` and the successful first run attempt. It linked four target descriptors and three smoke reports to that archive and checked the four manifest digests, without relying on filename matching across downloads. The portable wrapper has no GUI report.
+- The [DEB component reader](../scripts/inventory-candidate-deb.py) checked the selected DEB bytes against the table above and the matching installed smoke against SHA-256 `6590fdb69212b80df1ca5703cdac4c0aece2c6671cbd44677ae14e736c7eff54`. It measured 13 files directly from the package (runtime executable, application archive, PDF worker, six fonts and four notices). Electron 45.6.1 and Node 24.23.0 are from that digest-matched installed report, not inferred from filenames. This is a selected Linux inventory, not a full release SBOM, an approval of licensing, or a Windows/AppImage inventory.
