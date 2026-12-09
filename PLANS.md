@@ -630,3 +630,8 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### 2026-12-09 — M34 Today and Tasks keyboard edit round trip
 
 - Reproduced focus loss on cancel in both views. Stable keyed row markup returns focus to the same updated item after cancel or deliberate save. Four built Chromium cases passed, including existing deadline ordering; no synthetic cancel writes or real records changed.
+
+
+### 2026-12-09 — M33 callable offline update preparation
+
+- Explicit consent, disposable verified backup recovery, independent recovered-identity check and cleanup must precede validation of signed staged bytes and replay recording. Thirteen focused cases passed on integrated omarchy master. No offered executable, retained scratch path, production updater wiring or installed-version change.

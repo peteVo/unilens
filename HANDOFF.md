@@ -144,6 +144,10 @@ An offline CLI now converts the documented path-free TSV to bounded deterministi
 
 The built app now keeps the due-item row stable when an edit dialog opens or closes. On both Today and Tasks, cancel discards the synthetic draft without a write and restores focus; intentional save restores focus to the updated item. Four 320 CSS pixel/deadline Chromium cases passed in the implementation worktree, and integrated localization passed. Next active work revisits the manual update-preparation gap (M33), not a claim of installer completion.
 
+## M33 manual offline update preparation (2026-12-09)
+
+An explicit caller can now decline or prepare without executing an installer. Consent is checked before work; a correctly identified backup must recover into scratch and clean up before signed-file/replay acceptance. A failure returns a bounded status, not file paths. Thirteen focused cases passed on integrated omarchy master. The test-key helper is not wired to a live updater and explicitly does not authorize later launch. Next: isolated TLS rehearsal and continue the installer/real-pilot gates independently.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
