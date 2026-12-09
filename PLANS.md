@@ -597,3 +597,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Supersede the historical live flag: sync now requires an explicit connector adapter and never falls back to ambient network access. No production adapter or live settings were enabled.
 - Four native connector tests passed on omarchy, including flag-only default off, zero global fetch calls, preserved state, revocation and synthetic imports. Outbound destination control and live institution pilot remain separate.
+
+
+### 2026-12-09 — M33 readiness composition and M35 guide guard
+
+- Test real native backup verification/recovery together with signed staged artifact and replay acceptance, using disposable data and test keys. Tampering or missing backup cannot advance the accepted sequence; the valid case never changes installed version. Five focused cases passed on integrated omarchy master. Not a real installer flow.
+- An offline guide test fails stale candidate links, revisions and per-binary hashes against the selected evidence table. Four focused cases passed. Live artifact and checksum authenticity remain separate.

@@ -116,6 +116,10 @@ At 320 CSS pixels, a failed revocation left keyboard focus inactive in the built
 
 A legacy configuration flag no longer enables ambient fetch. Sync availability and execution require an explicitly supplied connector adapter; no production adapter was added. Four native connector tests passed, including zero fallback fetch calls, flag-only disabled state, preserved status and revocation. Synthetic Moodle/ICS journeys and manual calendar import remain available; reviewed outbound transport and the separately authorized live pilot are still open.
 
+## M33 composed offline update readiness rehearsal (2026-12-09)
+
+A synthetic caller uses the actual verified-backup and native recovery helpers before accepting staged, signed update bytes into the replay store. Missing/tampered backups or wrong candidate bytes leave update acceptance unchanged. The favorable path preserves the installed-version marker because it does not install. Five targeted cases passed on integrated omarchy master. The caller is test-only; an update UI, production trust and OS installation/rollback still need their own evidence.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
