@@ -111,7 +111,7 @@ async function start() {
     maxDatabaseBytes: Math.max(4096, storageBytes - managedFiles.totalBytes()),
   });
   await applyDesktopWorkspaceLimits(db, preferences.storageGiB);
-  const bindings = { ...secrets, DB: db, LIBRARY_FILES: managedFiles };
+  const bindings = { ...secrets, DB: db, LIBRARY_FILES: managedFiles, DESKTOP_REMINDER_RECEIPTS: true };
   const credentials = createCourseCredentials({ profile, safeStorage, bindings });
   let configuredModel = preferences.localModel;
   const setModel = (model) => {

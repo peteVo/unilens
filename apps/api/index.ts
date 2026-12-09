@@ -27,6 +27,7 @@ import { mockExams } from "./mock-exams";
 import { knowledgeGraph } from "./knowledge-graph";
 import { exerciseTutor } from "./exercise-tutor";
 import { universityConnectors } from "./connectors";
+import { desktopReminders } from "./desktop-reminders";
 import { deviceManagement, deviceSyncRoutes } from "./cross-device";
 import { mappedOriginal } from "./mapped-original";
 import { berlinInstant } from "../../packages/core/deadlines";
@@ -69,6 +70,7 @@ type Env = {
   LOCAL_AI_VISION_MODEL?: string;
   AUTH_LIMIT?: RateLimit;
   REGISTRATION_OPEN?: string;
+  DESKTOP_REMINDER_RECEIPTS?: boolean;
 };
 export const app = new Hono<{ Bindings: Env; Variables: { user: string } }>();
 const apiBodyLimit = bodyLimit({
@@ -307,6 +309,7 @@ app.use("/api/*", async (c, next) => {
   }
   await next();
 });
+app.route("/api/desktop/reminders", desktopReminders);
 app.route("/api/library", library);
 app.route("/api/study", study);
 app.route("/api/study", pastExams);

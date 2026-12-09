@@ -81,7 +81,7 @@ export function ReminderSettings({
                 throw new Error(
                   "Notification permission was not granted. Your deadlines remain visible in Tasks.",
                 );
-              localStorage.setItem(
+              if (!("uniLensDesktop" in window)) localStorage.setItem(
                 "reminder-changes-since:" + email,
                 String(Date.now()),
               );
