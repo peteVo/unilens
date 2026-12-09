@@ -603,3 +603,8 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Test real native backup verification/recovery together with signed staged artifact and replay acceptance, using disposable data and test keys. Tampering or missing backup cannot advance the accepted sequence; the valid case never changes installed version. Five focused cases passed on integrated omarchy master. Not a real installer flow.
 - An offline guide test fails stale candidate links, revisions and per-binary hashes against the selected evidence table. Four focused cases passed. Live artifact and checksum authenticity remain separate.
+
+
+### 2026-12-09 — M34 record restore status and keyboard retry
+
+- Built UI reproduced focus loss on cancel and a second-write prompt after a successful restore followed by refresh failure. Fixed focus/retry and distinguish accepted records from a stale view. Two narrow Chromium cases passed in the implementation worktree; integrated TypeScript and localization passed. No actual user records restored.

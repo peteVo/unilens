@@ -120,6 +120,10 @@ A legacy configuration flag no longer enables ambient fetch. Sync availability a
 
 A synthetic caller uses the actual verified-backup and native recovery helpers before accepting staged, signed update bytes into the replay store. Missing/tampered backups or wrong candidate bytes leave update acceptance unchanged. The favorable path preserves the installed-version marker because it does not install. Five targeted cases passed on integrated omarchy master. The caller is test-only; an update UI, production trust and OS installation/rollback still need their own evidence.
 
+## M34 restore keyboard and committed-write feedback (2026-12-09)
+
+The built restore screen now keeps a keyboard retry available on a failed write and returns focus to the file field after cancel or success. A successful write followed by a failed UI refresh reports restored counts and reload guidance, not a second restore prompt. Two Chromium restore scenarios passed with synthetic uploads and responses; integrated TypeScript and localization passed. Data verification and confirmation remain required.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
