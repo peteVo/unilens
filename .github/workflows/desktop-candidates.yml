@@ -6,6 +6,10 @@ on:
         description: Record this exact unsigned candidate source in package metadata
         type: boolean
         default: false
+      capture_windows_inventory:
+        description: Record four fixed components from the disposable installed Windows candidate
+        type: boolean
+        default: false
       capture_performance:
         description: "Capture five fresh-profile DEB and NSIS smoke runs (OS caches not flushed)"
         type: boolean
@@ -111,6 +115,7 @@ jobs:
       - name: Build, install, verify and uninstall the Windows candidates
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          CAPTURE_WINDOWS_INVENTORY: ${{ inputs.capture_windows_inventory && '1' || '0' }}
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -151,6 +156,17 @@ jobs:
               if ($LASTEXITCODE -ne 0) { $repeatFailed = $true; break }
             }
           }
+          $inventoryFailed = $false
+          if ($env:CAPTURE_WINDOWS_INVENTORY -eq '1') {
+            $version = node -p "require('./apps/desktop/package.json').version"
+            if ($LASTEXITCODE -ne 0) { throw 'Windows candidate version unavailable' }
+            $inventoryOut = Join-Path $releaseDir 'windows-installed-inventory.json'
+            $inventoryFailed = & {
+              $PSNativeCommandUseErrorActionPreference = $false
+              python scripts/inventory-candidate-nsis.py capture "$version" > $inventoryOut
+              return $LASTEXITCODE -ne 0
+            }
+          }
           $uninstall = Get-ChildItem -LiteralPath $installed -Filter 'Uninstall*.exe' | Select-Object -First 1
           if (-not $uninstall) { throw 'Windows uninstaller was not created' }
           $appProfile = Join-Path $env:APPDATA 'UniLens'
@@ -163,6 +179,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows candidate manifest generation failed' }
           Get-Content (Join-Path $releaseDir 'SHA256SUMS-windows')
           if ($repeatFailed) { throw 'Optional NSIS smoke capture failed' }
+          if ($inventoryFailed) { throw 'Optional installed Windows inventory failed' }
+      - name: Upload optional installed Windows component evidence
+        if: runner.os == 'Windows' && inputs.capture_windows_inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: unilens-windows-installed-inventory
+          retention-days: 30
+          if-no-files-found: error
+          path: apps/desktop/release/windows-installed-inventory.json
       - name: Upload Windows candidate installers
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
