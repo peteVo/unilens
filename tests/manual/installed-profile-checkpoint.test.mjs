@@ -112,3 +112,41 @@ test("proves the same fixture database upgraded from original to the two new mig
     await rm(root,{recursive:true,force:true});
   }
 });
+
+test("keeps the original 0030 checkpoint ungrouped and requires the explicit synthetic term only in B", async () => {
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), "unilens-term-checkpoints-"));
+  const at = (...parts) => path.join(root, ...parts);
+  const old = at("0030"), profile = at("profile"), dbFile = at("profile","fixture.db"), backups = at("profile","backups");
+  const latest = path.resolve("migrations"), email = "term-schema@example.test";
+  // Order intentionally differs from SQL sort order: compare the selected original ID, not array position after sorting.
+  const a = { id:"z-original", name:"Original course" }, b = { id:"a-new", name:"B-only course" };
+  const secrets = { SESSION_SECRET:"term-fixture-session".repeat(3), FEED_SECRET:"term-fixture-feed".repeat(3) };
+  const time = i => "2026-01-01T10:" + i + ":00.000Z";
+  let db;
+  try {
+    await mkdir(old,{mode:0o700}); await mkdir(profile,{mode:0o700});
+    for (const name of (await readdir(latest)).filter(n=>n.endsWith(".sql")&&n<"0031"))
+      await copyFile(path.join(latest,name),path.join(old,name));
+    db=openD1Database(dbFile,{migrationsDir:old});
+    const add = c => db.prepare("INSERT INTO courses(id,user_id,name,code,color) VALUES (?,'u1',?,'QA','sage')").bind(c.id,c.name).run();
+    await db.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES ('u1',?,'fixture','fixture',?)").bind(email,time("00")).run();
+    await add(a);
+    await createBackup(dbFile,backups,secrets,new Date(time("00")));
+    const first = await holdCheckpoint(profile,time("00"),at("held-a"),email,[a],undefined,"original-term-schema");
+    db.close(); db=undefined;
+    db=openD1Database(dbFile,{migrationsDir:latest});
+    assert.equal(await db.prepare("SELECT term_label FROM courses WHERE id=?").bind(a.id).first("term_label"),null);
+    await add(b);
+    await createBackup(dbFile,backups,secrets,new Date(time("10")));
+    await holdCheckpoint(profile,time("10"),at("unlabelled-b"),email,[a,b]);
+    await assert.rejects(inspectCheckpoint(at("unlabelled-b"),email,[a,b],undefined,"migrated-term-schema"));
+    await db.prepare("UPDATE courses SET term_label=? WHERE id=?").bind("Synthetic spring term",a.id).run();
+    await createBackup(dbFile,backups,secrets,new Date(time("20")));
+    const second = await holdCheckpoint(profile,time("20"),at("held-b"),email,[a,b],undefined,"migrated-term-schema");
+    assert.deepEqual(await inspectCheckpoint(at("held-a"),email,[a],undefined,"original-term-schema"),first);
+    assert.deepEqual(await inspectCheckpoint(at("held-b"),email,[a,b],undefined,"migrated-term-schema"),second);
+    await assert.rejects(inspectCheckpoint(at("held-b"),email,[b,a],undefined,"migrated-term-schema"));
+    await assert.rejects(inspectCheckpoint(at("held-b"),email,[a,b],undefined,"original-term-schema"));
+    await assert.rejects(inspectCheckpoint(at("held-a"),email,[a],undefined,"migrated-term-schema"));
+  } finally {db?.close(); await rm(root,{recursive:true,force:true});}
+});

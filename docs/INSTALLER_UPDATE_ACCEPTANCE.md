@@ -80,3 +80,7 @@ The installed B preserved the original account, course ID and exact pinned PDF o
 ### Separate test-key readiness on the actual fixture bytes
 
 The [offline rehearsal](../tests/manual/preflight-installed-fixture-update.ts) ran locally on both exact fixture installers above. For each it verified a temporary Ed25519 test signature over the independently pinned bytes, confirmed an independently seeded synthetic recovery point in another scratch workspace, and recorded `prepared` with `installAuthorized: false`. A false checksum was rejected on the same DEB bytes. No installer was launched by this check; it ran separately from the hosted installer evidence. No production key or signature was involved.
+
+### Follow-up: verify course-term schema 0031
+
+The disposable-only installer rehearsals can select `exercise_term_label_migration` with data recovery (not the older 0029/0030 migration switch). Pin an exact 0030 A candidate and an exact 0031-or-later fixture B. Verify the original course is ungrouped on first B launch; set a known synthetic label explicitly through the packaged app, and verify only that course has the label in the retained B backup. A recovery still goes into a separate fresh profile and must not contain the new column or B-only data. Keep both retained backups unchanged. Local checkpoint tests do not certify actual installed packages; record the exact hosted run IDs separately after they pass.

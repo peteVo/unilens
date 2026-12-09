@@ -18,6 +18,10 @@ on:
         description: Verify the two pinned desktop schema migrations in the retained snapshots
         type: boolean
         default: false
+      exercise_term_label_migration:
+        description: Verify the optional 0031 course term column and explicit label in B
+        type: boolean
+        default: false
       a_run:
         description: Successful desktop-candidates.yml run containing the 0.2.0 NSIS setup
         type: string
@@ -65,6 +69,7 @@ jobs:
       EXERCISE_RECOVERY: ${{ inputs.exercise_data_recovery }}
       EXERCISE_PDF: ${{ inputs.exercise_managed_pdf }}
       EXERCISE_SCHEMA: ${{ inputs.exercise_schema_migration }}
+      EXERCISE_TERM: ${{ inputs.exercise_term_label_migration }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,6 +84,7 @@ jobs:
           [[ "$A_RUN" != "$B_RUN" && "$A_COMMIT" != "$B_COMMIT" && "$A_DIGEST" != "$B_DIGEST" ]]
           [[ "$EXERCISE_PDF" != true || "$EXERCISE_RECOVERY" == true ]]
           [[ "$EXERCISE_SCHEMA" != true || "$EXERCISE_RECOVERY" == true ]]
+          [[ "$EXERCISE_TERM" != true || ( "$EXERCISE_RECOVERY" == true && "$EXERCISE_SCHEMA" != true ) ]]
           test -f tests/manual/rehearse-installed-profile.mjs
           scratch="$(mktemp -d "$(cygpath -u "$RUNNER_TEMP")/unilens-nsis-rehearsal.XXXXXXXX")"
           # Use the hosted runner temp folder’s inherited Windows ACL; Git Bash cannot chmod NTFS here.
@@ -214,6 +220,7 @@ jobs:
               if ($phase -ne 'restore-a' -and $env:EXERCISE_RECOVERY -ceq 'true') { $argv += '--with-recovery' }
               if ($env:EXERCISE_PDF -ceq 'true') { $argv += '--with-managed-pdf' }
               if ($env:EXERCISE_SCHEMA -ceq 'true') { $argv += '--with-migration-proof' }
+              if ($env:EXERCISE_TERM -ceq 'true') { $argv += '--with-term-migration-proof' }
               Write-Host "Starting the disposable app observation: $phase."
               $nodeCmd = Get-Command node.exe -CommandType Application | Select-Object -First 1
               if (!$nodeCmd -or !(Test-Path -LiteralPath $nodeCmd.Source -PathType Leaf)) { throw 'No exact Node executable found' }
@@ -246,6 +253,7 @@ jobs:
           if ($env:EXERCISE_RECOVERY -ceq 'true' -and $seed.checkpoint -cne 'a-only') { throw 'No retained A recovery point' }
           if ($env:EXERCISE_PDF -ceq 'true' -and $seed.managedPdfVerified -cne $true) { throw 'No matched managed PDF observation' }
           if ($env:EXERCISE_SCHEMA -ceq 'true' -and $seed.verifiedSchema -cne 'original-schema') { throw 'No expected schema evidence' }
+          if ($env:EXERCISE_TERM -ceq 'true' -and $seed.verifiedSchema -cne 'original-term-schema') { throw 'No expected term schema evidence' }
           InstallPinned $b $env:B_DIGEST
           if ((CheckInventory '0.2.1') -cne $key) { throw 'B did not replace the original registered product' }
           $seen = Probe 'verify-b' $seed.runId
@@ -255,6 +263,7 @@ jobs:
               !$seen.bOnlyCourseId -or $seen.bOnlyCourseId -ceq $seed.courseId)) { throw 'No distinct retained B recovery point' }
           if ($env:EXERCISE_PDF -ceq 'true' -and $seen.managedPdfVerified -cne $true) { throw 'No matched managed PDF observation' }
           if ($env:EXERCISE_SCHEMA -ceq 'true' -and $seen.verifiedSchema -cne 'migrated-schema') { throw 'No expected schema evidence' }
+          if ($env:EXERCISE_TERM -ceq 'true' -and $seen.verifiedSchema -cne 'migrated-term-schema') { throw 'No expected term schema evidence' }
           'Same synthetic account and course ID observed after per-user A to B install.' >> $env:GITHUB_STEP_SUMMARY
           RemoveOwned '0.2.1' $key
           InstallPinned $a $env:A_DIGEST
@@ -277,6 +286,10 @@ jobs:
               $schemaFinding = 'Only B held the two new migrations; A recovered the original schema in a separate profile.'
               Write-Host $schemaFinding
               $schemaFinding >> $env:GITHUB_STEP_SUMMARY
+            }
+            if ($env:EXERCISE_TERM -ceq 'true') {
+              if ($restored.verifiedSchema -cne 'original-term-schema') { throw 'No recovered old term schema evidence' }
+              'B migrated the old course from ungrouped to an explicit synthetic term. Fresh A recovered without the new column.' >> $env:GITHUB_STEP_SUMMARY
             }
             if ($env:EXERCISE_PDF -ceq 'true') {
               if ($restored.managedPdfVerified -cne $true) { throw 'No restored managed PDF observation' }

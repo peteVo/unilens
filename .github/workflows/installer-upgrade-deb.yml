@@ -18,6 +18,10 @@ on:
         description: Verify the two pinned desktop schema migrations in the retained snapshots
         type: boolean
         default: false
+      exercise_term_label_migration:
+        description: Verify the optional 0031 course term column and explicit label in B
+        type: boolean
+        default: false
       a_run:
         description: Successful desktop-candidates.yml run containing the 0.2.0 DEB
         type: string
@@ -65,6 +69,7 @@ jobs:
       EXERCISE_RECOVERY: ${{ inputs.exercise_data_recovery }}
       EXERCISE_PDF: ${{ inputs.exercise_managed_pdf }}
       EXERCISE_SCHEMA: ${{ inputs.exercise_schema_migration }}
+      EXERCISE_TERM: ${{ inputs.exercise_term_label_migration }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,6 +84,7 @@ jobs:
           [[ "$A_RUN" != "$B_RUN" && "$A_COMMIT" != "$B_COMMIT" && "$A_DIGEST" != "$B_DIGEST" ]]
           [[ "$EXERCISE_PDF" != true || "$EXERCISE_RECOVERY" == true ]]
           [[ "$EXERCISE_SCHEMA" != true || "$EXERCISE_RECOVERY" == true ]]
+          [[ "$EXERCISE_TERM" != true || ( "$EXERCISE_RECOVERY" == true && "$EXERCISE_SCHEMA" != true ) ]]
           test -f tests/manual/rehearse-installed-profile.mjs
           scratch="$(mktemp -d "$RUNNER_TEMP/unilens-deb-rehearsal.XXXXXXXX")"
           mkdir -m 700 "$scratch/a" "$scratch/b" "$scratch/profiles"
@@ -169,6 +175,7 @@ jobs:
           if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
           if [[ "$EXERCISE_PDF" == true ]]; then args+=(--with-managed-pdf); fi
           if [[ "$EXERCISE_SCHEMA" == true ]]; then args+=(--with-migration-proof); fi
+          if [[ "$EXERCISE_TERM" == true ]]; then args+=(--with-term-migration-proof); fi
           if xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest seed-a "$exe" "${args[@]}" > "$REHEARSAL/seed.json"; then
             echo 'seed-a: display and harness exited successfully.'
@@ -180,12 +187,13 @@ jobs:
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/seed.json"
-          jq -e --arg recovery "$EXERCISE_RECOVERY" --arg with_pdf "$EXERCISE_PDF" --arg with_schema "$EXERCISE_SCHEMA" '
+          jq -e --arg recovery "$EXERCISE_RECOVERY" --arg with_pdf "$EXERCISE_PDF" --arg with_schema "$EXERCISE_SCHEMA" --arg with_term "$EXERCISE_TERM" '
             .phase=="seed-a" and .version=="0.2.0" and .result=="synthetic-profile-seeded"
             and (.runId | test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"))
             and .courseId != null and ($recovery != "true" or .checkpoint == "a-only")
             and ($with_pdf != "true" or .managedPdfVerified == true)
             and ($with_schema != "true" or .verifiedSchema == "original-schema")
+            and ($with_term != "true" or .verifiedSchema == "original-term-schema")
             ' "$REHEARSAL/seed.json" > /dev/null
 
       - name: Upgrade to B and observe the same workspace
@@ -203,6 +211,7 @@ jobs:
           if [[ "$EXERCISE_RECOVERY" == true ]]; then args=(--with-recovery); fi
           if [[ "$EXERCISE_PDF" == true ]]; then args+=(--with-managed-pdf); fi
           if [[ "$EXERCISE_SCHEMA" == true ]]; then args+=(--with-migration-proof); fi
+          if [[ "$EXERCISE_TERM" == true ]]; then args+=(--with-term-migration-proof); fi
           if xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest verify-b /opt/UniLens/unilens "$run_id" "${args[@]}" > "$REHEARSAL/verified.json"; then
             echo 'verify-b: display and harness exited successfully.'
@@ -214,13 +223,14 @@ jobs:
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/verified.json"
-          jq -es --arg recovery "$EXERCISE_RECOVERY" --arg with_pdf "$EXERCISE_PDF" --arg with_schema "$EXERCISE_SCHEMA" 'length == 2 and .[1].phase == "verify-b" and .[1].version == "0.2.1"
+          jq -es --arg recovery "$EXERCISE_RECOVERY" --arg with_pdf "$EXERCISE_PDF" --arg with_schema "$EXERCISE_SCHEMA" --arg with_term "$EXERCISE_TERM" 'length == 2 and .[1].phase == "verify-b" and .[1].version == "0.2.1"
             and .[1].result == "same-synthetic-course-visible" and .[0].runId == .[1].runId
             and .[0].courseId != null and .[0].courseId == .[1].courseId
             and ($recovery != "true" or (.[1].checkpoint == "a-plus-b" and .[1].bOnlyCourseId != null
               and .[1].bOnlyCourseId != .[0].courseId))
             and ($with_pdf != "true" or .[1].managedPdfVerified == true)
-            and ($with_schema != "true" or .[1].verifiedSchema == "migrated-schema")' \
+            and ($with_schema != "true" or .[1].verifiedSchema == "migrated-schema")
+            and ($with_term != "true" or .[1].verifiedSchema == "migrated-term-schema")' \
             "$REHEARSAL/seed.json" "$REHEARSAL/verified.json" > /dev/null
           echo 'Installed B displayed the synthetic course with the same ID and account in the A profile.' | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -244,6 +254,7 @@ jobs:
           args=()
           if [[ "$EXERCISE_PDF" == true ]]; then args+=(--with-managed-pdf); fi
           if [[ "$EXERCISE_SCHEMA" == true ]]; then args+=(--with-migration-proof); fi
+          if [[ "$EXERCISE_TERM" == true ]]; then args+=(--with-term-migration-proof); fi
           if xvfb-run -a -e /dev/stderr env UNILENS_REHEARSAL_SCRATCH="$REHEARSAL/profiles" node tests/manual/rehearse-installed-profile.mjs \
             --disposable-guest restore-a /opt/UniLens/unilens "$run_id" "${args[@]}" > "$REHEARSAL/restored.json"; then
             echo 'restore-a: display and harness exited successfully.'
@@ -255,17 +266,21 @@ jobs:
             exit "$rc"
           fi
           jq -c '{phase,version,result,checkpoint,runIdPresent:has("runId"),courseIdPresent:has("courseId")}' "$REHEARSAL/restored.json"
-          jq -es --arg with_pdf "$EXERCISE_PDF" --arg with_schema "$EXERCISE_SCHEMA" 'length == 3 and .[2].phase == "restore-a" and .[2].version == "0.2.0"
+          jq -es --arg with_pdf "$EXERCISE_PDF" --arg with_schema "$EXERCISE_SCHEMA" --arg with_term "$EXERCISE_TERM" 'length == 3 and .[2].phase == "restore-a" and .[2].version == "0.2.0"
             and .[2].result == "a-checkpoint-restored-on-fresh-profile"
             and .[0].runId == .[2].runId and .[0].courseId == .[2].courseId
             and .[1].bOnlyCourseId == .[2].bOnlyCourseId and .[1].bOnlyCourseId != null
             and .[2].bOnlyAbsent == true and .[2].retainedCheckpointsUnchanged == true
             and ($with_pdf != "true" or .[2].managedPdfVerified == true)
-            and ($with_schema != "true" or .[2].verifiedSchema == "original-schema")' \
+            and ($with_schema != "true" or .[2].verifiedSchema == "original-schema")
+            and ($with_term != "true" or .[2].verifiedSchema == "original-term-schema")' \
             "$REHEARSAL/seed.json" "$REHEARSAL/verified.json" "$REHEARSAL/restored.json" > /dev/null
           echo 'A-only course and original ID recovered in a fresh A profile; both complete synthetic checkpoints unchanged.' | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ "$EXERCISE_SCHEMA" == true ]]; then
             echo 'Only B held the two new migrations; A recovered the original schema in a separate profile.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ "$EXERCISE_TERM" == true ]]; then
+            echo 'B migrated the old course from ungrouped to an explicit synthetic term. Fresh A recovered without the new column.' | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           if [[ "$EXERCISE_PDF" == true ]]; then
             echo 'The same pinned managed PDF and revision rendered in A, upgraded B and recovered A.' | tee -a "$GITHUB_STEP_SUMMARY"

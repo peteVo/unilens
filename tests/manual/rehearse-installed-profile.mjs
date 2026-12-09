@@ -6,6 +6,7 @@
 // node tests/manual/rehearse-installed-profile.mjs --disposable-guest restore-a ABSOLUTE_INSTALLED_EXE RUN_ID
 // Optional PDF variant: append --with-managed-pdf after the other flags in all three phases.
 // Actual migration variant: append --with-migration-proof last; only for pinned A/B builds with known different schema.
+// For the separate 0031 checkpoint use --with-term-migration-proof instead, never both.
 // Never upload the synthetic profile, checkpoints or secrets. Only the small JSON results are evidence.
 // Never supply a profile path. Discard the guest afterwards; no recursive cleanup or installer runs here.
 import assert from "node:assert/strict";
@@ -17,6 +18,8 @@ import path from "node:path";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const format = "unilens-installed-profile-rehearsal-v1";
+const termFixture = "Synthetic spring term";
+const termMigrationName = "0031_course_term_label.sql";
 let stage = "consent and input checks";
 
 async function directoryId(dir) {
@@ -118,7 +121,22 @@ export async function inspectCheckpoint(directory, email, expectedCourses, pdf, 
     const uri = pathToFileURL(path.join(directory, "workspace.sqlite"));
     uri.search = "?mode=ro&immutable=1";
     check.prepare("ATTACH DATABASE ? AS held").run(uri.href);
-    if (migration !== "not-checked") {
+    if (migration === "original-term-schema" || migration === "migrated-term-schema") {
+      const newer = migration === "migrated-term-schema";
+      const names = ["0029_desktop_reminder_receipts.sql", "0030_course_archive.sql", termMigrationName];
+      const applied = check.prepare("SELECT name FROM held.d1_migrations WHERE name IN (?,?,?) ORDER BY name").all(...names);
+      assert.deepEqual(applied.map(r => r.name), newer ? names : names.slice(0, 2));
+      const columns = check.prepare("PRAGMA held.table_info(courses)").all();
+      assert.equal(columns.some(r => r.name === "term_label"), newer);
+      assert.equal(columns.some(r => r.name === "archived_at"), true);
+      assert.equal(check.prepare("SELECT count(*) AS n FROM held.courses WHERE archived_at IS NOT NULL").get().n, 0);
+      if (newer) {
+        const labels = check.prepare("SELECT id,term_label FROM held.courses ORDER BY id LIMIT 3").all();
+        assert.equal(expectedCourses.length, 2);
+        assert.deepEqual(labels.map(r=>[r.id,r.term_label]), expectedCourses.map((r,i)=>[r.id,i===0 ? termFixture : null])
+          .sort(([x],[y])=>x<y?-1:x>y?1:0));
+      }
+    } else if (migration !== "not-checked") {
       assert(migration === "original-schema" || migration === "migrated-schema");
       const newer = migration === "migrated-schema";
       const names = ["0029_desktop_reminder_receipts.sql", "0030_course_archive.sql"];
@@ -169,7 +187,8 @@ export async function holdCheckpoint(profile, iso, destination, email, courses, 
 }
 
 async function run(args) {
-  const migrationProof = args.at(-1) === "--with-migration-proof";
+  const termProof = args.at(-1) === "--with-term-migration-proof";
+  const migrationProof = termProof || args.at(-1) === "--with-migration-proof";
   if (migrationProof) args = args.slice(0, -1);
   const managedPdf = args.at(-1) === "--with-managed-pdf";
   if (managedPdf) args = args.slice(0, -1);
@@ -179,7 +198,8 @@ async function run(args) {
   const restore = phase === "restore-a";
   const seed = phase === "seed-a";
   assert(!(managedPdf || migrationProof) || recovery || restore);
-  const schemaA = migrationProof ? "original-schema" : undefined, schemaB = migrationProof ? "migrated-schema" : undefined;
+  const schemaA = termProof ? "original-term-schema" : migrationProof ? "original-schema" : undefined;
+  const schemaB = termProof ? "migrated-term-schema" : migrationProof ? "migrated-schema" : undefined;
   assert(consent === "--disposable-guest" && (seed ? args.length === 3 : (phase === "verify-b" || (restore && !recovery)) && args.length === 4 && uuid.test(priorId)));
   assert(["linux", "win32"].includes(process.platform) && process.arch === "x64");
   assert(!process.getuid || process.getuid() !== 0);
@@ -220,7 +240,7 @@ async function run(args) {
     assert(before.version === "0.2.0" && uuid.test(before.courseId));
     if (restore || recovery) {
       assert.equal(Boolean(before.pdf), managedPdf);
-      assert.equal(Boolean(before.schema), migrationProof);
+      assert.equal(before.schema, schemaA);
       assert.deepEqual(await inspectCheckpoint(checkpointA, email, [{ id: before.courseId, name: course }], before.pdf, schemaA), before.backup);
     }
     if (restore) {
@@ -331,6 +351,27 @@ async function run(args) {
     courseId = data.courses[0].id;
     assert(uuid.test(courseId));
     if (!seed) assert.equal(courseId, before.courseId);
+    if (termProof) {
+      stage = "checking explicit term metadata in the installed app";
+      const term = await page.evaluate(async ({courseId, label, migrated})=>{
+        const load = async () => {
+          const res = await fetch("/api/data", {cache:"no-store"});
+          if (!res.ok) throw Error("No term snapshot");
+          const row = (await res.json()).courses.find(c=>c.id===courseId);
+          if (!row) throw Error("No original synthetic course");
+          return Object.hasOwn(row,"term_label") ? row.term_label : "absent";
+        };
+        const before = await load();
+        if (!migrated || before!==null) return {before};
+        const res = await fetch("/api/courses/"+encodeURIComponent(courseId)+"/term",{
+          method:"PUT",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({term_label:label,expected_term_label:null}),redirect:"error",
+        });
+        if (!res.ok) throw Error("Could not label the original course");
+        return {before,after:await load()};
+      },{courseId,label:termFixture,migrated:!seed&&!restore});
+      assert.deepEqual(term, seed||restore ? {before:"absent"} : {before:null,after:termFixture});
+    }
     if (managedPdf) {
       // Match the established installed smoke: reload after the new course is
       // committed so Library resolves a fresh persisted account/course snapshot.
