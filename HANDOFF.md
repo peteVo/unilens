@@ -136,6 +136,10 @@ When Reveal answer disappears, keyboard focus now moves to the answer, not a sco
 
 An offline CLI now converts the documented path-free TSV to bounded deterministic JSON, including the actual checkout lockfile and sorted TSV digests. The measured local input was 101 declared package/version/license rows; nonstandard declarations are counted but not printed. Two focused tests passed on integrated omarchy master. The report is useful for comparisons and is not a platform release SBOM.
 
+## M35 portable Windows acceptance scope (2026-12-09)
+
+[Portable acceptance plan](docs/WINDOWS_PORTABLE_ACCEPTANCE.md) distinguishes the actual Windows launcher wrapper and its child app from a PE-header check, unpacked-app launch or NSIS install. The evidence today is header-only. A suitable Windows host must run the exact wrapper with its synthetic profile, record first-run behavior and bound cleanup without lowering sandbox protections. No host was activated or package executed for this note.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
