@@ -22,6 +22,18 @@ export type CrossDeviceEnv = {
 
 const uuidInput = z.string().uuid();
 const sinceInput = z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString());
+const changePageSize = 200;
+const changePageInput = z.string().regex(/^(0|[1-9]\d{0,15})$/)
+  .transform(Number).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
+type SyncChange = {
+  id: string;
+  item_id: string | null;
+  title: string;
+  kind: string;
+  created_at: string;
+  seq?: number;
+};
+
 const dayMs = 86_400_000;
 
 type PairedDeviceRow = {
@@ -164,6 +176,12 @@ deviceSyncRoutes.get("/", async (c) => {
   }
   const nowIso = new Date().toISOString();
   const sinceParam = c.req.query("since");
+  const afterParam = c.req.query("after");
+  const after = afterParam === undefined ? undefined : changePageInput.safeParse(afterParam);
+  if ((after && !after.success) || (sinceParam !== undefined && after !== undefined)) {
+    return c.json({ error: "Use one valid device change cursor." }, 400);
+  }
+  const afterSeq = after?.data;
   const sinceIso = sinceParam ? sinceInput.parse(sinceParam) : null;
 
   const device = await authenticateDevice(c.env.DB, c.req.header("Authorization"), nowIso);
@@ -184,21 +202,36 @@ deviceSyncRoutes.get("/", async (c) => {
       id: string; course_id: string | null; title: string; kind: string;
       starts_at: string; ends_at: string | null; all_day: number; status: string; verification: string;
     }>(),
-    sinceIso
+    afterSeq !== undefined
+      ? db.prepare(
+        `SELECT change.id,change.item_id,change.title,change.kind,change.created_at,ordered.seq
+         FROM device_change_order ordered JOIN changes change
+           ON change.id=ordered.change_id AND change.user_id=ordered.user_id
+         WHERE ordered.user_id=?1 AND ordered.seq>?2
+         ORDER BY ordered.seq LIMIT ?3`,
+      ).bind(user, afterSeq, changePageSize + 1).all<SyncChange>()
+      : sinceIso
       ? db.prepare(
         `SELECT id,item_id,title,kind,created_at FROM changes
          WHERE user_id=?1 AND created_at>?2 ORDER BY created_at,id LIMIT 200`,
-      ).bind(user, sinceIso).all<{ id: string; item_id: string | null; title: string; kind: string; created_at: string }>()
+      ).bind(user, sinceIso).all<SyncChange>()
       : db.prepare(
         `SELECT id,item_id,title,kind,created_at FROM changes
          WHERE user_id=?1 ORDER BY created_at DESC,id DESC LIMIT 50`,
-      ).bind(user).all<{ id: string; item_id: string | null; title: string; kind: string; created_at: string }>(),
+      ).bind(user).all<SyncChange>(),
     db.prepare(
       "SELECT quiet_start,quiet_end FROM preferences WHERE user_id=?",
     ).bind(user).first<{ quiet_start: number; quiet_end: number }>(),
     db.prepare("SELECT dedupe_key FROM device_sync_acks WHERE device_id=?")
       .bind(device.id).all<{ dedupe_key: string }>(),
   ]);
+
+  const page = afterSeq === undefined ? changesRes.results : changesRes.results.slice(0, changePageSize);
+  const changes = page.map(({ seq: _seq, ...row }) => row);
+  const changePage = afterSeq === undefined ? null : {
+    after: String(page.at(-1)?.seq ?? afterSeq),
+    has_more: changesRes.results.length > changePageSize,
+  };
 
   const formatHour = (h: number) => `${String(h).padStart(2, "0")}:00`;
   const quietStartHour = prefsRow?.quiet_start ?? defaultPreferences.quiet_start;
@@ -240,7 +273,8 @@ deviceSyncRoutes.get("/", async (c) => {
     device: { id: device.id, device_name: device.device_name, scope: device.scope },
     courses: coursesRes.results,
     items: itemsRes.results,
-    changes: changesRes.results,
+    changes,
+    ...(changePage ? { change_page: changePage } : {}),
     alerts: alertResult,
   });
 });

@@ -481,3 +481,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Added the Moodle setup form in Sources with required consent, masked token, independent optional read-only permissions, first-sync action, partial-result feedback, retry, and revocation. Live access remains disabled by default.
 - On omarchy, `pnpm build`, `pnpm test` (220 passed, 1 skipped) and the Chromium university-connections browser suite (3 passed with synthetic API responses) passed. This is not a packaged desktop or live university result.
 - Next D009: prove that bounded paging cannot lose same-timestamp changes, then exercise opt-in pairing and phone-view workflows with synthetic clients. Do not expose the restricted desktop gateway or widen existing network access.
+
+### 2026-12-09 — M32 private-device change paging slice
+
+- Migration 0027 backfills per-workspace ordering and assigns new change sequences transactionally. The optional `after` cursor records the last delivered change even across same-timestamp rows, page caps, deletions and late inserts. No auth, listener or default network settings changed.
+- Omarchy: `pnpm test` (220 passed, 1 skipped), `pnpm build`, native desktop tests (8 passed), and all migrations on temporary local D1 passed. Synthetic API tests cover 407 changes and tenant isolation. Previous Moodle event commit `1e742e6` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48317939861).
+- Next: cursor-safe course/item snapshots, pairing UI and phone client behind the existing authorization gates, then prove a restricted private HTTPS boundary without enabling live exposure.

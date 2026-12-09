@@ -32,6 +32,8 @@ const additiveTables = [
   "university_connectors",
   "paired_devices",
   "device_sync_acks",
+  "device_change_counters",
+  "device_change_order",
 ];
 const optionalTables = ["actions", "materials", "material_files", ...additiveTables];
 const tables = [

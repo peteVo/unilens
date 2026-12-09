@@ -40,6 +40,10 @@ Moodle calendar sync requests only courses from the consented enrollment lookup.
 
 Sources → University connections supports graphical Moodle setup with a masked, non-redisplayed token, explicit course access consent and optional calendar/deadline scopes. The user initiates first sync separately and sees partial results; disconnect retains earlier imports. The build, 220 unit tests (1 skipped), and 3 synthetic Chromium workflow tests passed on omarchy. No live university requests were made. Next: D009, first eliminate dropped paging results and build a synthetic pairing journey before designing any network listener. Keep private access off by default.
 
+### M32 private-device change paging checkpoint (2026-12-09)
+
+The optional read-only device endpoint now supports `after=0` and per-workspace sequence cursors. It pages by insertion order without skipping equal timestamps, reusing a deleted cursor, or exposing another account's records. The legacy timestamp query still works; future clients should use `change_page.after`. Verified on omarchy with 407 synthetic changes (including timestamp ties), native desktop contract tests (8 passed), the full unit suite (220 passed, 1 skipped), build, and the complete migration chain on temporary local D1. No listener/config changes or phone access were made. Next: page the initial course/item snapshot too, then add a synthetic pairing journey and private transport boundary tests.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

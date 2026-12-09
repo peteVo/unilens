@@ -17,7 +17,7 @@ UniLens is **local-first with the desktop workspace as the single authoritative 
 
 ## Read-Only Sync, Reconnect & Quiet-Hours Notification Dedupe
 
-- Paired devices pull authoritative read-only deltas via `GET /api/device-sync?since=<cursor>` and acknowledge delivered notifications via `POST /api/device-sync/ack`.
+- Paired devices can page change records through `GET /api/device-sync?after=0`, then send the last processed response’s `change_page.after` until `has_more` is false. A subsequent poll resumes from the same cursor. This sequence is account-scoped and does not rely on clock timestamps. The legacy `since` parameter cannot be combined with `after`. The current course/item snapshot is separate from change pagination. Paired clients acknowledge delivered notifications via `POST /api/device-sync/ack`.
 - `device_sync_acks` (bounded to 500 keys per device) prevents duplicate alerts across offline reconnects and app restarts.
 - Quiet hours from `reminder_preferences` (`Europe/Berlin`) defer approaching deadline notifications cleanly (`deferred_quiet_hours`), with equal start/end times pausing all automatic alerts.
 

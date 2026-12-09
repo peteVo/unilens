@@ -252,6 +252,54 @@ describe("M24 optional private cross-device access", () => {
       expect(syncQuiet.alerts.deferred_quiet_hours).toBe(1);
       expect(syncQuiet.alerts.deliverable).toHaveLength(0);
 
+      // Incremental paging cannot lose ties or return another account's records.
+      const userB = "22222222-2222-4222-8222-222222222222";
+      await createSessionCookie(db, userB, "b@example.test");
+      await db.batch([
+        db.prepare(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<405)
+          INSERT INTO changes(id,user_id,item_id,title,kind,created_at)
+          SELECT printf('page-%03d', n),?,NULL,'Synthetic change','created','2026-11-10T13:00:00.250Z'
+          FROM seq ORDER BY n DESC`).bind(userA),
+        db.prepare(`INSERT INTO changes(id,user_id,item_id,title,kind,created_at)
+          VALUES ('foreign-change',?,NULL,'Another account','created','2026-11-10T13:00:00.250Z')`).bind(userB),
+      ]);
+      const deviceHeaders = { Authorization: `Bearer ${pair1.token}` };
+      const getPage = async (after: string) => {
+        const response = await call(`/api/device-sync?after=${after}`, { headers: deviceHeaders }, true);
+        expect(response.status).toBe(200);
+        return (await response.json()) as {
+          changes: { id: string; seq?: number }[];
+          change_page: { after: string; has_more: boolean };
+        };
+      };
+      expect((await call("/api/device-sync?after=-1", { headers: deviceHeaders }, true)).status).toBe(400);
+      expect((await call("/api/device-sync?after=0&since=2026-11-10T13:00:00Z", { headers: deviceHeaders }, true)).status).toBe(400);
+      const pagedIds: string[] = [];
+      let after = "0";
+      for (const [size, hasMore] of [[200, true], [200, true], [7, false]] as const) {
+        const page = await getPage(after);
+        expect(page.change_page.has_more).toBe(hasMore);
+        expect(page.changes).toHaveLength(size);
+        expect(page.changes.every((entry) => entry.seq === undefined)).toBe(true);
+        pagedIds.push(...page.changes.map((entry) => entry.id));
+        after = page.change_page.after;
+      }
+      expect(new Set(pagedIds).size).toBe(407);
+      expect(pagedIds).not.toContain("foreign-change");
+      expect(pagedIds.slice(0, 3)).toEqual(["chg1", "chg2", "page-405"]);
+      expect(pagedIds.at(-1)).toBe("page-001");
+      // A late insert with the same timestamp is still visible even after deleting the prior last row.
+      await db.batch([
+        db.prepare("DELETE FROM changes WHERE id='page-001'"),
+        db.prepare(`INSERT INTO changes(id,user_id,item_id,title,kind,created_at)
+          VALUES ('new-tied-change',?,NULL,'Late arrival','created','2026-11-10T13:00:00.250Z')`).bind(userA),
+      ]);
+      const last = await getPage(after);
+      expect(last.changes).toEqual([expect.objectContaining({ id: "new-tied-change" })]);
+      expect(Number(last.change_page.after)).toBe(Number(after) + 1);
+      expect(last.change_page.has_more).toBe(false);
+      expect((await getPage(last.change_page.after)).change_page.after).toBe(last.change_page.after);
+
       // Per-device revocation invalidates Device 1 while Device 2 keeps working
       expect((await call(`/api/devices/${pair1.device.id}/revoke`, {
         method: "POST",
