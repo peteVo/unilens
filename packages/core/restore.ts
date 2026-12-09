@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { actionInput, courseInput, itemInput } from "./index";
+import { actionInput, courseInput, courseTermLabel, itemInput } from "./index";
 
 const id = z.string().min(1).max(100);
 export type RestoreResult = {
@@ -10,6 +10,7 @@ export const restoreInput = z
   .object({
     courses: z.array(courseInput.extend({
       id,
+      term_label: courseTermLabel.nullable().optional(),
       archived_at: z.iso.datetime({ offset: true }).transform(value => new Date(value).toISOString()).nullable().optional(),
     })).max(200),
     sources: z

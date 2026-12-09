@@ -17,7 +17,7 @@ const migrationsDir = fileURLToPath(new URL("../../migrations/", import.meta.url
 test("native SQLite runs every migration, preserves returning rows and rolls back a failed batch", async () => {
   const db = openD1Database(":memory:", { migrationsDir });
   try {
-    assert.equal(await db.prepare("SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1").first("name"), "0030_course_archive.sql");
+    assert.equal(await db.prepare("SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1").first("name"), "0031_course_term_label.sql");
     const insert = db.prepare("INSERT INTO users (id,email,password_hash,salt,created_at) VALUES (?1,?2,'synthetic','synthetic','2026-12-06') RETURNING id");
     const one = insert.bind("one", "one@example.test");
     assert.equal(await one.first("id"), "one");

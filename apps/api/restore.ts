@@ -34,9 +34,9 @@ export async function restoreRecords(
       "courses",
       db
         .prepare(
-          "INSERT OR IGNORE INTO courses (id,user_id,name,code,color,archived_at) VALUES (?,?,?,?,?,?)",
+          "INSERT OR IGNORE INTO courses (id,user_id,name,code,color,archived_at,term_label) VALUES (?,?,?,?,?,?,?)",
         )
-        .bind(ids.get("courses:" + c.id), user, c.name, c.code, c.color, c.archived_at ?? null),
+        .bind(ids.get("courses:" + c.id), user, c.name, c.code, c.color, c.archived_at ?? null, c.term_label ?? null),
     );
   for (const s of data.sources)
     add(

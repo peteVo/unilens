@@ -1,6 +1,10 @@
 import ICAL from "ical.js";
 import { z } from "zod";
 
+// A literal display label, not a semester identifier or a rule for archiving courses.
+export const courseTermLabel = z.string().trim().min(1).max(64)
+  .refine(value => !/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(value), "Use a single line of plain text.");
+
 export const courseInput = z.object({
   name: z.string().trim().min(1).max(150),
   code: z.string().trim().max(30).default(""),
@@ -87,7 +91,7 @@ export type Action = z.infer<typeof actionInput> & {
   created_at: string;
 };
 // Older records exports and bundled demo snapshots have no archive marker; absence means active.
-export type Course = z.infer<typeof courseInput> & { id: string; archived_at?: string | null };
+export type Course = z.infer<typeof courseInput> & { id: string; archived_at?: string | null; term_label?: string | null };
 export type Item = z.infer<typeof itemInput> & {
   id: string;
   source_id: string | null;

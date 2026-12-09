@@ -5,6 +5,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
 import {
   courseInput,
+  courseTermLabel,
   itemInput,
   preferencesInput,
   validateFeed,
@@ -72,7 +73,7 @@ type Env = {
   REGISTRATION_OPEN?: string;
   DESKTOP_REMINDER_RECEIPTS?: boolean;
 };
-export const app = new Hono<{ Bindings: Env; Variables: { user: string } }>();
+export const app = new Hono<{ Bindings: Env; Variables: { user: string; workspaceSession?: true } }>();
 const apiBodyLimit = bodyLimit({
   maxSize: 2_100_000,
   onError: (c) => c.json({ error: "Request exceeds 2 MB." }, 413),
@@ -304,6 +305,7 @@ app.use("/api/*", async (c, next) => {
     if (!row || row.user_id !== payload.sub)
       return c.json({ error: "Session expired. Sign in again." }, 401);
     c.set("user", row.user_id);
+    c.set("workspaceSession", true);
   } catch {
     return c.json({ error: "Session expired. Sign in again." }, 401);
   }
@@ -391,7 +393,8 @@ app.get("/api/data", async (c) => {
   const [courses, items, sources, changes, prefs, actions] = await Promise.all([
     db
       .prepare(
-        "SELECT id,name,code,color,archived_at FROM courses WHERE user_id=? ORDER BY name",
+        // MCP's shared read-only snapshot keeps its prior course projection.
+        `SELECT id,name,code,color,archived_at${c.get("workspaceSession") ? ",term_label" : ""} FROM courses WHERE user_id=? ORDER BY name`,
       )
       .bind(user)
       .all(),
@@ -552,6 +555,18 @@ app.put("/api/courses/:id", async (c) => {
   return r.meta.changes
     ? c.json({ ok: true })
     : c.json({ error: "Course not found" }, 404);
+});
+// No inference from names, codes, dates or archive state. A stale selection cannot overwrite a new label.
+app.put("/api/courses/:id/term", async (c) => {
+  if (!c.get("workspaceSession")) return c.json({ error: "A workspace session is required." }, 403);
+  const id = z.string().min(1).max(100).parse(c.req.param("id"));
+  const { term_label, expected_term_label } = z.strictObject({
+    term_label: courseTermLabel.nullable(), expected_term_label: courseTermLabel.nullable(),
+  }).parse(await c.req.json());
+  const course = await c.env.DB.prepare(
+    "UPDATE courses SET term_label=? WHERE id=? AND user_id=? AND term_label IS ? RETURNING id,term_label",
+  ).bind(term_label, id, c.get("user"), expected_term_label).first<{id:string;term_label:string|null}>();
+  return course ? c.json(course) : c.json({error:"Course term changed or is unavailable. Review the current course."},409);
 });
 // Mark only this owned course. Do not alter or hide linked records, review state or originals.
 app.post("/api/courses/:id/archive", async (c) => {
