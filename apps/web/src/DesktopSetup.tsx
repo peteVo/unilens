@@ -57,24 +57,37 @@ export function DesktopSetup({ profile, onCreate, onProfile }: {
   onProfile: (profile: DesktopProfile) => void;
 }) {
   const tx = useText();
-  const [pending, setPending] = useState<"language" | "import">();
+  const [pending, setPending] = useState<"language" | "import" | "restart">();
   const busy = Boolean(pending);
   const [imported, setImported] = useState(false);
   const [notice, setNotice] = useState("");
+  const chooser = useRef<HTMLButtonElement>(null);
+  const focusRestart = useRef(false);
+  const importInFlight = useRef(false);
   const bridge = window.uniLensDesktop;
   if (!bridge) return null;
 
   const importBackup = async () => {
+    if (busy || imported || importInFlight.current) return;
+    importInFlight.current = true;
     setPending("import");
     setNotice("");
     try {
       const result = await bridge.importBackup();
-      if (result === "ready") setImported(true);
-      if (result === "occupied") setNotice("Backup import requires an unused desktop workspace.");
-      if (result === "failed") setNotice("This backup could not be verified and opened.");
+      switch (result) {
+        case "ready":
+          focusRestart.current = document.activeElement === chooser.current;
+          setImported(true);
+          break;
+        case "cancelled": break;
+        case "occupied": setNotice("Backup import requires an unused desktop workspace."); break;
+        case "busy": setNotice("Another backup import is in progress. Try again when it finishes."); break;
+        default: setNotice("This backup could not be verified and opened.");
+      }
     } catch {
       setNotice("This backup could not be verified and opened.");
     } finally {
+      importInFlight.current = false;
       setPending(undefined);
     }
   };
@@ -84,8 +97,15 @@ export function DesktopSetup({ profile, onCreate, onProfile }: {
       {imported ? (
         <>
           <p role="status">{tx("Backup verified. Restart UniLens to open your imported workspace.")}</p>
-          <button type="button" className="primary" onClick={() => {
-            void bridge.restartAfterImport().catch(() => setNotice("UniLens could not restart. Close and reopen the app."));
+          <button type="button" className="primary" ref={button => {
+            if (button && focusRestart.current) { focusRestart.current = false; button.focus(); }
+          }} aria-disabled={busy} onClick={async () => {
+            if (busy) return;
+            setPending("restart"); setNotice("");
+            try {
+              if (await bridge.restartAfterImport() !== true) setNotice("UniLens could not restart. Close and reopen the app.");
+            } catch { setNotice("UniLens could not restart. Close and reopen the app."); }
+            finally { setPending(undefined); }
           }}>{tx("Restart UniLens")}</button>
         </>
       ) : (
@@ -108,7 +128,7 @@ export function DesktopSetup({ profile, onCreate, onProfile }: {
           <p>{tx("Create a local account to work offline. You can set up AI later.")}</p>
           <div className="form-actions">
             <button type="button" className="primary" disabled={busy} onClick={onCreate}>{tx("Create local account")}</button>
-            <button type="button" className="secondary" disabled={busy} onClick={() => void importBackup()}>{tx("Choose backup folder")}</button>
+            <button type="button" className="secondary" ref={chooser} aria-disabled={busy} onClick={() => void importBackup()}>{tx("Choose backup folder")}</button>
           </div>
           <p className="small muted">{tx("Import copies a verified full backup into this app and keeps the original backup.")}</p>
           {pending === "import" && <p role="status">{tx("Verifying the selected backup…")}</p>}

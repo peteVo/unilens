@@ -2313,6 +2313,7 @@
   "Backup verified. Restart UniLens to open your imported workspace.": {"de": "Sicherung geprüft. Starte UniLens neu, um den importierten Arbeitsbereich zu öffnen.", "vi": "Đã xác minh bản sao lưu. Khởi động lại UniLens để mở không gian làm việc đã nhập."},
   "Restart UniLens": {"de": "UniLens neu starten", "vi": "Khởi động lại UniLens"},
   "Backup import requires an unused desktop workspace.": {"de": "Für den Sicherungsimport ist ein leerer Desktop-Arbeitsbereich erforderlich.", "vi": "Nhập bản sao lưu cần một không gian làm việc dành cho máy tính chưa được sử dụng."},
+  "Another backup import is in progress. Try again when it finishes.": {"de":"Eine Sicherung wird bereits importiert. Versuche es danach erneut.","vi":"Đang nhập một bản sao lưu khác. Hãy thử lại khi quá trình này hoàn tất."},
   "This backup could not be verified and opened.": {"de": "Diese Sicherung konnte nicht geprüft und geöffnet werden.", "vi": "Không thể xác minh và mở bản sao lưu này."},
   "UniLens could not restart. Close and reopen the app.": {"de": "UniLens konnte nicht neu starten. Schließe die App und öffne sie erneut.", "vi": "UniLens không thể khởi động lại. Hãy đóng rồi mở lại ứng dụng."},
   "The desktop language setting could not be saved.": {"de": "Die Spracheinstellung der Desktop-App konnte nicht gespeichert werden.", "vi": "Không thể lưu cài đặt ngôn ngữ của ứng dụng máy tính."},
