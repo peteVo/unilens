@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -14,11 +15,12 @@ const secrets={SESSION_SECRET:"synthetic-session".repeat(3), FEED_SECRET:"synthe
 test("eight manual saves on one day preserve seven restorable daily points, the legacy pool and the daily cadence across restart",async()=>{
   const tmp=await mkdtemp(path.join(os.tmpdir(),"unilens-backup-pools-")), directory=path.join(tmp,"backups"), database=path.join(tmp,"fixture.sqlite");
   const db=openD1Database(database,{migrationsDir:path.resolve("migrations")});
-  const day0=Date.UTC(2030,0,10), legacy=day0-DAY;let now=day0,fail=false;
-  const start=()=>startDesktopBackups({db,database,directory,secrets,now:()=>now,
+  const day0=Date.UTC(2030,0,10), legacy=day0-DAY;let now=day0;
+  const failures:string[]=[], managedFilesDir=path.join(tmp,"test-managed");
+  const start=()=>startDesktopBackups({db,database,directory,secrets,managedFilesDir,now:()=>now,
     createBackup:async(...args:Parameters<typeof createBackup>)=>{
-      if(fail)throw Error("Synthetic failure before writing");
-      return createBackup(...args);
+      try{return await createBackup(...args);}
+      catch(error){failures.push(error instanceof Error ? error.message : "unknown");throw error;}
     }});
   let job:ReturnType<typeof startDesktopBackups>|undefined;
   const record=async(label:string)=>{await db.prepare("UPDATE courses SET name=? WHERE id='example'").bind(label).run();};
@@ -55,10 +57,32 @@ test("eight manual saves on one day preserve seven restorable daily points, the 
     // A distinct completed request at the identical wall-clock instant is not a new save.
     await record("not yet saved");expect(await job.check(true)).toBe(false);
     expect(await restored(path.join(manual,name(manualTime)))).toBe("manual 8");
-    now=seventh+DAY-1;fail=true;expect(await job.check(true)).toBe(false);
-    expect(job.status()).toMatchObject({backup_failed:true,last_manual_backup:stamp(manualTime)});
-    expect(await list(manual)).toEqual(manualNames);expect((await list(daily))[0]).toBe(name(day0));
-    fail=false;now++;await record("next daily");expect(await job.check()).toBe(true);
+    // The real writer has already staged the DB and copied this referenced file
+    // when its final content hash rejects the synthetic same-size changed bytes.
+    const pdf=Buffer.from("%PDF-1.4\nsynthetic backup test\n%%EOF"), hash=createHash("sha256").update(pdf).digest("hex");
+    const shard=path.join(managedFilesDir,hash.slice(0,2)), sourceFile=path.join(shard,hash+".pdf");
+    await mkdir(shard,{recursive:true});
+    const changed=Buffer.from(pdf);changed[10]^=1;await writeFile(sourceFile,changed);
+    await db.batch([
+      db.prepare("INSERT INTO library_documents(id,user_id,course_id,name,created_at) VALUES('doc','u','example','Test',?)").bind(stamp(now)),
+      db.prepare("INSERT INTO library_revisions(id,document_id,user_id,course_id,name,sha256,byte_length,page_count,created_at,state) VALUES('rev','doc','u','example','Test',?,?,1,?,'ready')").bind(hash,pdf.length,stamp(now)),
+    ]);
+    const unrelated=path.join(manual,".pending-unrelated-fixture");
+    await mkdir(unrelated);await writeFile(path.join(unrelated,"keep.txt"),"keep");
+    async function snapshots(pool:string){
+      return Promise.all((await list(pool)).map(async id=>({id,manifest:await readFile(path.join(pool,id,"manifest.json"))})));
+    }
+    const beforeDaily=await snapshots(daily),beforeManual=await snapshots(manual),entries=(await readdir(manual)).sort();
+    now=seventh+DAY-1;expect(await job.check(true)).toBe(false);
+    expect(failures).toHaveLength(1);expect(failures[0]).toContain("Managed PDF fingerprint mismatch during backup");
+    expect(job.status()).toMatchObject({backup_failed:true,last_daily_backup:stamp(seventh),last_manual_backup:stamp(manualTime),last_backup:stamp(manualTime)});
+    expect((await readdir(manual)).sort()).toEqual(entries);expect(await readFile(path.join(unrelated,"keep.txt"),"utf8")).toBe("keep");
+    expect(await snapshots(manual)).toEqual(beforeManual);expect(await snapshots(daily)).toEqual(beforeDaily);
+    expect(await restored(path.join(manual,name(manualTime)))).toBe("manual 8");
+    expect(await restored(path.join(daily,name(seventh)))).toBe("day 6");
+    // Fix only our synthetic source. The original daily deadline is still due.
+    await writeFile(sourceFile,pdf);now++;await record("next daily");expect(await job.check()).toBe(true);
+    expect((await verifyBackup(path.join(daily,name(now)))).managed_files).toEqual({[hash]:pdf.length});
     expect(job.status()).toMatchObject({last_daily_backup:stamp(now),last_manual_backup:stamp(manualTime),last_backup:stamp(now),backup_failed:false});
     expect(await restored(path.join(daily,name(now)))).toBe("next daily");
     expect(await readFile(path.join(legacyDir,"manifest.json"))).toEqual(legacyManifest);
