@@ -1,4 +1,4 @@
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -275,7 +275,13 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
   const scratch = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "gobbler-cache-")));
   const root = path.join(scratch, "Course");
   const outside = path.join(scratch, "Outside.pdf");
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 65));
+  // Only the caller's clock is controlled. Files, permissions, stat identities,
+  // opened handles and hashes stay real, even on a heavily scheduled runner.
+  const clock = vi.spyOn(Date, "now");
+  async function fileAge(file: string, ageMs: number) {
+    const { mtimeNs, ctimeNs } = await fs.stat(file, { bigint: true });
+    clock.mockReturnValue(Math.ceil(Number(mtimeNs > ctimeNs ? mtimeNs : ctimeNs) / 1e6) + ageMs);
+  }
   const sha = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
   try {
     await fs.mkdir(root);
@@ -289,6 +295,10 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     expect(aV1.length).toBe(aV2.length);
     expect(aV1.length).toBe(aV3.length);
     await fs.writeFile(aPath, aV1);
+    // Millisecond-exact baseline: restoring a Date later must not inadvertently
+    // change mtime and make the ctime/identity tests pass for the wrong reason.
+    const fixedMtime = new Date("2001-01-01T00:00:00Z");
+    await fs.utimes(aPath, fixedMtime, fixedMtime);
     await fs.writeFile(bPath, "Synthetic PDF B");
     await fs.writeFile(cPath, "Synthetic PDF C");
 
@@ -296,11 +306,12 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     const future = Date.now() + 60_000;
 
     // Freshly written files stay uncached during the real-time settling window.
+    await fileAge(aPath, 0);
     const immediate = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
     expect(immediate).toEqual({ sha256: sha(aV1), cached: false });
     expect(cache.size).toBe(0);
 
-    await settle();
+    await fileAge(aPath, 65);
 
     // Once settled, first pass populates cache and second pass hits without rehashing.
     const first = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
@@ -314,11 +325,13 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     const before = await fs.stat(aPath);
     await fs.writeFile(aPath, aV2);
     await fs.utimes(aPath, before.atime, before.mtime);
+    expect((await fs.stat(aPath)).mtimeMs).toBe(before.mtimeMs);
+    await fileAge(aPath, 0);
     const overwritten = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
     expect(overwritten).toEqual({ sha256: sha(aV2), cached: false });
     expect(cache.size).toBe(0);
 
-    await settle();
+    await fileAge(aPath, 65);
     expect(await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache }))
       .toEqual({ sha256: sha(aV2), cached: false });
     expect(await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache }))
@@ -330,10 +343,11 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     await fs.writeFile(tmp, aV3);
     await fs.utimes(tmp, beforeReplace.atime, beforeReplace.mtime);
     await fs.rename(tmp, aPath);
+    expect((await fs.stat(aPath)).mtimeMs).toBe(beforeReplace.mtimeMs);
     const replaced = await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
     expect(replaced).toEqual({ sha256: sha(aV3), cached: false });
 
-    await settle();
+    await fileAge(aPath, 65);
     await fingerprintMappedPdf(root, "a.pdf", { settledBefore: future, cache });
     await fingerprintMappedPdf(root, "b.pdf", { settledBefore: future, cache });
     expect(cache.size).toBe(2);
@@ -354,14 +368,14 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     expect(cache.size).toBe(1);
     await fs.writeFile(cPath, "Synthetic PDF C recreated");
     expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(false);
-    await settle();
+    await fileAge(cPath, 65);
     await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache });
     expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
     expect(cache.size).toBe(2);
     if (process.platform !== "win32") {
       await fs.chmod(cPath, 0o600);
       expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(false);
-      await settle();
+      await fileAge(cPath, 65);
       await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache });
       expect((await fingerprintMappedPdf(root, "c.pdf", { settledBefore: future, cache }))?.cached).toBe(true);
       await fs.unlink(cPath);
@@ -376,6 +390,7 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     // Backdated mtime with unsettled ctime must not populate the cache.
     const oldTime = new Date(Date.now() - 30_000);
     await fs.utimes(bPath, oldTime, oldTime);
+    await fileAge(bPath, 65); // The explicit cutoff (not the 50 ms guard) must reject this ctime.
     const unsettledCtime = await fingerprintMappedPdf(root, "b.pdf", { settledBefore: Date.now() - 10_000, cache });
     expect(unsettledCtime?.cached).toBe(false);
     const disabledCache = createMappedPdfCache(0);
@@ -396,7 +411,7 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
     const siblingRoot = path.join(scratch, "Course-2");
     await fs.mkdir(siblingRoot);
     await fs.writeFile(path.join(siblingRoot, "s.pdf"), "Sibling PDF");
-    await settle();
+    await fileAge(path.join(siblingRoot, "s.pdf"), 65);
     await fingerprintMappedPdf(siblingRoot, "s.pdf", { settledBefore: future, cache: exactCache });
     exactCache.prunePrefix(root, new Set());
     expect((await fingerprintMappedPdf(siblingRoot, "s.pdf", { settledBefore: future, cache: exactCache }))?.cached).toBe(true);
@@ -452,6 +467,7 @@ test("mapped PDF fingerprint cache reuses settled hashes, invalidates same-size 
       sqlite.close();
     }
   } finally {
+    clock.mockRestore();
     await fs.rm(scratch, { recursive: true, force: true });
   }
 });
