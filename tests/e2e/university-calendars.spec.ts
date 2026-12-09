@@ -11,14 +11,14 @@ async function openSources(page: Page) {
   }));
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Sources", exact: true }).click();
-  return page.getByRole("region", { name: "University calendar connections" });
+  return page.getByRole("region", { name: "University connections" });
 }
 
 test("university calendars explain when sync is disabled and keep calendar file import available", async ({ page }) => {
   await page.route("**/api/connectors/institutions", (route) => route.fulfill({ json: { sync_available: false } }));
   await page.route("**/api/connectors", (route) => route.fulfill({ json: { connectors: [] } }));
   const panel = await openSources(page);
-  await expect(panel.getByText("University calendar sync is disabled in this workspace.", { exact: false })).toBeVisible();
+  await expect(panel.getByText("University sync is disabled in this workspace.", { exact: false })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Save calendar connection" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Import calendar", exact: true }).first()).toBeVisible();
 });
@@ -83,4 +83,60 @@ test("university calendar setup requires consent and supports retry, sync, and r
   await expect(card.getByRole("button", { name: "Sync calendar" })).toHaveCount(0);
   expect(creations).toBe(1);
   expect(syncs).toBe(2);
+});
+
+test("Moodle setup masks and clears the token, sends only opted-in scopes, and reports partial sync", async ({ page }) => {
+  const name = "Synthetic Moodle";
+  const token = "local-fictional-test-token";
+  const url = "https://moodle.example.test/webservice/rest/server.php";
+  const base = { id: "moodle-id", kind: "moodle_api", label: name, last_sync_at: null,
+    last_status: "never_checked", coverage: { stale: true, revoked: false } };
+  let created = 0;
+  let synced = 0;
+  await page.route("**/api/connectors/institutions", (route) => route.fulfill({ json: { sync_available: true } }));
+  await page.route("**/api/connectors", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { connectors: [] } });
+    created++;
+    expect(route.request().url()).not.toContain(token);
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "moodle_api", institution_id: "generic-moodle-api", label: name, endpoint_url: url, api_token: token,
+      scopes: ["core_webservice_get_site_info", "core_enrol_get_users_courses", "mod_assign_get_assignments"], consent: true,
+    });
+    return route.fulfill({ status: 201, json: base });
+  });
+  await page.route("**/api/connectors/moodle-id/sync", (route) => {
+    synced++;
+    return route.fulfill({ json: { connector: { ...base, last_sync_at: "2026-12-09T12:00:00Z",
+      last_status: "partial", coverage: { stale: false, revoked: false } },
+      summary: { failed_scopes: 1, assignment_warnings: 0, calendar_warnings: 0 } } });
+  });
+  await page.route("**/api/connectors/moodle-id/revoke", (route) => route.fulfill({
+    json: { ...base, last_status: "revoked", coverage: { stale: true, revoked: true } },
+  }));
+  const panel = await openSources(page);
+  await panel.getByLabel("Connection type").selectOption("moodle_api");
+  await panel.getByLabel("Connection name").fill(name);
+  await panel.getByLabel("Moodle Web Services HTTPS URL").fill(url);
+  const masked = panel.getByLabel("Personal read-only Moodle token");
+  await expect(masked).toHaveAttribute("type", "password");
+  await masked.fill(token);
+  await panel.getByLabel("Include assignment deadlines").check();
+  await expect(panel.getByLabel("Include course calendar events")).not.toBeChecked();
+  const consent = panel.getByLabel("Allow UniLens to read my Moodle account identity", { exact: false });
+  await panel.getByRole("button", { name: "Save Moodle connection" }).click();
+  await expect(consent).toBeFocused();
+  expect(created).toBe(0);
+  await consent.check();
+  await panel.getByRole("button", { name: "Save Moodle connection" }).click();
+  await expect(panel.getByRole("status")).toContainText("Moodle connection saved.");
+  await expect(masked).toHaveValue("");
+  expect(synced).toBe(0);
+  const card = panel.getByRole("article", { name });
+  await card.getByRole("button", { name: "Sync Moodle" }).click();
+  await expect(panel.getByRole("status")).toContainText("Moodle sync completed with gaps.");
+  page.once("dialog", (dialog) => dialog.accept());
+  await card.getByRole("button", { name: "Disconnect" }).click();
+  await expect(card).toContainText("Moodle connection revoked");
+  expect(created).toBe(1);
+  expect(synced).toBe(1);
 });

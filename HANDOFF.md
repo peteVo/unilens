@@ -36,6 +36,10 @@ The assignment scope sends only course IDs returned by the consented token owner
 
 Moodle calendar sync requests only courses from the consented enrollment lookup. It imports visible, non-group course events with stable IDs and an end time when supplied. Hidden, personal, site, group, category and unowned events are excluded. Assignment-module echoes are skipped because the assignment scope owns those deadlines. Builds and tests use synthetic data only. The previous deadline commit `f69e036` passed [Windows and Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48309832818). Next: graphical Moodle token setup and opt-in scope selection, then private device access without changing the existing security gates.
 
+### M32 Moodle setup checkpoint (2026-12-09)
+
+Sources → University connections supports graphical Moodle setup with a masked, non-redisplayed token, explicit course access consent and optional calendar/deadline scopes. The user initiates first sync separately and sees partial results; disconnect retains earlier imports. The build, 220 unit tests (1 skipped), and 3 synthetic Chromium workflow tests passed on omarchy. No live university requests were made. Next: D009, first eliminate dropped paging results and build a synthetic pairing journey before designing any network listener. Keep private access off by default.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |

@@ -4581,5 +4581,105 @@
   "Remove revoked connection": {
     "de": "Widerrufene Verbindung entfernen",
     "vi": "Xóa kết nối đã thu hồi"
+  },
+  "University connections": {
+    "de": "Hochschulverbindungen",
+    "vi": "Kết nối trường đại học"
+  },
+  "University connections are read-only and do not access submissions, grades, or course files.": {
+    "de": "Hochschulverbindungen sind schreibgeschützt und greifen nicht auf Abgaben, Noten oder Kursdateien zu.",
+    "vi": "Kết nối trường đại học chỉ đọc và không truy cập bài nộp, điểm hoặc tệp khóa học."
+  },
+  "Could not load university connections.": {
+    "de": "Hochschulverbindungen konnten nicht geladen werden.",
+    "vi": "Không thể tải kết nối trường đại học."
+  },
+  "Connection type": {
+    "de": "Verbindungstyp",
+    "vi": "Loại kết nối"
+  },
+  "Calendar feed": {
+    "de": "Kalenderfeed",
+    "vi": "Nguồn cấp lịch"
+  },
+  "Add a Moodle connection": {
+    "de": "Moodle-Verbindung hinzufügen",
+    "vi": "Thêm kết nối Moodle"
+  },
+  "Connection name": {
+    "de": "Verbindungsname",
+    "vi": "Tên kết nối"
+  },
+  "Moodle Web Services HTTPS URL": {
+    "de": "HTTPS-Adresse der Moodle-Webdienste",
+    "vi": "URL HTTPS của dịch vụ web Moodle"
+  },
+  "Use the approved URL ending in /webservice/rest/server.php, without a token in the URL.": {
+    "de": "Verwende die freigegebene Adresse mit der Endung /webservice/rest/server.php, ohne Token in der Adresse.",
+    "vi": "Dùng URL được phê duyệt kết thúc bằng /webservice/rest/server.php, không kèm mã truy cập trong URL."
+  },
+  "Personal read-only Moodle token": {
+    "de": "Persönliches Moodle-Token mit Lesezugriff",
+    "vi": "Mã truy cập Moodle cá nhân chỉ đọc"
+  },
+  "UniLens encrypts the token and will not display it again.": {
+    "de": "UniLens verschlüsselt das Token und zeigt es nicht erneut an.",
+    "vi": "UniLens mã hóa mã truy cập và sẽ không hiển thị lại."
+  },
+  "Include course calendar events": {
+    "de": "Kurskalendertermine einbeziehen",
+    "vi": "Bao gồm sự kiện lịch khóa học"
+  },
+  "Include assignment deadlines": {
+    "de": "Aufgabenfristen einbeziehen",
+    "vi": "Bao gồm hạn nộp bài"
+  },
+  "Allow UniLens to read my Moodle account identity, enrolled courses, and the optional information I selected.": {
+    "de": "UniLens darf meine Moodle-Kontoidentität, meine belegten Kurse und die ausgewählten optionalen Informationen lesen.",
+    "vi": "Cho phép UniLens đọc định danh tài khoản Moodle, các khóa học đã đăng ký và thông tin tùy chọn tôi đã chọn."
+  },
+  "Save Moodle connection": {
+    "de": "Moodle-Verbindung speichern",
+    "vi": "Lưu kết nối Moodle"
+  },
+  "Moodle connection saved. Choose Sync Moodle to import coursework.": {
+    "de": "Moodle-Verbindung gespeichert. Wähle „Moodle synchronisieren“, um Kursdaten zu importieren.",
+    "vi": "Đã lưu kết nối Moodle. Chọn Đồng bộ Moodle để nhập dữ liệu khóa học."
+  },
+  "The Moodle request failed. Check the connection and permissions and try again.": {
+    "de": "Die Moodle-Anfrage ist fehlgeschlagen. Prüfe Verbindung und Berechtigungen und versuche es erneut.",
+    "vi": "Yêu cầu Moodle không thành công. Hãy kiểm tra kết nối và quyền rồi thử lại."
+  },
+  "Moodle sync failed. Earlier imports are retained.": {
+    "de": "Moodle-Synchronisierung fehlgeschlagen. Frühere Importe bleiben erhalten.",
+    "vi": "Đồng bộ Moodle không thành công. Dữ liệu nhập trước đó vẫn được giữ."
+  },
+  "Moodle sync completed with gaps. Some selected information could not be checked.": {
+    "de": "Moodle-Synchronisierung teilweise abgeschlossen. Einige ausgewählte Informationen konnten nicht geprüft werden.",
+    "vi": "Đồng bộ Moodle chỉ hoàn thành một phần. Không thể kiểm tra một số thông tin đã chọn."
+  },
+  "Moodle synced. Check your workspace for courses, events, and deadlines from the permissions you selected.": {
+    "de": "Moodle synchronisiert. Die Kurse, Termine und Fristen aus den gewählten Berechtigungen findest du im Arbeitsbereich.",
+    "vi": "Đã đồng bộ Moodle. Xem các khóa học, sự kiện và hạn nộp theo quyền đã chọn trong không gian làm việc."
+  },
+  "Moodle connection revoked": {
+    "de": "Moodle-Verbindung widerrufen",
+    "vi": "Đã thu hồi kết nối Moodle"
+  },
+  "Moodle information may be outdated.": {
+    "de": "Die Moodle-Daten sind möglicherweise veraltet.",
+    "vi": "Thông tin Moodle có thể đã cũ."
+  },
+  "Moodle information was checked.": {
+    "de": "Die Moodle-Daten wurden geprüft.",
+    "vi": "Đã kiểm tra thông tin Moodle."
+  },
+  "Sync Moodle": {
+    "de": "Moodle synchronisieren",
+    "vi": "Đồng bộ Moodle"
+  },
+  "University sync is disabled in this workspace. You can still import a calendar file.": {
+    "de": "Die Synchronisierung mit der Hochschule ist hier deaktiviert. Du kannst weiterhin eine Kalenderdatei importieren.",
+    "vi": "Đồng bộ với trường đại học đang tắt trong không gian này. Bạn vẫn có thể nhập tệp lịch."
   }
 }

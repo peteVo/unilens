@@ -475,3 +475,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Restrict upstream course selection and workspace writes to the token owner's consented enrollments. Import visible course events with stable IDs and exclude assignment echoes, out-of-scope events, and duplicates.
 - Connector fixtures verify filters, update without duplication, durations and tenant ownership. Build and full unit checks passed on omarchy; no real university calls or installed-candidate checks were made. Previous assignments commit `f69e036` passed [Windows/Ubuntu checks](https://github.com/peteVo/unilens/actions/runs/48309832818).
 - Next: Moodle setup and consent from Sources, private device pairing and transport, then recovery/hardening and acceptance gates.
+
+### 2026-12-09 — M32 Moodle graphical setup slice
+
+- Added the Moodle setup form in Sources with required consent, masked token, independent optional read-only permissions, first-sync action, partial-result feedback, retry, and revocation. Live access remains disabled by default.
+- On omarchy, `pnpm build`, `pnpm test` (220 passed, 1 skipped) and the Chromium university-connections browser suite (3 passed with synthetic API responses) passed. This is not a packaged desktop or live university result.
+- Next D009: prove that bounded paging cannot lose same-timestamp changes, then exercise opt-in pairing and phone-view workflows with synthetic clients. Do not expose the restricted desktop gateway or widen existing network access.
