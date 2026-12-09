@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { build } from "vite";
@@ -7,7 +7,9 @@ import { expect, it } from "vitest";
 import { inventoryRenderer } from "../scripts/inventory-renderer-bundle";
 
 it("matches real staged Rollup chunks and counts only their rendered package modules; refuses a mixed, incomplete or changed renderer", async () => {
-  const temp=await mkdtemp(path.join(os.tmpdir(),"unilens-renderer-inventory-"));
+  // Win32 may spell the default temp directory using an 8.3 alias while
+  // Rollup resolves source IDs. Use the same canonical root in both builds.
+  const temp=await mkdtemp(path.join(await realpath(os.tmpdir()),"unilens-renderer-inventory-"));
   const web=path.join(temp,"apps/web"), desk=path.join(temp,"apps/desktop"), config=path.join(temp,"vite.config.ts");
   const stage=path.join(temp,"dist"), assets=path.join(stage,"assets");
   try {
