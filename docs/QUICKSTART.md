@@ -1,37 +1,34 @@
-# UniLens — end-user Quickstart
+# Try UniLens with a test workspace
 
-**Current status (7 December 2026): development beta with unsigned CI test candidates.** Current unsigned installer candidates (version `0.2.0`, commit `f9ffeb5`) are available as workflow artifacts in [Desktop candidates run 47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392). These are **not** a signed public stable release. See [README](../README.md), [known defects](DEFECTS.md), and [handoff](../HANDOFF.md) for exact hashes, verification scope, and open Phase III items.
+These instructions are for the **unsigned UniLens 0.2.0 candidate at commit `3cebdbd`**, not a signed stable release or a newer build. The [desktop candidate run](https://github.com/peteVo/unilens/actions/runs/48359281007) and [regular Linux/Windows checks](https://github.com/peteVo/unilens/actions/runs/48358919580) passed for this revision. Use non-sensitive sample files and a fresh profile.
 
-## 1. Download, install and launch
+## 1. Download and verify the package
 
-Download the candidate archive and `unilens-candidate-manifest` (`SHA256SUMS` + `desktop-candidate.json`) from [Desktop candidates run 47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392) (or the latest verified run listed in [README](../README.md)), and verify the file checksum against `SHA256SUMS`. Candidate artifacts are unsigned test builds, not stable releases.
+1. Open [Artifacts on the candidate run](https://github.com/peteVo/unilens/actions/runs/48359281007#artifacts). Sign in to GitHub with access to the repository if prompted. Download the artifact for your platform and extract the ZIP. GitHub retains these artifacts for 30 days; the link is not a permanent installer.
+2. Use a local checksum tool to calculate SHA-256 for the **extracted file**. Compare it with the matching filename in [the verified four-package table](CANDIDATE_EVIDENCE.md) or `SHA256SUMS` in the same run’s `unilens-candidate-manifest` artifact. If the digest differs, stop. A match does not make an unsigned file signed.
+3. Choose the appropriate file below. Don’t bypass an OS security warning. If the package cannot be opened normally, stop rather than disabling a protection.
 
-| System | Candidate filename & graphical installation target |
-|---|---|
-| Windows x64 | `UniLens-0.2.0-windows-x64-setup.exe`: run the per-user setup EXE from File Explorer (or use `UniLens-0.2.0-windows-x64-portable.exe`). Note: unsigned build; Windows SmartScreen may prompt. |
-| Linux AppImage | `UniLens-0.2.0.AppImage`: use your file manager's Properties/Permissions to allow execution, then open the AppImage (requires FUSE on the host). |
-| Debian / Ubuntu | `unilens-desktop_0.2.0_amd64.deb`: open the DEB with the graphical package installer and follow its prompts. |
+| System | Artifact and file | What is known |
+|---|---|---|
+| Windows x64 | `unilens-windows-x64-candidates` → `UniLens-0.2.0-windows-x64-setup.exe` | Recommended Windows test path: open the installer. CI installed, launched and uninstalled it. |
+| Windows x64, portable | Same artifact → `UniLens-0.2.0-windows-x64-portable.exe` | No installer is needed, but CI checked only the executable header, not a portable launch. |
+| Debian/Ubuntu x64 | `unilens-linux-x64-candidates` → `unilens-desktop_0.2.0_amd64.deb` | Open with your graphical package installer. The runner installed, launched and removed this package. |
+| Other compatible Linux x64 | Same Linux artifact → `UniLens-0.2.0.AppImage` | Your host must support AppImage launching (normally FUSE and an executable file). CI launched the **extracted payload**, not a mounted AppImage. |
 
-These paths require OS-supported graphical launching/installation and any applicable runtime prerequisites (for example AppImage FUSE). Clean-platform physical verification and guided graphical resolution for missing prerequisites continue in M31/M34. Do not require terminal commands, developer tools, Git, environment variables or manual database setup. Do not bypass OS security warnings for unknown binaries; always verify `SHA256SUMS` from the workflow manifest artifact.
+## 2. Open a workspace
 
-## 2. First run
+Choose English, German or Vietnamese. Select **Create local account** to start a fresh test workspace. No university login, developer tools, external account or AI subscription is needed for this path. To test recovery instead, use **Choose backup folder** with a verified test backup and an unused workspace. Do not point a candidate at your only copy.
 
-Choose English, German or Vietnamese. Create a new local profile, or use the backup import option for a verified workspace. The intended offline core works without an external account or AI. First-run, data persistence and restore must pass current package acceptance. Do not use personal coursework or backups in contributor testing.
+## 3. Add a course and sample material
 
-## 3. Import coursework and study
+Add a course, open **Library**, and use **Import PDF** to select a sample file. Open the saved original page and check the indexing status. For a calendar file use **Sources → Import calendar** and select an exported `.ics`. Manual import does not enable automatic checks. Do not enter your university SSO password or private feed URL to try the sample workflow. The read-only phone preview does not connect a phone or enable networking.
 
-Select a module, import PDFs or a folder and index its text. Review original page citations, tasks and imported calendar events. Study tools include flashcards/quizzes, Anki TSV import/export, translation, tutoring, exam preparation and concept suggestions. These implementations need comprehensive end-to-end testing and real AI evaluation; consult the current status rather than assume every workflow is verified.
+## 4. Skip or try local AI
 
-Read-only calendar import remains the available baseline; new university connector-to-workspace integration and optional phone access are unfinished. Never enter your university SSO password into UniLens or bypass access policies.
+You can read and organize materials without a model. Local AI requires a compatible installed Ollama runtime and model; runtime installation is separate. Only request a model download if you accept its size and license. The packaged AI self-test used a synthetic provider, not a live model quality evaluation. Optional cloud AI is off by default and requires separate credentials and consent; it can incur provider charges.
 
-## 4. Optional local AI
+## 5. Back up before changing versions
 
-The existing model manager can detect a supported installed Ollama runtime and offer model downloads. Current runtime installation is separate; the target is a guided graphical installation or official GUI installer flow, then verified cloud-disabled local startup and model selection. Choose a model suited to available hardware and confirm network/storage/license information before downloading. Cancel/retry safely and skip AI if unavailable.
+In **Settings → Desktop storage**, choose **Back up now** and wait for confirmation. Keep a verified copy outside the workspace. The candidate smoke checked backup and import with a synthetic profile, not recovery of a real machine. There is no production trusted update channel. See the [release checklist](RELEASE_CHECKLIST.md) for what remains.
 
-Optional cloud AI is off by default and requires your own credentials and explicit excerpt consent; it can incur provider charges. No cloud account is mandatory.
-
-## 5. Backup, recovery and update
-
-Use the graphical backup/recovery settings; preserve a verified copy outside the workspace. Current backup/recovery and storage controls are implemented but need current package acceptance on Windows/Linux. A production trusted update channel is not yet available; do not install unverified packages or overwrite your only workspace. See [release checklist](RELEASE_CHECKLIST.md).
-
-Developer setup is separate: [DEVELOPMENT.md](DEVELOPMENT.md). Report reproducible failures with platform/version and steps, without private course files, credentials or calendar URLs.
+For source builds see [DEVELOPMENT.md](DEVELOPMENT.md). If reporting a problem, include the platform, candidate commit and steps, not private files, credentials or calendar URLs.
