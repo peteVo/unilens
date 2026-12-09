@@ -573,3 +573,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 
 - Reproduced focus loss on pairing in the built preview, then verified keyboard access through connect, loading, tab changes, pagination, revocation and disconnect, at 320 CSS pixels. Strict TypeScript/Vite and 11 Chromium cases passed in the implementation worktree; integrated localization checks passed. Physical assistive-tech acceptance is separate.
 - [Exact packaged evidence](docs/CANDIDATE_EVIDENCE.md) for `3cebdbd`: Linux AppImage/DEB and Windows installer passed smoke; Windows portable executable structure was verified but not launched. Downloaded four-target hash manifest matched SHA256SUMS. No release or installation on a personal workspace.
+
+
+### 2026-12-09 — M33 offline replay acceptance and M35 user docs
+
+- Verified staged metadata and bytes feed a transaction-scoped, channel/target replay record; exact already-accepted retries still reverify, and stale/conflicting sequences or failures do not replace accepted state. Thirteen focused cases passed on integrated omarchy master. No installer, production wiring or rollback guarantee across replacement of the trusted state database.
+- README and Quickstart now match the four hashes and acceptance scope for the proven unsigned `3cebdbd` packages. [New exact smoke](https://github.com/peteVo/unilens/actions/runs/48361381600) for `0813697` adds actual packaged Settings/Sources assertions for disabled remote features and retained manual import; outcome is separate.

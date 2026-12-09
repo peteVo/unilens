@@ -104,6 +104,10 @@ The offline classifier now has an in-process adapter that reconstructs only the 
 
 The built preview lost focus after keyboard pairing. Focus now remains on meaningful controls through connect, switched views, pending reads, page transitions, errors and disconnect. Chromium verified the keyboard-only journey at 320 CSS pixels, including a long title without horizontal overflow. Strict TypeScript/Vite and 11 targeted scenarios passed in the implementation worktree. This is not a physical phone or screen-reader result. Next: default-off checks in the packaged smoke journey.
 
+## M33 offline staged-update replay state (2026-12-09)
+
+An explicit caller-owned SQLite transition re-verifies signed metadata and staged file bytes before committing a monotonic high-water mark by channel and target. Exact signed-envelope retries remain distinct; stale and conflicting updates cannot overwrite the mark, and failed writes roll back. Thirteen update/candidate tests passed on omarchy, including reopen and overlapping verification. The helper is not wired to a production updater and cannot protect a reverted copy of the entire trusted database. The test-key installer workflow and real OS recovery remain open. The [new packaged default-off smoke](https://github.com/peteVo/unilens/actions/runs/48361381600) is a separate pending run for `0813697`.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
