@@ -1,20 +1,24 @@
 # UniLens — current handoff
 
-Updated: 2026-12-07. Latest verified code commit: `f9ffeb51d1b2fbecbb78119622b2d2a9e2f85a54` (M31 complete for GUI onboarding, diagnostics, and mocked self-test), green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392). Verify actual Git state before resuming; preserve any newer work.
+Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is `b6bdc6c`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48383276413), [exact checks](https://github.com/peteVo/unilens/actions/runs/48383278176), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
 
-## Active goal: Phase III — functional end-user readiness
+## Current milestone status
 
-Owner approved fixing all known reproducible in-scope defects and delivering a genuinely usable Windows/Linux desktop candidate with current user documentation. **M29–M35 are active**; M28 acceptance and unproven M15–M27 gates remain open. No new major features. The previous conclusion that there is no safe local work is superseded.
+Hosted or synthetic evidence is not the same as physical, real-user or production acceptance. The [historical audit](docs/ROADMAP_AUDIT.md#december-9-milestone-re-audit) remains a snapshot of the earlier baseline.
 
-Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [docs/ORCHESTRATOR.md](docs/ORCHESTRATOR.md), [docs/DEFECTS.md](docs/DEFECTS.md) and relevant Phase III rows in [PLANS.md](PLANS.md). Identify the active harness and verify authorized model configuration.
+| Scope | Verified | Still open |
+| --- | --- | --- |
+| **M28–M31: readiness, repair, packaging and onboarding** | M29 targeted regressions, M30 unsigned four-target builds, M31 graphical onboarding and mock AI self-test. | M28 release acceptance and optional runtime onboarding on clean systems. |
+| **M32: connectors and private device** | Synthetic ICS/Moodle import and revocation; scoped read-only preview, isolated loopback TLS and silent quiet-hours/reconnect. Both features remain off by default. | Real institution, approved private network and physical phone pairing. No remote alert delivery. |
+| **M33: trusted updates and recovery** | [Hosted Linux and Windows](docs/INSTALLER_UPDATE_ACCEPTANCE.md#verified-installed-schema-upgrade-and-independent-recovery) applied real schema changes, preserved the original PDF and restored old data in a separate older profile. Exact fixture test-key readiness passed without install authorization. | Production signing/key custody, a shipping trust channel/updater and real-user recovery. |
+| **M34–M35: hardening and current candidate** | Unsigned installed DEB/NSIS and extracted AppImage smoke; synthetic accessibility and grounding; exact DEB median 437 ms; updated guides. | Slow first launch, independently cold/physical performance, real model evaluation, independent review, mounted AppImage and Windows portable launch, clean-device acceptance. |
+| **M36: release evidence** | Digest-bound archive verification, 13 selected Linux components and byte-matched JS attribution for both backend and renderer in the exact DEB. | Complete cross-platform native inventory, release SBOM and license review. |
+| **M37: semester rollover** | Reversible course archive, archived Search and Tasks filters, retained coursework and reviewed read-only rollover preview. | Term grouping or a reversible batch action; no implicit archive or hidden deadlines. |
+| **M38: long-session reliability** | Synthetic indexing restarts and foreground reminder deduplication across desktop port changes. | Physical suspend/resume, actual OS notifications and resource use over representative long sessions. |
 
-## Start here: M32 (D008–D009) — Connector-to-workspace import & private cross-device access
+Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [orchestration](docs/ORCHESTRATOR.md), [defects](docs/DEFECTS.md) and the relevant [plans](PLANS.md). Continue safe independent work; real accounts, production keys, publication and physical devices require separate scope.
 
-1. **Completed — M29 (`5ba4f5e`, `6fe8877`, `2a54e98`):** Fixed D001–D005, closed D007 with comprehensive M18–M22 graphical E2E (`tests/e2e/phase2-workflows.spec.ts`), and fixed two real UI/API bugs uncovered by the new E2E tests (`D014`, `D015`). [Checks #88](https://github.com/peteVo/unilens/actions/runs/47828222825) passed on `ubuntu-latest` and `windows-latest`.
-2. **Completed — M30 (`6212ff4`, `f58cd58`):** Added `package:win:all`, 4-target manifest merging (`scripts/desktop-artifacts.ts`), and real DEB `apt-get` + AppImage userns + Windows NSIS install/smoke/uninstall in `.github/workflows/desktop-candidates.yml`.
-3. **Completed — M31 (`f9ffeb5`):** Added `runtime.inspect()` (`apps/desktop/ollama-runtime.mjs`), RAM/disk model recommendations, transfer `errorCode`s and `testDesktopModel` (`apps/desktop/local-models.ts`), live `desktop:diagnostics`, tray language sync, `APPIMAGE` relaunch, and `desktop:runtime-start` binding re-sync (`apps/desktop/main.mjs`, `desktop-controls.mjs`, `preload.cjs`), `DesktopDiagnostics` and `DesktopModels` UI with EN/DE/VI translations (`DesktopSetup.tsx`, `DesktopModels.tsx`, `locales.json`), and `smoke.mjs` checks. Verified green on [Checks #47834869528](https://github.com/peteVo/unilens/actions/runs/47834869528) and [Desktop candidates #47834869392](https://github.com/peteVo/unilens/actions/runs/47834869392). Real non-mocked local Ollama inference evaluation remains open in M34 where Ollama is installed.
-4. **Next safe task — M32 (D008–D009):** Complete user-visible university connector-to-workspace import/sync/dedup/revocation (with synthetic tests and provenance) and reviewed private cross-device HTTPS/pairing UI & client integration without bypassing internal gateway/auth.
-5. **Following tasks:** M33 (trusted updates & recovery, D010), M34 (hardening/SBOM/benchmarks/real AI eval, D012), M35 (truthful user docs & final candidate acceptance, D013).
+## Earlier development checkpoints
 
 ### M32 calendar checkpoint (2026-12-09)
 
