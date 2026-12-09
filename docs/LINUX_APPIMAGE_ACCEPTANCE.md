@@ -2,6 +2,10 @@
 
 The [selected unsigned candidate](CANDIDATE_EVIDENCE.md) passed extracted Linux payload smoke. That test does not mount the AppImage. A reliable normal launch requires both a usable mount and ordinary Electron sandbox operation; a desktop icon, FUSE device, or process start alone proves neither.
 
+## Hosted runtime-only result
+
+The [opt-in Ubuntu 24.04 run](https://github.com/peteVo/unilens/actions/runs/48429100768) independently matched the original candidate run/commit, the Linux archive and the exact AppImage digest. Its evidence fixtures passed. The pinned runtime's `--appimage-mount` probe returned 1 without an observed read-only FUSE mount; the runner's library lookup did not list FUSE 2. This suggests an unavailable runtime dependency, but does not diagnose the portable binary on a compatible clean system. No software was installed, no host policy changed, no extraction fallback was used, and the app itself was not launched. Do not retry the same environment unchanged as a substitute for the clean-account test.
+
 ## Disposable test account
 
 Use a standard non-admin account on an explicitly approved clean Linux x64 system or VM. Keep its default sandboxing and security policy. Download the exact candidate before the offline observation, check the selected artifact's SHA-256 from the evidence page, and record the result. A mismatch stops the test. Do not copy any personal profile into the test account.
