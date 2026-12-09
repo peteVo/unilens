@@ -27,19 +27,27 @@ function PageControls({
   onChange: (page: number) => void;
 }) {
   const tx = useText();
+  const picker = useRef<HTMLSelectElement>(null);
+  function step(next: number, trigger: HTMLButtonElement) {
+    // At either boundary the active button becomes disabled; keep keyboard
+    // navigation in the controls rather than dropping focus to the document.
+    if ((next === 1 || next === count) && document.activeElement === trigger) picker.current?.focus();
+    onChange(next);
+  }
   return (
     <div className="library-page-controls">
       <button
         type="button"
         className="secondary"
         disabled={index <= 1}
-        onClick={() => onChange(index - 1)}
+        onClick={event => step(index - 1, event.currentTarget)}
       >
         {tx("Previous page")}
       </button>
       <label>
         {tx("Go to page")}
         <select
+          ref={picker}
           value={index}
           onChange={(event) => onChange(Number(event.currentTarget.value))}
         >
@@ -54,7 +62,7 @@ function PageControls({
         type="button"
         className="secondary"
         disabled={index >= count}
-        onClick={() => onChange(index + 1)}
+        onClick={event => step(index + 1, event.currentTarget)}
       >
         {tx("Next page")}
       </button>
