@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       CLOUDFLARE_CF_FETCH_ENABLED: "false"
@@ -38,6 +38,9 @@ jobs:
             $parseErrors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+      - name: Validate offline candidate evidence fixtures
+        if: runner.os == 'Linux'
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tests/candidate-evidence.test.py
       - run: pnpm test
       - run: pnpm build
       - name: Generate synthetic local secrets
