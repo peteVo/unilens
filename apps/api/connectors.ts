@@ -12,7 +12,7 @@ import {
 } from "../../packages/core/connectors";
 import { parseCalendar } from "../../packages/core/index";
 import { readBoundedText } from "../../packages/core/ndjson";
-import { crypt } from "./security";
+import { crypt, hash } from "./security";
 
 export type ConnectorFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -330,16 +330,40 @@ universityConnectors.post("/:id/sync", async (c) => {
     if (row.kind === "moodle_api" && secret.kind === "moodle_api") {
       const cleanUrl = validateConnectorUrl(secret.endpoint_url, row.institution_id, "moodle_api");
       const scopes = parseScopes(row.scopes).map(assertReadOnlyMoodleFunction);
+      const siteInfoScope = "core_webservice_get_site_info";
+      const courseScope = "core_enrol_get_users_courses";
+      const orderedScopes = scopes.includes(siteInfoScope)
+        ? [siteInfoScope, ...scopes.filter((scope) => scope !== siteInfoScope)] as MoodleScope[]
+        : scopes;
       const counts: Partial<Record<MoodleScope, number>> = {};
+      const attempted: MoodleScope[] = [];
+      const courseRequestIdentity = z.object({ userid: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
+      const courseResponse = z.array(z.object({
+        id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        fullname: z.string().trim().min(1),
+        shortname: z.string().trim().optional(),
+      })).max(200);
+      const mappedCourses: { id: string; name: string; code: string }[] = [];
+      let moodleUserId: number | undefined;
       let failedScopes = 0;
 
-      for (const wsfunction of scopes) {
+      for (const wsfunction of orderedScopes) {
         const body = new URLSearchParams({
           wstoken: secret.api_token,
           wsfunction,
           moodlewsrestformat: "json",
         });
+        if (wsfunction === courseScope) {
+          if (!moodleUserId) {
+            // Do not infer identity or call a scope that the user did not consent to.
+            failedScopes++;
+            continue;
+          }
+          body.set("userid", String(moodleUserId));
+          body.set("returnusercount", "0");
+        }
         try {
+          attempted.push(wsfunction);
           const text = await fetchBoundedText(
             fetcher,
             cleanUrl,
@@ -351,17 +375,33 @@ universityConnectors.post("/:id/sync", async (c) => {
             signal,
           );
           const payload = JSON.parse(text) as Record<string, unknown> | unknown[];
-          if (!Array.isArray(payload) && typeof payload?.exception === "string") {
+          if (!payload || (!Array.isArray(payload) && typeof payload.exception === "string")) {
             failedScopes++;
             continue;
           }
-          if (wsfunction === "core_webservice_get_site_info") {
+          if (wsfunction === siteInfoScope) {
+            const ownIdentity = courseRequestIdentity.safeParse(payload);
+            if (ownIdentity.success) moodleUserId = ownIdentity.data.userid;
             counts[wsfunction] = 1;
+          } else if (wsfunction === courseScope) {
+            const courseRows = courseResponse.parse(payload);
+            const seen = new Set<number>();
+            const siteOrigin = new URL(cleanUrl).origin;
+            for (const { id: remoteId, fullname, shortname } of courseRows) {
+              if (seen.has(remoteId)) continue;
+              seen.add(remoteId);
+              mappedCourses.push({
+                id: "moodle-course-" + await hash(JSON.stringify([user, siteOrigin, remoteId])),
+                name: fullname.slice(0, 150),
+                code: (shortname ?? "").slice(0, 30),
+              });
+            }
+            counts[wsfunction] = seen.size;
           } else if (Array.isArray(payload)) {
             counts[wsfunction] = payload.length;
-          } else if (Array.isArray(payload?.events)) {
+          } else if (Array.isArray(payload.events)) {
             counts[wsfunction] = payload.events.length;
-          } else if (Array.isArray(payload?.courses)) {
+          } else if (Array.isArray(payload.courses)) {
             counts[wsfunction] = payload.courses.length;
           } else {
             counts[wsfunction] = 0;
@@ -375,13 +415,24 @@ universityConnectors.post("/:id/sync", async (c) => {
       const note = failedScopes > 0
         ? `Read-only Moodle API sync completed with ${failedScopes} failed scope(s). Submissions, registration and grades are never accessed.`
         : "Read-only Moodle API sync completed. Submissions, registration and grades remain outside connector scope.";
-      const updated = await db.prepare(
-        `UPDATE university_connectors
-         SET last_sync_at=?1, last_status=?2, last_note=?3, updated_at=?1
-         WHERE id=?4 AND user_id=?5 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
-         RETURNING id,user_id,institution_id,kind,label,endpoint_enc,scopes,consent_given_at,revoked_at,
-                   last_sync_at,last_status,last_note,created_at,updated_at`,
-      ).bind(now, status, note, id, user).first<ConnectorRow>();
+      const [imported, result] = await db.batch<ConnectorRow>([
+        db.prepare(
+          `INSERT INTO courses (id,user_id,name,code,color)
+           SELECT entry.value->>'id',?2,entry.value->>'name',entry.value->>'code','sage'
+           FROM json_each(?3) AS entry
+           WHERE EXISTS (SELECT 1 FROM university_connectors
+                         WHERE id=?1 AND user_id=?2 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL)
+           ON CONFLICT(id) DO NOTHING`,
+        ).bind(id, user, JSON.stringify(mappedCourses)),
+        db.prepare(
+          `UPDATE university_connectors
+           SET last_sync_at=CASE WHEN ?2='error' THEN last_sync_at ELSE ?1 END,
+               last_status=?2,last_note=?3,updated_at=?1
+           WHERE id=?4 AND user_id=?5 AND revoked_at IS NULL AND endpoint_enc IS NOT NULL
+           RETURNING *`,
+        ).bind(now, status, note, id, user),
+      ]);
+      const updated = result.results[0];
       if (!updated) {
         return c.json({ error: "This connector was revoked while syncing." }, 409);
       }
@@ -391,7 +442,8 @@ universityConnectors.post("/:id/sync", async (c) => {
         summary: {
           kind: "moodle_api",
           read_only: true,
-          scopes_checked: scopes,
+          scopes_checked: attempted,
+          courses_imported: imported.meta.changes,
           failed_scopes: failedScopes,
           counts,
           partial: true,

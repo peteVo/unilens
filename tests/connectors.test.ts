@@ -302,3 +302,77 @@ describe("M23 university integration framework", () => {
     }
   });
 });
+
+describe("M32 Moodle course import", () => {
+  it("uses only the consented token owner, deduplicates per tenant, preserves edits, and retains courses on revoke", async () => {
+    const db = openTestDb();
+    try {
+      await seedUsers(db);
+      const called: string[] = [];
+      let malformed = false;
+      const fetcher: ConnectorFetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init.body));
+        const method = params.get("wsfunction")!;
+        called.push(method);
+        if (method === "core_webservice_get_site_info") {
+          return Response.json({ userid: 24, sitename: "Synthetic Moodle" });
+        }
+        expect(method).toBe("core_enrol_get_users_courses");
+        expect(params.get("userid")).toBe("24");
+        expect(params.get("returnusercount")).toBe("0");
+        return Response.json(malformed ? [{ id: "invalid" }] : [
+          { id: 12, fullname: "Algebra", shortname: "MATH-12", summary: "Not imported" },
+          { id: 12, fullname: "Duplicate", shortname: "SKIP" },
+        ]);
+      };
+      const apiA = createConnectorApp(db, { user: userA, fetcher });
+      const apiB = createConnectorApp(db, { user: userB, fetcher });
+      const create = async (api: typeof apiA, scopes: string[]) => {
+        const res = await api.fetch("/api/connectors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            institution_id: "generic-moodle-api", kind: "moodle_api", label: "Synthetic course import",
+            endpoint_url: "https://moodle.example.edu/webservice/rest/server.php",
+            api_token: "synthetic-token-never-used-with-network", scopes, consent: true,
+          }),
+        });
+        expect(res.status).toBe(201);
+        return (await res.json() as { id: string }).id;
+      };
+      const enrollment = "core_enrol_get_users_courses";
+      const siteInfo = "core_webservice_get_site_info";
+      const first = await create(apiA, [enrollment, siteInfo]);
+      const sync = (api: typeof apiA, id: string) => api.fetch(`/api/connectors/${id}/sync`, { method: "POST" });
+      expect(await (await sync(apiA, first)).json()).toMatchObject({
+        summary: { scopes_checked: [siteInfo, enrollment], failed_scopes: 0, courses_imported: 1 },
+      });
+      const read = () => db.prepare("SELECT id,user_id,name,code FROM courses ORDER BY user_id").all();
+      const original = (await read()).results![0];
+      expect(original).toMatchObject({ user_id: userA, name: "Algebra", code: "MATH-12" });
+      await db.prepare("UPDATE courses SET name=? WHERE id=?").bind("My edited Algebra", original.id).run();
+      expect(await (await sync(apiA, first)).json()).toMatchObject({ summary: { courses_imported: 0 } });
+      malformed = true;
+      expect(await (await sync(apiA, first)).json()).toMatchObject({ summary: { courses_imported: 0, failed_scopes: 1 } });
+      malformed = false;
+      expect((await apiA.fetch(`/api/connectors/${first}/revoke`, { method: "POST" })).status).toBe(200);
+      const reconnect = await create(apiA, [siteInfo, enrollment]);
+      expect(await (await sync(apiA, reconnect)).json()).toMatchObject({ summary: { courses_imported: 0 } });
+      const secondOwner = await create(apiB, [siteInfo, enrollment]);
+      expect(await (await sync(apiB, secondOwner)).json()).toMatchObject({ summary: { courses_imported: 1 } });
+      const withoutIdentity = await create(apiB, [enrollment]);
+      called.length = 0;
+      expect(await (await sync(apiB, withoutIdentity)).json()).toMatchObject({
+        connector: { last_status: "error", last_sync_at: null },
+        summary: { scopes_checked: [], courses_imported: 0, failed_scopes: 1 },
+      });
+      expect(called).toEqual([]);
+      const results = (await read()).results;
+      expect(results).toEqual([
+        expect.objectContaining({ id: original.id, user_id: userA, name: "My edited Algebra" }),
+        expect.objectContaining({ user_id: userB, name: "Algebra" }),
+      ]);
+      expect(results[0].id).not.toBe(results[1].id);
+    } finally { db.close(); }
+  });
+});

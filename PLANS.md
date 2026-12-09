@@ -457,3 +457,9 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 - Sources offers consent, creation, first sync, retry, and revoke. The default-disabled UI leaves calendar-file import available. The private URL is not displayed on saved records.
 - `pnpm build`, `pnpm test` (219 passed, 1 skipped), and the targeted Chromium run of `tests/e2e/university-calendars.spec.ts` (2 passed) on omarchy. Browser requests used synthetic fixtures; the separate API tests ran on native SQLite. The prior import commit passed [Checks #112](https://github.com/peteVo/unilens/actions/runs/48300404455). Live services, packaged desktop and the setup commit’s hosted jobs are separate.
 - Parked owner-only decisions in HANDOFF.md. Continue with fixture-backed Moodle import and private device access without enabling live access.
+
+### 2026-12-09 — M32 Moodle course import slice
+
+- Implemented fixture-backed course mapping using only the token owner's identity, requiring both consented scopes. Derived stable account/site/course identifiers, preserved user edits on repeat/reconnect, retained courses on revoke, and avoided upstream URL/token persistence in workspace records. Malformed results fail without writes.
+- On omarchy, targeted connector tests, `pnpm build`, full `pnpm test`, and `git diff --check` passed. Live university access, packaged binaries and hosted exact-commit verification are not represented by these checks.
+- Next: bounded Moodle calendar/assignment mapping with owned course association, then Moodle setup UI and private pairing. Owner decisions remain batched in HANDOFF.md.

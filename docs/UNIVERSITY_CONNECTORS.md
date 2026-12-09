@@ -22,6 +22,7 @@ UniLens treats university data integration as **read-only, consent-gated, transp
      - `core_calendar_get_calendar_events`
      - `mod_assign_get_assignments`
    - Any write, coursework submission, exam registration, or unapproved function is rejected by `assertReadOnlyMoodleFunction`.
+   - Course import needs consent for both site information and enrolled courses. It uses only the token owner's ID returned by Moodle, requests no enrollment count, and imports up to 200 courses per response. Existing records and local edits are retained during sync and revocation. Moodle connector setup is still API-only; Moodle events and assignments are not yet imported.
 
 ## Security, Privacy & Authorization Gate
 

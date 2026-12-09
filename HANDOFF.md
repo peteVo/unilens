@@ -24,6 +24,10 @@ The first M32 slice imports ICS events into workspace items with a dedicated sou
 
 Sources now has a consent-gated university calendar form, first sync, retry, and disconnect. Disabled environments explain the policy and still support file import. On omarchy, `pnpm build` and `pnpm test` passed (219 passed, 1 skipped); the two Chromium browser tests passed with a synthetic API. This is not a live upstream, packaged desktop, or physical-device result. Prior import commit `7c0427d` passed [Windows and Ubuntu Checks #112](https://github.com/peteVo/unilens/actions/runs/48300404455); setup commit CI is separate. Next: derive stable Moodle course/event/assignment mapping and build fixture-backed import without enabling live access.
 
+### M32 Moodle course import checkpoint (2026-12-09)
+
+Moodle's consented course scope now adds owned workspace courses using the token owner's Moodle identity. Per-account, per-site course IDs make retry and reconnect idempotent and preserve local edits. No credentials or Moodle user ID are stored in the course rows. Fixtures verify a missing consented identity makes no enrollment call, malformed input writes nothing, revocation retains courses, and separate accounts get separate records. `pnpm build`, full `pnpm test`, and `git diff --check` passed. Next safe slice: map Moodle calendar items/assignment deadlines to owned courses and design the optional Moodle setup UI. No live university requests were made; exact-commit hosted CI is separate.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
