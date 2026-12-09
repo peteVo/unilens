@@ -60,6 +60,10 @@ At `ba14416`, the checkout was clean and matched the fetched upstream. See [the 
 
 The graphical Settings crash was reproduced in Chromium before a fix. The panel now validates device replies, confines unavailable-data feedback to the panel, refuses pairing when setup data is invalid, and reads the server's actual revoke response. On omarchy strict TypeScript/Vite, diff checks and all 11 targeted language, reminders, restore and pairing Chromium tests passed. Exact Windows and Ubuntu CI is the next D016 gate; independently verify the synthetic setup-to-workspace connector journey (D008). Network exposure stays unchanged.
 
+## M32 connector journey (2026-12-09)
+
+The production browser UI, real API, signup/session and migrated in-memory desktop SQLite now run together in fixture-backed Moodle and ICS import tests; only the university upstream is simulated. On omarchy strict TypeScript/Vite and all five connector browser checks passed. Hosted verification and connector network review remain pending. No live university requests were made.
+
 ## Progress and next sequence
 
 | Scope | Evidence/status |
