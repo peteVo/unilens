@@ -26,6 +26,18 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends poppler-utils util-linux
           fi
+      - name: Parse manual portable verification script without running it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $scriptPath = (Resolve-Path 'tests/manual/windows-portable-acceptance.ps1').Path
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
       - run: pnpm test
       - run: pnpm build
       - name: Generate synthetic local secrets
