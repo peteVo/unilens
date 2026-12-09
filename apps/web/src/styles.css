@@ -2720,3 +2720,19 @@ textarea {
     min-width: 640px;
   }
 }
+
+.phone-preview {
+  width: min(100%, 42rem); margin: 0 auto; padding: 2rem clamp(1rem, 5vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.phone-preview header > span { font-weight: 700; color: var(--accent); }
+.phone-preview form, .phone-preview section {
+  margin-block: 1.5rem; border: 1px solid var(--line); background: var(--surface);
+  padding: clamp(1rem, 4vw, 1.5rem); border-radius: var(--radius);
+}
+.phone-preview input { width: 100%; }
+.phone-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.phone-preview button { min-height: 44px; }
+.phone-controls [aria-pressed="true"] { border-color: var(--accent); }
+.phone-preview li { margin-block: .6rem; }
+.phone-preview small { display: block; color: var(--muted); }

@@ -66,6 +66,7 @@ import type { LibraryCitation } from "./Library";
 import type { StudyDraft } from "./StudyEditor";
 import "./styles.css";
 
+const PrivatePhone = lazy(() => import("./PrivatePhone").then((m) => ({ default: m.PrivatePhone })));
 const Restore = lazy(() => import("./Restore").then((m) => ({ default: m.Restore })));
 const Assistant = lazy(() => import("./Assistant").then((m) => ({ default: m.Assistant })));
 const Library = lazy(() => import("./Library").then((m) => ({ default: m.Library })));
@@ -1577,6 +1578,7 @@ function App() {
                       </label>
                       {!isDemo && <Recovery />}
                       {!isDemo && <PrivateDevices key={email} api={api} />}
+                      {!isDemo && <a href="?device=1">{tx("Open read-only phone preview")}</a>}
                       {!isDemo &&
                         ["127.0.0.1", "localhost", "[::1]"].includes(
                           location.hostname,
@@ -2792,6 +2794,8 @@ function AI({
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
-if ("serviceWorker" in navigator && import.meta.env.PROD && !("uniLensDesktop" in window))
+const phonePreview = new URLSearchParams(location.search).get("device") === "1";
+createRoot(document.getElementById("root")!).render(phonePreview
+  ? <Suspense fallback={null}><PrivatePhone /></Suspense> : <App />);
+if (!phonePreview && "serviceWorker" in navigator && import.meta.env.PROD && !("uniLensDesktop" in window))
   navigator.serviceWorker.register("/sw.js").catch(() => {});

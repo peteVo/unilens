@@ -4781,5 +4781,61 @@
   "Revoke device": {
     "de": "Gerätezugriff widerrufen",
     "vi": "Thu hồi quyền thiết bị"
+  },
+  "Open read-only phone preview": {
+    "de": "Schreibgeschützte Smartphone-Vorschau öffnen",
+    "vi": "Mở bản xem trước chỉ đọc cho điện thoại"
+  },
+  "Read-only phone preview": {
+    "de": "Schreibgeschützte Smartphone-Vorschau",
+    "vi": "Bản xem trước chỉ đọc cho điện thoại"
+  },
+  "This preview reads from this UniLens address only. It does not connect your phone to a computer or turn on networking.": {
+    "de": "Diese Vorschau liest nur von dieser UniLens-Adresse. Sie verbindet dein Smartphone nicht mit einem Computer und aktiviert keinen Netzwerkzugriff.",
+    "vi": "Bản xem trước chỉ đọc dữ liệu từ địa chỉ UniLens này. Nó không kết nối điện thoại với máy tính hay bật truy cập mạng."
+  },
+  "Use HTTPS or this computer’s loopback address before entering a token.": {
+    "de": "Verwende HTTPS oder die Loopback-Adresse dieses Computers, bevor du ein Token eingibst.",
+    "vi": "Hãy dùng HTTPS hoặc địa chỉ loopback của máy tính này trước khi nhập mã."
+  },
+  "The token and records stay in this tab’s memory. Leaving or reloading clears them.": {
+    "de": "Token und Einträge bleiben nur im Speicher dieses Tabs. Beim Verlassen oder Neuladen werden sie gelöscht.",
+    "vi": "Mã và dữ liệu chỉ nằm trong bộ nhớ của thẻ này. Khi rời trang hoặc tải lại, chúng sẽ bị xóa."
+  },
+  "Read workspace": {
+    "de": "Arbeitsbereich ansehen",
+    "vi": "Xem không gian làm việc"
+  },
+  "Workspace views": {
+    "de": "Ansichten des Arbeitsbereichs",
+    "vi": "Chế độ xem không gian làm việc"
+  },
+  "Dated items": {
+    "de": "Einträge mit Datum",
+    "vi": "Mục có ngày"
+  },
+  "Refresh from first page": {
+    "de": "Ab der ersten Seite aktualisieren",
+    "vi": "Làm mới từ trang đầu"
+  },
+  "No records on this page.": {
+    "de": "Keine Einträge auf dieser Seite.",
+    "vi": "Không có mục nào trên trang này."
+  },
+  "Device access expired or was revoked. Enter a valid pairing token to reconnect.": {
+    "de": "Der Gerätezugriff ist abgelaufen oder wurde widerrufen. Gib zum Verbinden ein gültiges Kopplungstoken ein.",
+    "vi": "Quyền truy cập của thiết bị đã hết hạn hoặc bị thu hồi. Nhập mã ghép nối hợp lệ để kết nối lại."
+  },
+  "Private device sync is unavailable. This preview does not enable it.": {
+    "de": "Die private Gerätesynchronisierung ist nicht verfügbar. Diese Vorschau aktiviert sie nicht.",
+    "vi": "Đồng bộ thiết bị riêng tư không khả dụng. Bản xem trước không bật chức năng này."
+  },
+  "This page could not be verified. Reconnect to try again.": {
+    "de": "Diese Seite konnte nicht überprüft werden. Stelle die Verbindung erneut her.",
+    "vi": "Không thể xác minh trang này. Hãy kết nối lại để thử lại."
+  },
+  "Enter the complete pairing token from Settings.": {
+    "de": "Gib das vollständige Kopplungstoken aus den Einstellungen ein.",
+    "vi": "Nhập đầy đủ mã ghép nối từ phần Cài đặt."
   }
 }
