@@ -92,7 +92,24 @@ try {
   await expect(page.getByText("1 PDFs available in this module. 0 remain in the batch.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Index new PDF pages" }).click();
   await expect(page.getByText("Processed PDFs (1). Partial results (0). Failed (0).", { exact: true })).toBeVisible();
+  // Exercise the packaged UI and its real local API before any model test substitutions.
+  await navigate(page, "Sources");
+  const university = page.getByRole("region", { name: "University connections", exact: true });
+  await expect(university.getByText("University sync is disabled in this workspace.", { exact: false })).toBeVisible();
+  await expect(university.getByLabel("Connection type", { exact: true })).toHaveCount(0);
+  // Sources has two equivalent import actions. Open the dialog without selecting a file.
+  await page.getByRole("main").getByRole("button", { name: "Import calendar", exact: true }).first().click();
+  const calendarImport = page.getByRole("dialog", { name: "Import a calendar", exact: true });
+  const calendarFile = calendarImport.getByLabel("Calendar file", { exact: true });
+  await expect(calendarFile).toBeVisible();
+  await expect(calendarFile).toBeEnabled();
+  await calendarImport.getByRole("button", { name: "Close dialog", exact: true }).click();
+
   await navigate(page, "Settings");
+  const paired = page.getByRole("region", { name: "Paired devices", exact: true });
+  await expect(paired.getByText("Private device sync is off in this workspace.", { exact: false })).toBeVisible();
+  await expect(paired.getByRole("button", { name: "Create pairing token", exact: true })).toHaveCount(0);
+  await expect(paired.getByLabel("Pairing token", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Desktop diagnostics", exact: true })).toBeVisible();
   await expect(page.getByText(/Sandbox active/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "OpenAI course answers", exact: true })).toBeVisible();
@@ -180,7 +197,7 @@ try {
   await navigate(imported, "Library");
   await imported.getByRole("button", { name: /blank-page\.pdf/ }).click();
   await expect(imported.getByRole("figure", { name: "Original page 1" })).toBeVisible({ timeout: 20_000 });
-  console.log(JSON.stringify({ platform: process.platform, startupMs, pdfMs, mockDownload: exerciseDownload, ...bundledRuntime }));
+  console.log(JSON.stringify({ platform: process.platform, startupMs, pdfMs, defaultOffScreensVerified: true, mockDownload: exerciseDownload, ...bundledRuntime }));
 } catch (error) {
   const [window] = app?.windows() ?? [];
   if (window) console.error(await window.evaluate(() => ({
