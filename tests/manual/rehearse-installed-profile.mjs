@@ -297,7 +297,7 @@ async function run(args) {
     let page = await checkedPage();
     if (restore) {
       stage = "importing retained A recovery point into a fresh A profile";
-      await app.evaluate(({ dialog }, selected) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] }); }, checkpointA);
+      await app.evaluate(({ dialog }, selected) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] }); dialog.showMessageBox = async () => ({ response: 1 }); }, checkpointA);
       await page.locator("section[aria-labelledby=desktop-setup-title]").getByRole("combobox").selectOption("en");
       await page.getByRole("button", { name: "Choose backup folder", exact: true }).click();
       await expect(page.getByText("Backup verified. Restart UniLens to open your imported workspace.", { exact: true })).toBeVisible({ timeout: 20000 });

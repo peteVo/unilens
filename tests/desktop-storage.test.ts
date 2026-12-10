@@ -7,6 +7,8 @@ import { expect, test } from "vitest";
 import { SignJWT } from "jose";
 import { app } from "../apps/api/index";
 import { crypt, hash } from "../apps/api/security";
+// @ts-expect-error Electron main-process JS has no module declarations; exercised through a synthetic bridge.
+import { inspectSelectedBackup, registerDesktopControls } from "../apps/desktop/desktop-controls.mjs";
 import { createD1Adapter, openD1Database } from "../apps/desktop/d1-adapter.mjs";
 import { verifyLegacyOriginal } from "../apps/api/library-legacy-integrity";
 import { desktopDatabaseName, desktopSecretsName, importLegacyWorkspace } from "../apps/desktop/legacy-storage";
@@ -110,6 +112,58 @@ test("desktop versioned manifests bind the staged secrets while legacy backup fo
     const headless = await createBackup(file, path.join(root, "legacy-backups"), secrets, new Date("2026-12-10T12:00:00Z"));
     expect(headless).not.toHaveProperty("manifest_version");
     expect(headless).not.toHaveProperty("secrets_file");
+  } finally { await rm(root, { force: true, recursive: true }); }
+});
+
+test("native backup summary is advisory; cancel stages nothing and confirmation binds the exact manifest", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-native-confirm-"));
+  try {
+    const target = path.join(root, "imported");
+    const file = path.join(root, "manifest.json");
+    const manifest = { created_at: "2026-12-10T12:00:00.000Z", counts: { courses: 2, items: 5, ignored: "non-summary detail" } };
+    await writeFile(file, JSON.stringify(manifest));
+    const selected = await inspectSelectedBackup(root);
+    expect(selected).toMatchObject({ date: manifest.created_at, courses: 2, items: 5, legacy: true });
+    let pause = 0, importCalls = 0, confirm = false;
+    const frame = { url: "http://127.0.0.1:39119/" };
+    const webContents = { mainFrame: frame };
+    const ipc = new Map<string, (event: unknown) => Promise<string>>();
+    const close = registerDesktopControls({
+      ipcMain: { handle: (name: string, callback: (event: unknown) => Promise<string>) => ipc.set(name, callback), removeHandler: (name: string) => ipc.delete(name) },
+      dialog: {
+        showOpenDialog: async () => ({ canceled: false, filePaths: [root] }),
+        showMessageBox: async (_window: unknown, options: { defaultId: number; cancelId: number; detail: string }) => {
+          expect(options).toMatchObject({ defaultId: 0, cancelId: 0 });
+          expect(options.detail).toContain("have not yet been verified");
+          expect(options.detail).toContain("older backup");
+          expect(options.detail).not.toContain("non-summary detail");
+          expect(options.detail).not.toContain(root);
+          if (confirm) await writeFile(file, JSON.stringify(manifest) + "\n");
+          return { response: confirm ? 1 : 0 };
+        },
+      },
+      window: { isDestroyed: () => false, webContents },
+      server: { origin: "http://127.0.0.1:39119", pauseWrites: async () => { pause++; return () => { pause--; }; } },
+      db: { prepare: () => ({ first: async () => null }) },
+      preferences: { language: "en", storageGiB: 2 },
+      importedDirectory: target, migrationsDir,
+      importLegacyWorkspace: async (...args: Parameters<typeof importLegacyWorkspace>) => {
+        importCalls++;
+        await expect(importLegacyWorkspace(...args)).rejects.toThrow("manifest changed after confirmation");
+        throw Error("synthetic refusal");
+      },
+    } as Parameters<typeof registerDesktopControls>[0]);
+    try {
+      const run = ipc.get("desktop:import")!;
+      const event = { sender: webContents, senderFrame: frame };
+      await expect(run(event)).resolves.toBe("cancelled");
+      expect({ pause, importCalls }).toEqual({ pause: 0, importCalls: 0 });
+      expect(await readdir(root)).toEqual(["manifest.json"]);
+      confirm = true;
+      await expect(run(event)).resolves.toBe("failed");
+      expect({ pause, importCalls }).toEqual({ pause: 0, importCalls: 1 });
+      expect(await readdir(root)).toEqual(["manifest.json"]);
+    } finally { await close(); }
   } finally { await rm(root, { force: true, recursive: true }); }
 });
 

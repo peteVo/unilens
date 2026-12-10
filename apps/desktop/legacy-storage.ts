@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createWriteStream, constants } from "node:fs";
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm } from "node:fs/promises";
 import path from "node:path";
@@ -133,7 +134,9 @@ async function checkLegacySchema(snapshot: string, migrationsDir: string) {
 export async function importLegacyWorkspace(
   source: string,
   destination: string,
-  { migrationsDir, maxDatabaseBytes = defaultImportLimit }: { migrationsDir: string; maxDatabaseBytes?: number },
+  { migrationsDir, maxDatabaseBytes = defaultImportLimit, expectedManifestDigest }: {
+    migrationsDir: string; maxDatabaseBytes?: number; expectedManifestDigest?: string;
+  },
 ) {
   if (!Number.isSafeInteger(maxDatabaseBytes) || maxDatabaseBytes < 1)
     throw new RangeError("Invalid database import limit");
@@ -144,8 +147,11 @@ export async function importLegacyWorkspace(
   const pending = await mkdtemp(path.join(parent, ".workspace-import-"));
   try {
     await copyBounded(path.join(source, "manifest.json"), path.join(pending, "manifest.json"), 2 * 1024 * 1024);
+    const manifestBytes = await readFile(path.join(pending, "manifest.json"));
+    if (expectedManifestDigest !== undefined && createHash("sha256").update(manifestBytes).digest("hex") !== expectedManifestDigest)
+      throw new Error("The backup manifest changed after confirmation");
     await copyBounded(path.join(source, "secrets.json"), path.join(pending, "secrets.json"), 8 * 1024);
-    const rawManifest = JSON.parse(await readFile(path.join(pending, "manifest.json"), "utf8")) as {
+    const rawManifest = JSON.parse(manifestBytes.toString("utf8")) as {
       managed_files?: unknown;
     };
     const secretsBytes = await readFile(path.join(pending, "secrets.json"));

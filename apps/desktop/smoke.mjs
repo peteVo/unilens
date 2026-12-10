@@ -221,6 +221,7 @@ try {
   app = await launch(importedProfile);
   await app.evaluate(({ dialog }, backup) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backup] });
+    dialog.showMessageBox = async () => ({ response: 1 });
   }, backupPath);
   const importer = await app.firstWindow();
   await setupLanguage(importer).selectOption("en");

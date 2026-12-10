@@ -1,10 +1,61 @@
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { lstat, open } from "node:fs/promises";
+import { constants, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 
 const languages = new Set(["en", "de", "vi"]);
 const quotaGiB = new Set([1, 2, 4, 8]);
 const gibibyte = 1024 ** 3;
+
+const recoveryCopy = {
+  en: { cancel: "Cancel", import: "Import backup", date: "Recorded date", courses: "Courses", items: "Workspace items",
+    message: "Import this backup into UniLens?", notice: "These details come from the backup manifest and have not yet been verified. This imports all local accounts.",
+    legacy: "This older backup does not include a fingerprint for its secrets file." },
+  de: { cancel: "Abbrechen", import: "Sicherung importieren", date: "Aufgezeichnetes Datum", courses: "Kurse", items: "Arbeitsbereichseinträge",
+    message: "Diese Sicherung in UniLens importieren?", notice: "Diese Angaben stammen aus dem Sicherungsmanifest und wurden noch nicht geprüft. Alle lokalen Konten werden importiert.",
+    legacy: "Diese ältere Sicherung enthält keinen Fingerabdruck für ihre Geheimnisdatei." },
+  vi: { cancel: "Hủy", import: "Nhập bản sao lưu", date: "Ngày được ghi", courses: "Khóa học", items: "Mục công việc",
+    message: "Nhập bản sao lưu này vào UniLens?", notice: "Các thông tin này lấy từ tệp kê khai và chưa được xác minh. Tất cả tài khoản cục bộ sẽ được nhập.",
+    legacy: "Bản sao lưu cũ này không có dấu vân tay của tệp dữ liệu bí mật." },
+};
+
+export async function inspectSelectedBackup(directory) {
+  const parent = await lstat(directory);
+  if (!parent.isDirectory() || parent.isSymbolicLink()) throw Error("Unavailable backup directory");
+  const file = path.join(directory, "manifest.json");
+  const before = await lstat(file);
+  const maxBytes = 2 * 1024 * 1024;
+  if (!before.isFile() || before.size < 1 || before.size > maxBytes) throw Error("Invalid backup manifest");
+  const fd = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  const stable = (x, y) => x.dev === y.dev && x.ino === y.ino && x.size === y.size &&
+    x.mtimeMs === y.mtimeMs && x.ctimeMs === y.ctimeMs;
+  try {
+    const initial = await fd.stat();
+    if (!initial.isFile() || !stable(before, initial)) throw Error("Backup manifest changed");
+    const bytes = Buffer.alloc(initial.size);
+    for (let offset = 0; offset < bytes.length;) {
+      const { bytesRead } = await fd.read(bytes, offset, bytes.length - offset, offset);
+      if (!bytesRead) throw Error("Incomplete backup manifest");
+      offset += bytesRead;
+    }
+    const afterParent = await lstat(directory);
+    if (!stable(initial, await fd.stat()) || !stable(initial, await lstat(file)) ||
+        !afterParent.isDirectory() || !stable(parent, afterParent)) throw Error("Backup manifest changed");
+    const manifest = JSON.parse(bytes.toString("utf8"));
+    const positiveCount = (n) => Number.isSafeInteger(n) && n >= 0;
+    const date = manifest?.created_at;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString() !== date ||
+        !positiveCount(manifest.counts?.courses) || !positiveCount(manifest.counts?.items)) throw Error("Invalid backup summary");
+    const legacy = !Object.hasOwn(manifest, "manifest_version") && !Object.hasOwn(manifest, "secrets_file");
+    const secrets = manifest.secrets_file;
+    if (!legacy && (manifest.manifest_version !== 2 || !Number.isSafeInteger(secrets?.bytes) ||
+        secrets.bytes < 1 || secrets.bytes > 8192 || typeof secrets.sha256 !== "string" ||
+        !/^[0-9a-f]{64}$/.test(secrets.sha256))) throw Error("Invalid backup metadata");
+    return { date, courses: manifest.counts.courses, items: manifest.counts.items, legacy,
+      digest: createHash("sha256").update(bytes).digest("hex") };
+  } finally { await fd.close(); }
+}
 
 export function readDesktopPreferences(profile, locale) {
   const file = path.join(profile, "desktop-preferences.json");
@@ -52,10 +103,26 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     if (imported || existsSync(importedDirectory) || await hasAccount()) return "occupied";
     const selected = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
     if (selected.canceled || selected.filePaths.length !== 1) return "cancelled";
-    const resumeWrites = await server.pauseWrites();
+    let resumeWrites;
     try {
+      const source = selected.filePaths[0];
+      const preview = await inspectSelectedBackup(source);
+      const language = prefs.language;
+      const copy = recoveryCopy[language] ?? recoveryCopy.en;
+      const date = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "long", timeZone: "UTC" })
+        .format(new Date(preview.date));
+      const number = new Intl.NumberFormat(language);
+      const { response } = await dialog.showMessageBox(window, {
+        type: "question", noLink: true, buttons: [copy.cancel, copy.import], defaultId: 0, cancelId: 0,
+        message: copy.message,
+        detail: [copy.notice, "", copy.date + ": " + date, copy.courses + ": " + number.format(preview.courses),
+          copy.items + ": " + number.format(preview.items), ...(preview.legacy ? ["", copy.legacy] : [])].join("\n"),
+      });
+      if (response !== 1) return "cancelled";
+      resumeWrites = await server.pauseWrites();
       if (await hasAccount()) return "occupied";
-      await importLegacyWorkspace(selected.filePaths[0], importedDirectory, {
+      await importLegacyWorkspace(source, importedDirectory, {
+        expectedManifestDigest: preview.digest,
         migrationsDir, maxDatabaseBytes: prefs.storageGiB * gibibyte,
       });
       imported = true;
@@ -63,7 +130,7 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
     } catch {
       return "failed";
     } finally {
-      if (!imported) resumeWrites();
+      if (!imported) resumeWrites?.();
     }
   }
   const actions = {
