@@ -1,5 +1,7 @@
 # Release acceptance: the next four milestones
 
+For the shortest proposed path to an initial offline-first beta, see the [beta plan and stop rules](BETA_RELEASE_PLAN.md). This broader plan still tracks acceptance for optional targets and features.
+
 Start from the [selected unsigned 0.2.0 candidate](CANDIDATE_EVIDENCE.md) and its [Windows launch observation](WINDOWS_PORTABLE_ACCEPTANCE.md#separate-windows-pc-observation-2026-12-09). The installed Debian and Windows NSIS tests passed in CI; the Windows portable attempt stopped at SmartScreen and the Linux AppImage smoke used the extracted payload. These are different results. Do not select a new candidate just to pick up docs or verification scripts.
 
 | ID | Do first without new access | What closes the milestone |
