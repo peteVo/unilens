@@ -2,7 +2,14 @@
 
 All notable changes to UniLens are documented in this file. Version numbers follow target milestones; public releases occur only upon explicit owner authorization.
 
-## [Unreleased] — Phase II Desktop & Advanced Learning Candidate (M10–M27)
+## [Unreleased] — Offline-first beta preparation
+
+- Calendar imports can preview changes without writing and require a separate confirmation to save.
+- The Library can explicitly check one selected managed PDF original without changing it.
+- Daily and manual desktop backups retain separate recovery points; a synthetic opt-out/re-enable race for an unsent reminder was fixed.
+- The [beta plan](docs/BETA_RELEASE_PLAN.md) covers Windows 11 x64 NSIS and Ubuntu 24.04 x64 DEB with manual updates. Device acceptance, signing, independent review and distribution are not complete. See the [pilot packet draft](docs/BETA_PILOT_PACKET.md) for user-facing notes and support.
+
+## [Development history] — Phase II Desktop & Advanced Learning Candidate (M10–M27)
 
 ### Desktop Architecture & Storage (M10–M16)
 - **M10–M15:** Electron desktop shell with sandboxed renderer, narrow preload IPC, origin-bound loopback gateway, bundled Node SQLite D1 adapter, graphical EN/DE/VI first-run onboarding and backup import/restore, verified background backups, tray/lifecycle management, verified local Ollama model manager (`Qwen2.5 1.5B`, `Qwen3 4B Instruct`), OS-keyring/DPAPI optional OpenAI credential storage, and unsigned Linux AppImage/DEB + Windows portable candidate packaging with Ed25519 release-metadata verification.

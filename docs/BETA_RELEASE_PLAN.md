@@ -27,9 +27,11 @@
 - [Two-target rehearsal](../scripts/beta-rehearsal.py): check an independently pinned candidate index and both platform ZIPs on Linux. It emits only the NSIS and DEB identity and checksums, explicitly unsigned and not authorized for publication. Verified against exact overnight candidate `29d64cf`; it does not create or sign an installer.
 - [Device runbook](BETA_DEVICE_RUNBOOK.md): per-target pass/block worksheet for approved clean machines and final bytes. No device check has been run for this beta.
 - [Trust and review handoff](BETA_RELEASE_TRUST.md): publisher/key custody, exact artifact evidence, reviewer brief and stop criteria. No reviewer has been contacted.
+- [Draft release notes and pilot support handoff](BETA_PILOT_PACKET.md): instructions for later, not an invitation or publication.
+- [Draft learner guide and sample files](BETA_PILOT_GUIDE.md) and [beta privacy notes](PRIVACY.md): a graphical local setup, examples and accurate limitations; not yet distributed.
 
 ## Current decisions
 
 - **Approved for preparation:** the two installers, offline scope and manual updates. Only change code necessary to prepare or to fix an acceptance blocker.
 - **Not approved:** the signer or key custodian, any payment, product license direction, actual device tests, reviewer contact, pilot recipients or distribution. Do not request private keys, payment details, passwords, or real coursework in chat.
-- **Next dependency:** establish the signing route and authority for both Windows Authenticode and the separate Linux/manual-download trust record. Start clean-device preparation and independent review scoping in parallel without performing those external actions.
+- **Deferred by the owner:** signer selection, final release verification and device acceptance. Prepare the user materials and reviewer scope now; keep every deferred gate open. Do not ask the owner to supply a signer, test a device, contact a reviewer or distribute until they resume that scope.
