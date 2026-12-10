@@ -286,6 +286,14 @@ test("page translation preserves the original and uses the selected page and lan
       for (let index = 1; index <= pdf.numPages; index++) {
         const outputPage = await pdf.getPage(index);
         const content = await outputPage.getTextContent();
+        // Browser-generated continuation sheets need their own print margins.
+        const { height } = outputPage.getViewport({ scale: 1 });
+        for (const item of content.items) {
+          if ("str" in item && item.str.trim()) {
+            expect(item.transform[5] + item.height, `top inset on printed page ${index}`).toBeLessThanOrEqual(height - 18);
+            expect(item.transform[5], `bottom inset on printed page ${index}`).toBeGreaterThanOrEqual(18);
+          }
+        }
         text.push(content.items.flatMap((item) => "str" in item ? [item.str] : []).join(" "));
         const operators = await outputPage.getOperatorList();
         if (operators.fnArray.some((op) => op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject))

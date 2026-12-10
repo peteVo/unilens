@@ -2231,6 +2231,9 @@ textarea {
   object-fit: contain;
   background: #fff;
 }
+@page {
+  margin: 8mm;
+}
 @media print {
   body:has(> .translation-export-dialog[open]) {
     background: white;
@@ -2246,7 +2249,7 @@ textarea {
     max-width: none;
     max-height: none;
     margin: 0;
-    padding: 8mm;
+    padding: 0;
     overflow: visible;
     border: 0;
     border-radius: 0;
