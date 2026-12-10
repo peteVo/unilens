@@ -1091,6 +1091,10 @@
     "de": "Die erzeugte Antwort ließ sich nicht anhand deines Materials belegen und wurde nicht angezeigt. Stelle eine engere Frage mit Thema oder Dokumentname.",
     "vi": "Không thể xác minh câu trả lời bằng tài liệu của bạn nên câu trả lời không được hiển thị. Hãy hỏi cụ thể hơn kèm chủ đề hoặc tên tài liệu."
   },
+  "Review confirmed overdue assignments": {
+    "de": "Bestätigte überfällige Aufgaben prüfen",
+    "vi": "Xem các bài tập quá hạn đã xác nhận"
+  },
   "No confirmed overdue assignments match these filters.": {
     "de": "Keine bestätigten überfälligen Aufgaben entsprechen diesen Filtern.",
     "vi": "Không có bài tập quá hạn đã xác nhận nào khớp với các bộ lọc này."

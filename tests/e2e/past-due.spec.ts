@@ -23,6 +23,14 @@ for (const language of ["en","de","vi"] as const) test("overdue filter uses load
     return route.fulfill({status:404});
   });
   await page.goto(origin);
+  const openOverdue=page.getByRole("button",{name:label("Review confirmed overdue assignments"),exact:true});
+  await expect(openOverdue).toBeVisible();
+  await openOverdue.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByRole("button",{name:label("Overdue"),exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".wide-list .task-row")).toHaveCount(1);
+
   const nav=page.getByRole("navigation").getByRole("button",{name:messages[language].tasks});
   await nav.click();
   const overdue=page.getByRole("button",{name:label("Overdue"),exact:true});

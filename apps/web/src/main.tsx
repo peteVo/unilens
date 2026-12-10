@@ -344,6 +344,13 @@ function App() {
       if (document.activeElement === trigger || document.activeElement === document.body) document.getElementById("main")?.focus();
     });
   }
+  function openConfirmedOverdue() {
+    const trigger = document.activeElement;
+    setTaskScope("all"); setCourseFilter(""); setTypeFilter(""); setFilter("overdue"); setPage("tasks");
+    requestAnimationFrame(() => {
+      if (document.activeElement === trigger || document.activeElement === document.body) document.getElementById("main")?.focus();
+    });
+  }
   const deadlines = items
     .filter((i) => i.kind === "assignment")
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
@@ -943,6 +950,12 @@ function App() {
                                   )}
                                 </h3>
                                 {overdueDeadlines.slice(0, 2).map(renderTaskRow)}
+                                {overdueDeadlines.some((item) => isConfirmedPastDue(item, clock)) && (
+                                  <button className="text-button" onClick={openConfirmedOverdue}>
+                                    {tx("Review confirmed overdue assignments")}
+                                    <ArrowRight size={14} aria-hidden="true" />
+                                  </button>
+                                )}
                               </>
                             )}
                             {upcomingDeadlines.length > 0 && (
