@@ -1091,6 +1091,10 @@
     "de": "Die erzeugte Antwort ließ sich nicht anhand deines Materials belegen und wurde nicht angezeigt. Stelle eine engere Frage mit Thema oder Dokumentname.",
     "vi": "Không thể xác minh câu trả lời bằng tài liệu của bạn nên câu trả lời không được hiển thị. Hãy hỏi cụ thể hơn kèm chủ đề hoặc tên tài liệu."
   },
+  "No confirmed overdue assignments match these filters.": {
+    "de": "Keine bestätigten überfälligen Aufgaben entsprechen diesen Filtern.",
+    "vi": "Không có bài tập quá hạn đã xác nhận nào khớp với các bộ lọc này."
+  },
   "Overdue": {
     "de": "Überfällig",
     "vi": "Quá hạn"
@@ -2431,6 +2435,7 @@
   "Language": {"de": "Sprache", "vi": "Ngôn ngữ"},
   "Create a local account to work offline. You can set up AI later.": {"de": "Erstelle ein lokales Konto, um offline zu arbeiten. KI kannst du später einrichten.", "vi": "Tạo tài khoản cục bộ để làm việc ngoại tuyến. Bạn có thể thiết lập AI sau."},
   "Create local account": {"de": "Lokales Konto erstellen", "vi": "Tạo tài khoản cục bộ"},
+  "Choose the folder containing manifest.json, not the daily or manual folder above it. Selecting a folder starts the import.": {"de": "Wähle den Ordner mit der Datei manifest.json, nicht den übergeordneten Ordner daily oder manual. Sobald du einen Ordner auswählst, beginnt der Import.", "vi": "Chọn thư mục chứa tệp manifest.json, không chọn thư mục daily hoặc manual ở cấp trên. Quá trình nhập bắt đầu khi bạn chọn thư mục."},
   "Choose backup folder": {"de": "Sicherungsordner auswählen", "vi": "Chọn thư mục sao lưu"},
   "Import copies a verified full backup into this app and keeps the original backup.": {"de": "Beim Import wird eine geprüfte Vollsicherung in diese App kopiert. Die ursprüngliche Sicherung bleibt erhalten.", "vi": "Ứng dụng sao chép bản sao lưu đầy đủ đã xác minh và giữ lại bản sao lưu gốc."},
   "Verifying the selected backup…": {"de": "Die ausgewählte Sicherung wird geprüft…", "vi": "Đang xác minh bản sao lưu đã chọn…"},
@@ -3280,6 +3285,10 @@
   "Preparing PDF export…": {
     "de": "PDF-Export wird vorbereitet…",
     "vi": "Đang chuẩn bị bản PDF xuất…"
+  },
+  "Partial export of original pages {0}–{1}": {
+    "de": "Unvollständiger Export der Originalseiten {0}–{1}",
+    "vi": "Bản xuất không đầy đủ của các trang gốc {0}–{1}"
   },
   "Pages without a saved translation: {0}": {
     "de": "Seiten ohne gespeicherte Übersetzung: {0}",
@@ -4972,6 +4981,7 @@
     "de": "Verwende HTTPS oder die Loopback-Adresse dieses Computers, bevor du ein Token eingibst.",
     "vi": "Hãy dùng HTTPS hoặc địa chỉ loopback của máy tính này trước khi nhập mã."
   },
+  "Disconnect clears this tab only. To invalidate the token, revoke the device in UniLens Settings under Paired devices.": {"de": "Beim Trennen werden nur die Daten in diesem Tab gelöscht. Um das Token ungültig zu machen, widerrufe den Gerätezugriff in den UniLens-Einstellungen unter Gekoppelte Geräte.", "vi": "Ngắt kết nối chỉ xóa dữ liệu trong thẻ này. Để vô hiệu hóa mã, hãy thu hồi quyền truy cập của thiết bị trong mục Thiết bị đã ghép nối của phần Cài đặt UniLens."},
   "The token and records stay in this tab’s memory. Leaving or reloading clears them.": {
     "de": "Token und Einträge bleiben nur im Speicher dieses Tabs. Beim Verlassen oder Neuladen werden sie gelöscht.",
     "vi": "Mã và dữ liệu chỉ nằm trong bộ nhớ của thẻ này. Khi rời trang hoặc tải lại, chúng sẽ bị xóa."

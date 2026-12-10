@@ -293,6 +293,8 @@ test("page translation preserves the original and uses the selected page and lan
       }
       expect(pdf.numPages).toBeGreaterThan(2);
       expect(imagePages).toEqual([1, 2]);
+      expect(text[0]).toContain("Partial export of original pages 1–3");
+      expect(text[0]).toContain("Pages without a saved translation: 2");
       expect(text[0]).toContain("Original page 1");
       expect(text[0]).toContain(revision);
       expect(text[0]).toContain("Nộp bài trước ngày 20.10.2026.");

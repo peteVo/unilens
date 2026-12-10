@@ -208,8 +208,9 @@ function PhoneView() {
             onClick={() => void load("changes", changeStart.current)}>{tx("Changes")}</button>
           <button type="button" className="secondary" aria-disabled={busy} onClick={() => void load(kind)}>
             {tx("Refresh from first page")}</button>
-          <button type="button" onClick={() => forget()}>{tx("Disconnect")}</button>
+          <button type="button" aria-describedby="phone-disconnect-help" onClick={() => forget()}>{tx("Disconnect")}</button>
         </div>
+        <p id="phone-disconnect-help">{tx("Disconnect clears this tab only. To invalidate the token, revoke the device in UniLens Settings under Paired devices.")}</p>
         <section aria-busy={busy} aria-labelledby="phone-list-heading">
           <h2 id="phone-list-heading" tabIndex={-1} ref={listHeading}>{tx(labels[kind])}</h2>
           {kind === "changes" && <p>{tx("Oldest first. Check for newer changes from the last page.")}</p>}

@@ -15,6 +15,8 @@ Use **Send test notification** to check your device. A successful result means t
 
 Desktop reminder reservations are stored with the signed-in workspace so a new local port cannot replay them. If reminders are turned off while a known-unsent alert is being prepared, the app can clean up that exact reservation, without enabling new alerts while off. Re-enabling can then deliver a still-upcoming alert. A crash with uncertain delivery remains conservative: it does not automatically retry a possibly sent alert.
 
+**Tasks → Overdue** lists confirmed, still-open assignments that are past their saved cutoff; a date-only item appears only after its full Berlin day has ended. The view does not report whether a notification was attempted or shown.
+
 ## Opening an alert
 
 Clicking an item alert opens its editor, after sign-in if needed. The service worker reuses an existing app window or opens the app at the same origin. The app resolves the item ID against the signed-in workspace; a missing or unavailable item produces a message rather than fetching another account's record. A test alert only returns to the app.

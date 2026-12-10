@@ -8,7 +8,7 @@ import { useText } from "./text";
 
 type ReadyTranslation = Extract<LibraryPageTranslation, { status: "ready" }>;
 type ExportPage = { translation: ReadyTranslation; image: string };
-type Preview = { pages: ExportPage[]; missing: number[]; failed: number[] };
+type Preview = { first: number; last: number; pages: ExportPage[]; missing: number[]; failed: number[] };
 type ExportProps = {
   revision: LibraryRevision;
   pdf: PDFDocumentProxy;
@@ -67,7 +67,7 @@ function ExportDialog({ revision, pdf, originalPage, languagePair, readTranslati
     request.current = controller;
     setBusy(true);
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]);
-    const result: Preview = { pages: [], missing: [], failed: [] };
+    const result: Preview = { first, last, pages: [], missing: [], failed: [] };
     for (let page = first; page <= last && !controller.signal.aborted; page++) {
       if (signal.aborted) {
         result.failed.push(page);
@@ -120,7 +120,7 @@ function ExportDialog({ revision, pdf, originalPage, languagePair, readTranslati
         </form>
         {error && <p role="alert">{tx(error, maxExportPages)}</p>}
         {busy && <p role="status">{tx("Preparing PDF export…")}</p>}
-        {preview && <div role="status">
+        {preview && !preview.pages.length && <div role="status">
           {preview.missing.length > 0 && <p>{tx("Pages without a saved translation: {0}", preview.missing.join(", "))}</p>}
           {preview.failed.length > 0 && <p>{tx("Pages that could not be prepared: {0}", preview.failed.join(", "))}</p>}
         </div>}
@@ -128,12 +128,17 @@ function ExportDialog({ revision, pdf, originalPage, languagePair, readTranslati
           {tx("Print or save PDF")}
         </button>}
       </div>
-      {preview?.pages.map(({ translation, image }) => (
+      {preview?.pages.map(({ translation, image }, index) => (
         <article className="translation-export-page" key={translation.page}>
           <header>
             <h3>{tx("Original page {0}", translation.page)}</h3>
             <p>{revision.name}</p>
             <p className="translation-export-revision">{tx("PDF revision {0}", revision.id)}</p>
+            {index === 0 && (preview.missing.length > 0 || preview.failed.length > 0) && <div role="note">
+              <strong>{tx("Partial export of original pages {0}–{1}", preview.first, preview.last)}</strong>
+              {preview.missing.length > 0 && <p>{tx("Pages without a saved translation: {0}", preview.missing.join(", "))}</p>}
+              {preview.failed.length > 0 && <p>{tx("Pages that could not be prepared: {0}", preview.failed.join(", "))}</p>}
+            </div>}
           </header>
           <img className="translation-export-image" src={image} alt={tx("Original page {0}", translation.page)} />
           <h4>{tx("Page {0} translation", translation.page)} · {languagePair}</h4>

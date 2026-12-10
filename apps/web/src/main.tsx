@@ -47,6 +47,7 @@ import {
   type Change,
 } from "../../../packages/core/index";
 import { demo } from "./demo";
+import { isConfirmedPastDue } from "./past-due";
 import {
   extractExplicitDeadlines,
   type DeadlineCandidate,
@@ -334,7 +335,7 @@ function App() {
   const matchesTaskScope = (id: string | null, scope = taskScope) =>
     scope === "all" || Boolean(id && archivedCourseIds.has(id)) === (scope === "archived");
   const visibleTasks = page === "tasks" ? items.filter(i =>
-    matchesTaskScope(i.course_id) && (filter === "all" || i.status === filter)) : [];
+    matchesTaskScope(i.course_id) && (filter === "overdue" ? isConfirmedPastDue(i, clock) : filter === "all" || i.status === filter)) : [];
   function openCoursework(c: Course) {
     const trigger = document.activeElement;
     // Pin the exact stable ID regardless of this or any previous archive-status filter.
@@ -1139,13 +1140,14 @@ function App() {
                   <>
                     <div className="filterbar">
                       <div className="tabs">
-                        {["open", "done", "all"].map((v) => (
+                        {["open", "overdue", "done", "all"].map((v) => (
                           <button
-                            key={tx(v)}
+                            key={v}
+                            aria-pressed={filter === v}
                             className={filter === v ? "selected" : ""}
                             onClick={() => setFilter(v)}
                           >
-                            {t[v as "open"]}
+                            {v === "overdue" ? tx("Overdue") : t[v as "open"]}
                           </button>
                         ))}
                       </div>
@@ -1196,7 +1198,7 @@ function App() {
                     <p className="small muted" id="task-scope-help">{tx("All coursework includes archived and personal items. This filter does not change dates or reminders.")}</p>
                     <section className="wide-list">
                       {visibleTasks.map(renderTaskRow)}
-                      {!visibleTasks.length && <Empty text={t.empty} />}
+                      {!visibleTasks.length && <Empty text={filter === "overdue" ? tx("No confirmed overdue assignments match these filters.") : t.empty} />}
                     </section>
                   </>
                 )}

@@ -126,11 +126,14 @@ export function DesktopSetup({ profile, onCreate, onProfile }: {
             </select>
           </label>
           <p>{tx("Create a local account to work offline. You can set up AI later.")}</p>
+          <div id="backup-choice-help" className="small muted">
+            <p>{tx("Choose the folder containing manifest.json, not the daily or manual folder above it. Selecting a folder starts the import.")}</p>
+            <p>{tx("Backups include all local accounts and their records.")} {tx("Import copies a verified full backup into this app and keeps the original backup.")}</p>
+          </div>
           <div className="form-actions">
             <button type="button" className="primary" disabled={busy} onClick={onCreate}>{tx("Create local account")}</button>
-            <button type="button" className="secondary" ref={chooser} aria-disabled={busy} onClick={() => void importBackup()}>{tx("Choose backup folder")}</button>
+            <button type="button" className="secondary" ref={chooser} aria-describedby="backup-choice-help" aria-disabled={busy} onClick={() => void importBackup()}>{tx("Choose backup folder")}</button>
           </div>
-          <p className="small muted">{tx("Import copies a verified full backup into this app and keeps the original backup.")}</p>
           {pending === "import" && <p role="status">{tx("Verifying the selected backup…")}</p>}
         </>
       )}

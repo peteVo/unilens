@@ -35,7 +35,10 @@ for (const language of ["en","de","vi"] as const) test(`unverified first-run imp
   await page.goto(origin);
   const setup=page.getByRole("region",{name:t("Set up UniLens")}), choose=setup.getByRole("button",{name:t("Choose backup folder")});
   const restart=setup.getByRole("button",{name:t("Restart UniLens")}), create=setup.getByRole("button",{name:t("Create local account")});
-  await expect(choose).toBeVisible(); await choose.focus(); await page.keyboard.press("Enter");
+  await expect(choose).toBeVisible();
+  await expect(choose).toHaveAccessibleDescription([t("Choose the folder containing manifest.json, not the daily or manual folder above it. Selecting a folder starts the import."), t("Backups include all local accounts and their records."), t("Import copies a verified full backup into this app and keeps the original backup.")].join(" "));
+  expect(imports).toBe(0); expect(restarts).toBe(0);
+  await choose.focus(); await page.keyboard.press("Enter");
   try {
     await expect(setup.getByRole("status")).toHaveText(t("Verifying the selected backup…"));
     await expect(create).toBeDisabled();

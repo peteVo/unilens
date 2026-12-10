@@ -69,6 +69,9 @@ test("reading an upcoming deadline change stays silent across quiet hours and re
     await page.reload(); await expect(field).toHaveValue("");
     await connect(); await page.getByRole("button", {name:"Changes", exact:true}).click();
     await expect(page.getByText(changeTitle)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Disconnect" })).toHaveAccessibleDescription(
+      "Disconnect clears this tab only. To invalidate the token, revoke the device in UniLens Settings under Paired devices.",
+    );
     await page.getByRole("button", {name:"Disconnect"}).click();
     await expect(page.getByText(changeTitle)).toHaveCount(0);
     expect(await page.evaluate(() => [localStorage.length,sessionStorage.length])).toEqual([0,0]);

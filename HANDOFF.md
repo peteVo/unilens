@@ -21,6 +21,10 @@ Hosted or synthetic evidence is not the same as physical, real-user or productio
 
 Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [orchestration](docs/ORCHESTRATOR.md), [defects](docs/DEFECTS.md) and the relevant [plans](PLANS.md). Continue safe independent work; real accounts, production keys, publication and physical devices require separate scope.
 
+## Offline study additions
+
+The [M46–M50 roadmap](docs/OFFLINE_STUDY_ROADMAP.md) tracks the new Overdue filter, recovery-choice guidance, loss-aware PDF export, exact reference checks, and offline phone-preview clarity. These development changes do not reopen deferred release signing, clean-device checks or live integrations, and do not change the selected test downloads.
+
 ## Remaining acceptance outside disposable local testing
 
 The active queue is [M42–M45: release acceptance](docs/RELEASE_ACCEPTANCE_PLAN.md). The owner has deferred device/live tests for now. Current offline improvements add repeatable release inventory, early update-metadata refusal before recovery, and a reminder opt-out race fix (D018). The overnight reminder fix passed [exact CI](https://github.com/peteVo/unilens/actions/runs/48433012743) and produced a [separately verified unsigned development build](docs/CANDIDATE_EVIDENCE.md#overnight-reminder-fix-development-build-not-the-selected-download-above). No existing default download was relabeled, and the hosted results do not close external acceptance. Independent local preparation can proceed without activating external gates.
