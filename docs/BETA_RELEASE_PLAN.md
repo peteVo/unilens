@@ -22,6 +22,12 @@
 | Ubuntu 24.04 x64 | Authenticated DEB and explicit manual update | AppImage, other distributions, ARM |
 | Both | Local workspace, courses and tasks, calendar-file import, managed PDF originals, manual backup and restore, and documented foreground reminders if they pass clean-system acceptance | Automatic updates, live Moodle, phone pairing and unverified model features; do not enable or advertise them for beta |
 
+## Ready for the next gates
+
+- [Two-target rehearsal](../scripts/beta-rehearsal.py): check an independently pinned candidate index and both platform ZIPs on Linux. It emits only the NSIS and DEB identity and checksums, explicitly unsigned and not authorized for publication. Verified against exact overnight candidate `29d64cf`; it does not create or sign an installer.
+- [Device runbook](BETA_DEVICE_RUNBOOK.md): per-target pass/block worksheet for approved clean machines and final bytes. No device check has been run for this beta.
+- [Trust and review handoff](BETA_RELEASE_TRUST.md): publisher/key custody, exact artifact evidence, reviewer brief and stop criteria. No reviewer has been contacted.
+
 ## Current decisions
 
 - **Approved for preparation:** the two installers, offline scope and manual updates. Only change code necessary to prepare or to fix an acceptance blocker.
