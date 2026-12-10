@@ -42,6 +42,8 @@ Read [HANDOFF.md](HANDOFF.md) first for the implementation checkpoint, next boun
 
 The next acceptance milestones, **M42–M45**, are tracked in the [release acceptance plan](docs/RELEASE_ACCEPTANCE_PLAN.md): Windows signing verification, mounted AppImage, authorized live pilots, and final independent review.
 
+The next user-facing roadmap is [M46–M50: offline study improvements](docs/OFFLINE_STUDY_ROADMAP.md). These changes do not reopen the deferred beta verification gates.
+
 Lead updates this status summary and HANDOFF.md after integrated slices; actual evidence remains in the ledger. Do not equate implementation with full acceptance or treat this table as a reason to repeat completed work.
 
 ### Latest M37 verification: confirmed semester rollover

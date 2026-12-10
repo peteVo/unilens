@@ -1,0 +1,13 @@
+# Offline study improvements: M46–M50
+
+Start with the problems an offline student can see and fix without a device setup, signing service, university account or paid AI. Existing beta release verification stays deferred. Every feature must work independently of the notification system and optional model providers unless stated otherwise.
+
+| Milestone | User outcome | Acceptance |
+| --- | --- | --- |
+| M46: Review past-due work | Find still-open confirmed deadline tasks after being away, even if system notifications were blocked or UniLens was closed. | The view is read-only except normal explicit edits and completion. Timed deadlines and Berlin date-only days are classified accurately; unverified, completed and dismissed work are not reported as confirmed late. No claim that a system notification did or did not arrive, and no alert replay. Check narrow, keyboard and EN/DE/VI use. |
+| M47: Choose a recovery point with confidence | Understand what a backup can restore and what its displayed status does and does not prove before replacing anything. | Only an explicitly chosen copy may be inspected; distinguish daily/manual/older backup conventions, prior record versus fresh verification, and full workspace versus record-only export. No scans of personal backups, silent restore, absolute paths, credentials, or record disclosure. Verify with a disposable profile. |
+| M48: Better translated PDFs | See uncertainty on scanned or layout-sensitive pages, preserve source pages, and avoid silently losing translation text on export. | Test synthetic scans, formulas/tables and long pages. Use a conservative fallback where fidelity cannot be established; preserve mappings and originals. No provider egress or quality claims from mocks. |
+| M49: Reliable source references | An answer points to the exact original evidence it actually cites, or does not present an unsupported answer as reliable. | Check consistent references, exact quotes/pages, wrong-source and unsupported cases with deterministic fixtures. Do not equate reference validity with factual inference or claim real-model quality. Test no-AI fallback. |
+| M50: Live Moodle and phone access | Optional later pilot for institution-authorized read-only sync and private phone access. | Keep these disabled; implement only isolated or synthetic groundwork until there is specific consent, reviewed network/transport scope and dedicated test devices/accounts. Follow the [live pilot plan](LIVE_PILOT_CHECKLIST.md). |
+
+Keep changes independently mergeable. Verify the actual UI entry point or local API with synthetic data, run ordinary CI for integrated commits, and record concrete limits. Don't turn this product roadmap into release or live-service authorization.
