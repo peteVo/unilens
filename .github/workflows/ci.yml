@@ -51,6 +51,8 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 tests/local-file-actions-evidence.test.py
       - name: Validate installed test evidence and backup selection
         run: node --test tests/manual/local-actions-evidence.test.mjs tests/manual/smoke-backup-selection.test.mjs
+      - name: Verify offline beta trust fixtures
+        run: node --import tsx --test scripts/verify-beta-installers.test.ts
       - name: Validate retained installer backup checkpoint fixtures
         run: node --import tsx --test tests/manual/installed-profile-checkpoint.test.mjs
       - run: pnpm test

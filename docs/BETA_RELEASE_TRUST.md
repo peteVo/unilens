@@ -9,6 +9,16 @@ This is a handoff, not evidence that a package is trusted or that an owner has a
 3. **Verify the final files, not pre-signing hashes.** On an approved Windows verification host, compare the pinned installer digest and certificate with the [existing verifier](../scripts/verify-windows-candidate-signature.ps1), then independently validate the signature, timestamp and certificate trust using [Microsoft SignTool](https://learn.microsoft.com/en-us/windows/desktop/seccrypto/signtool). Review and verify the installed executable as applicable. Independently validate the Linux download's manifest signature against the separately trusted public key and compare both final file digests. A valid signature does not establish a [SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) pass. Do not bypass warnings.
 4. **Retest changed bytes.** Any new build, signing step or post-signing change invalidates prior digest-specific approval. Stop and regenerate the applicable evidence before the package is eligible for the pilot.
 
+## Offline final-file verification rehearsal
+
+The [beta trust verifier](../scripts/verify-beta-installers.ts) requires an independently approved commit, compact UTF-8 manifest SHA-256, and the trusted Ed25519 public key's SHA-256 over DER SPKI bytes. The exact manifest format is the existing desktop release descriptor (exactly DEB and NSIS) wrapped as `{"purpose":"unilens-beta-first-install-v1","release":{...}}`, encoded with `JSON.stringify` and no trailing newline. Pass the raw detached signature and the two final files:
+
+```sh
+node --import tsx scripts/verify-beta-installers.ts MANIFEST SIGNATURE PUBLIC_KEY_DER KEY_SHA256 MANIFEST_SHA256 COMMIT DEB NSIS_EXE
+```
+
+Ephemeral fixtures only: correct signature/hashes, and rejection of the wrong key pin, unapproved revision or manifest, tampered or ambiguous manifest, duplicate/extra target, or mismatched installer bytes. This check is for trusted operators, not a requirement for student PCs; it does not replace Windows Authenticode, authorize publication, create signing keys, or validate any production signature. No release manifest was signed here.
+
 ## Reviewer brief (draft; not sent)
 
 Review only the Windows 11 x64 NSIS and Ubuntu 24.04 x64 DEB beta targets. Start with the [current review packet](RELEASE_REVIEW_PACKET.md), but do not assume its unsigned baseline is the final release candidate. We will supply only owner-approved source and artifact references, target hashes, nonsecret issue reports and synthetic fixtures. Cover the local trust boundaries, profile and file permissions, no silent network use, manual recovery/upgrade, accessibility of core flows, shipped components and notices, and signing/distribution verification. Return a per-target finding list with severity, affected digest, remediation and retest status. No direct production or university testing is requested. Do not contact a reviewer or share artifacts until Pete approves the recipient and scope.
