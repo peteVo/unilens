@@ -91,7 +91,8 @@ export function validateGroundedCompletion<T extends { id: string; text: string 
   if (!result.supported) return { answer: "", supported: false, citations: [] };
   if (!result.answer.trim() || !result.citations.length)
     throw new Error("Missing evidence");
-  const citations = result.citations.map((c) => {
+  const byId = new Map<string, T & { quote: string }>();
+  for (const c of result.citations) {
     const source = passages.find((p) => p.id === c.id);
     if (!source) throw new Error("Invalid evidence");
     // Return original text ourselves; validate quotations too if a provider supplies one.
@@ -101,14 +102,15 @@ export function validateGroundedCompletion<T extends { id: string; text: string 
       .join("\\s+");
     const quote = source.text.match(new RegExp(pattern))?.[0];
     if (!quote) throw new Error("Invalid evidence");
-    return { ...source, quote };
-  });
+    const previous = byId.get(c.id);
+    if (previous && previous.quote !== quote) throw new Error("Conflicting evidence");
+    if (!previous) byId.set(c.id, { ...source, quote });
+  }
+  const citations = [...byId.values()];
   const markers = new Set([...result.answer.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
-  const citedIds = new Set(citations.map(({ id }) => id));
   // Evidence cards must reflect precisely the inline sources, not other
   // retrieved passages that the completion added to its metadata.
-  if (!markers.size || citedIds.size !== citations.length ||
-      markers.size !== citedIds.size || [...markers].some((id) => !citedIds.has(id)) ||
+  if (!markers.size || markers.size !== byId.size || [...markers].some((id) => !byId.has(id)) ||
       !/[\p{L}\p{N}]/u.test(result.answer.replace(/\[\d+\]/g, "")))
     throw new Error("Invalid references");
   return { answer: result.answer, supported: true, citations };

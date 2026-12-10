@@ -144,20 +144,21 @@ test("rejects a reference marker for a retrieved passage omitted from the citati
   );
 });
 
-test("rejects extra or duplicate citation cards and references without an answer", async () => {
+test("rejects extra or conflicting citation cards and references without an answer", async () => {
   const { question, answer } = supportedQuestions[0];
   const passages = selectPassages(calibration, question);
   const [first, second] = passages;
   expect(second).toBeDefined();
   for (const body of [
     providerResult(`${answer} [${first.id}]`, [{ id: first.id }, { id: second.id }]),
-    providerResult(`${answer} [${first.id}]`, [{ id: first.id }, { id: first.id }]),
     providerResult(`[${first.id}].`, [{ id: first.id }]),
   ]) {
     complete.mockResolvedValueOnce(body);
     await expect(answerGrounded(provider, question, "en", passages)).rejects.toThrow("Invalid references");
   }
-  complete.mockResolvedValueOnce(providerResult(`${answer} [${first.id}]. ${answer} [${first.id}].`, [{ id: first.id }]));
+  complete.mockResolvedValueOnce(providerResult(`${answer} [${first.id}]`, [{ id: first.id }, { id: first.id, quote: first.text.split(" ").slice(0, 5).join(" ") }]));
+  await expect(answerGrounded(provider, question, "en", passages)).rejects.toThrow("Conflicting evidence");
+  complete.mockResolvedValueOnce(providerResult(`${answer} [${first.id}]. ${answer} [${first.id}].`, [{ id: first.id }, { id: first.id }]));
   const valid = await answerGrounded(provider, question, "en", passages);
   expect(valid.citations).toEqual([{ ...first, quote: first.text }]);
 });
