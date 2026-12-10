@@ -103,11 +103,13 @@ export function validateGroundedCompletion<T extends { id: string; text: string 
     if (!quote) throw new Error("Invalid evidence");
     return { ...source, quote };
   });
-  const markers = [...result.answer.matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
-  if (
-    !markers.length ||
-    markers.some((id) => !citations.some((c) => c.id === id))
-  )
+  const markers = new Set([...result.answer.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
+  const citedIds = new Set(citations.map(({ id }) => id));
+  // Evidence cards must reflect precisely the inline sources, not other
+  // retrieved passages that the completion added to its metadata.
+  if (!markers.size || citedIds.size !== citations.length ||
+      markers.size !== citedIds.size || [...markers].some((id) => !citedIds.has(id)) ||
+      !/[\p{L}\p{N}]/u.test(result.answer.replace(/\[\d+\]/g, "")))
     throw new Error("Invalid references");
   return { answer: result.answer, supported: true, citations };
 }
