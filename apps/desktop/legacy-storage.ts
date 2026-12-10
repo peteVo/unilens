@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm } 
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
-import { verifyBackup } from "../../scripts/backup";
+import { checkDesktopBackupSecrets, verifyBackup } from "../../scripts/backup";
 import { openD1Database } from "./d1-adapter.mjs";
 import { databaseSizeOrZero, desktopFilesDirName, managedSha256Pattern } from "./managed-files";
 
@@ -145,14 +145,16 @@ export async function importLegacyWorkspace(
   try {
     await copyBounded(path.join(source, "manifest.json"), path.join(pending, "manifest.json"), 2 * 1024 * 1024);
     await copyBounded(path.join(source, "secrets.json"), path.join(pending, "secrets.json"), 8 * 1024);
-    const dbBytes = await copyBounded(path.join(source, "workspace.sqlite"), path.join(pending, "workspace.sqlite"), maxDatabaseBytes);
     const rawManifest = JSON.parse(await readFile(path.join(pending, "manifest.json"), "utf8")) as {
       managed_files?: unknown;
     };
+    const secretsBytes = await readFile(path.join(pending, "secrets.json"));
+    checkDesktopBackupSecrets(rawManifest, secretsBytes);
+    parseDesktopSecrets(JSON.parse(secretsBytes.toString("utf8")));
+    const dbBytes = await copyBounded(path.join(source, "workspace.sqlite"), path.join(pending, "workspace.sqlite"), maxDatabaseBytes);
     const managedBytes = rawManifest.managed_files !== undefined
       ? await copyManagedBackupFiles(source, pending, rawManifest.managed_files, maxDatabaseBytes - dbBytes)
       : 0;
-    parseDesktopSecrets(JSON.parse(await readFile(path.join(pending, "secrets.json"), "utf8")));
     const snapshot = path.join(pending, "workspace.sqlite");
     await checkLegacySchema(snapshot, migrationsDir);
     const manifest = await verifyBackup(pending);

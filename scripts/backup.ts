@@ -181,6 +181,36 @@ export function findDatabase(root: string) {
   assert.equal(candidates.length, 1, "Expected one local UniLens database");
   return candidates[0];
 }
+function secretsFingerprint(bytes: Buffer) {
+  return { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+
+// Legacy manifests have neither field. Never treat a partial or future version as legacy.
+export function checkDesktopBackupSecrets(manifest: unknown, bytes: Buffer) {
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest))
+    throw new Error("Invalid desktop backup manifest");
+  const metadata = manifest as Record<string, unknown>;
+  if (!Object.hasOwn(metadata, "manifest_version") && !Object.hasOwn(metadata, "secrets_file")) return;
+  const entry = metadata.secrets_file as Record<string, unknown> | null;
+  if (metadata.manifest_version !== 2 || !entry || typeof entry !== "object" || Array.isArray(entry) ||
+      !Number.isSafeInteger(entry.bytes) || (entry.bytes as number) < 1 || (entry.bytes as number) > 8192 ||
+      typeof entry.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(entry.sha256))
+    throw new Error("Invalid desktop backup secrets fingerprint");
+  const actual = secretsFingerprint(bytes);
+  if (entry.bytes !== actual.bytes || entry.sha256 !== actual.sha256)
+    throw new Error("Desktop backup secrets do not match its manifest");
+}
+
+export function createDesktopBackup(
+  file: string,
+  root: string,
+  secrets: { SESSION_SECRET: string; FEED_SECRET: string },
+  now = new Date(),
+  options?: { managedFilesDir?: string },
+) {
+  return createBackup(file, root, secrets, now, { ...options, desktopManifest: true });
+}
+
 export async function verifyBackup(directory: string) {
   const manifestPath = path.join(directory, "manifest.json");
   const file = path.join(directory, "workspace.sqlite");
@@ -189,8 +219,12 @@ export async function verifyBackup(directory: string) {
   assertRegularFileNoFollow(file);
   assertRegularFileNoFollow(secretsPath);
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (Object.hasOwn(manifest, "manifest_version") || Object.hasOwn(manifest, "secrets_file"))
+    assert(fs.lstatSync(secretsPath).size <= 8192, "Desktop backup secrets exceed the verification limit");
+  const secretsBytes = fs.readFileSync(secretsPath);
+  checkDesktopBackupSecrets(manifest, secretsBytes);
   assert.equal(await checksum(file), manifest.sha256);
-  const secrets = JSON.parse(fs.readFileSync(secretsPath, "utf8"));
+  const secrets = JSON.parse(secretsBytes.toString("utf8"));
   assert(
     secrets.FEED_SECRET?.length >= 32 && secrets.SESSION_SECRET?.length >= 32,
   );
@@ -262,7 +296,7 @@ export async function createBackup(
   root: string,
   secrets: { SESSION_SECRET: string; FEED_SECRET: string },
   now = new Date(),
-  { managedFilesDir }: { managedFilesDir?: string } = {},
+  { managedFilesDir, desktopManifest }: { managedFilesDir?: string; desktopManifest?: boolean } = {},
 ) {
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const name = now.toISOString().replaceAll(":", "-");
@@ -359,17 +393,17 @@ export async function createBackup(
         managed_files[sha256] = expectedSize;
       }
     }
+    const secretsPath = path.join(directory, "secrets.json");
+    fs.writeFileSync(secretsPath, JSON.stringify(secrets), { mode: 0o600 });
+    const copiedSecrets = desktopManifest ? fs.readFileSync(secretsPath) : null;
     const manifest = {
+      ...(copiedSecrets ? { manifest_version: 2, secrets_file: secretsFingerprint(copiedSecrets) } : {}),
       created_at: now.toISOString(),
       counts,
       sha256: await checksum(path.join(directory, "workspace.sqlite")),
       ...(managed_files ? { managed_files } : {}),
     };
-    fs.writeFileSync(
-      path.join(directory, "secrets.json"),
-      JSON.stringify(secrets),
-      { mode: 0o600 },
-    );
+    if (copiedSecrets) checkDesktopBackupSecrets(manifest, copiedSecrets);
     fs.writeFileSync(
       path.join(directory, "manifest.json"),
       JSON.stringify(manifest),

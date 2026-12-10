@@ -11,7 +11,7 @@ import { createD1Adapter, openD1Database } from "../apps/desktop/d1-adapter.mjs"
 import { verifyLegacyOriginal } from "../apps/api/library-legacy-integrity";
 import { desktopDatabaseName, desktopSecretsName, importLegacyWorkspace } from "../apps/desktop/legacy-storage";
 import { applyDesktopWorkspaceLimits, createManagedFileStore, databaseSizeOrZero, desktopFilesDirName, desktopLibraryLimits } from "../apps/desktop/managed-files";
-import { createBackup, verifyBackup } from "../scripts/backup";
+import { createBackup, createDesktopBackup, verifyBackup } from "../scripts/backup";
 
 const migrationsDir = path.resolve("migrations");
 const secrets = {
@@ -75,6 +75,44 @@ async function backupFixture(file: string, root: string) {
 
 // This performs a filesystem backup plus two full import attempts. Allow slower
 // shared Windows disks without increasing any production or suite-wide timeout.
+test("desktop versioned manifests bind the staged secrets while legacy backup format is unchanged", { timeout: 20_000 }, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-secrets-binding-"));
+  try {
+    const { file } = await legacyFixture(root);
+    const backups = path.join(root, "desktop-backups");
+    const manifest = await createDesktopBackup(file, backups, secrets, new Date("2026-12-10T12:00:00Z"));
+    const selected = path.join(backups, (await readdir(backups))[0]);
+    const secretFile = path.join(selected, "secrets.json");
+    const manifestFile = path.join(selected, "manifest.json");
+    const bytes = await readFile(secretFile);
+    expect(manifest).toMatchObject({ manifest_version: 2, secrets_file: {
+      bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+    } });
+    const target = path.join(root, "restored");
+    const attempt = () => importLegacyWorkspace(selected, target, { migrationsDir });
+    const changed = Buffer.from(JSON.stringify({ ...secrets, SESSION_SECRET: "x".repeat(secrets.SESSION_SECRET.length) }));
+    expect(changed.length).toBe(bytes.length);
+    await writeFile(secretFile, changed);
+    await expect(verifyBackup(selected)).rejects.toThrow("secrets do not match");
+    await expect(attempt()).rejects.toThrow("secrets do not match");
+    expect(await readdir(root)).not.toContain("restored");
+    expect((await readdir(root)).some(name => name.startsWith(".workspace-import-"))).toBe(false);
+    await writeFile(secretFile, bytes);
+    const { secrets_file: fingerprint, manifest_version: version, ...legacy } = manifest;
+    for (const bad of [{ ...legacy, manifest_version: version }, { ...legacy, secrets_file: fingerprint },
+      { ...manifest, manifest_version: 99 }, { ...manifest, secrets_file: { bytes: bytes.length, sha256: "wrong" } }]) {
+      await writeFile(manifestFile, JSON.stringify(bad));
+      await expect(attempt()).rejects.toThrow("Invalid desktop backup secrets fingerprint");
+      expect(await readdir(root)).not.toContain("restored");
+    }
+    await writeFile(manifestFile, JSON.stringify(manifest));
+    await expect(attempt()).resolves.toMatchObject({ created_at: "2026-12-10T12:00:00.000Z" });
+    const headless = await createBackup(file, path.join(root, "legacy-backups"), secrets, new Date("2026-12-10T12:00:00Z"));
+    expect(headless).not.toHaveProperty("manifest_version");
+    expect(headless).not.toHaveProperty("secrets_file");
+  } finally { await rm(root, { force: true, recursive: true }); }
+});
+
 test("imports a verified legacy backup into a new desktop workspace and preserves evidence and keys", { timeout: 20_000 }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "unilens-desktop-storage-"));
   try {
