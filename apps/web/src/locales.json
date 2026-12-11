@@ -5197,5 +5197,17 @@
   "Use a single line of plain text, up to 64 characters.": {
     "de": "Verwende eine einzelne Textzeile mit höchstens 64 Zeichen.",
     "vi": "Dùng một dòng văn bản thuần, tối đa 64 ký tự."
+  },
+  "Latest daily backup: {0}": {
+    "de": "Neueste tägliche Sicherung: {0}",
+    "vi": "Bản sao lưu hằng ngày mới nhất: {0}"
+  },
+  "Latest manual backup: {0}": {
+    "de": "Neueste manuelle Sicherung: {0}",
+    "vi": "Bản sao lưu thủ công mới nhất: {0}"
+  },
+  "This restores records into your current account only and does not include PDF files. To restore a full desktop backup with accounts and PDFs, choose a backup folder during first-run setup.": {
+    "de": "Dies stellt nur Einträge in deinem aktuellen Konto wieder her und enthält keine PDF-Dateien. Um eine vollständige Desktop-Sicherung mit Konten und PDFs wiederherzustellen, wähle beim ersten Start einen Sicherungsordner.",
+    "vi": "Thao tác này chỉ khôi phục dữ liệu vào tài khoản hiện tại của bạn và không bao gồm tệp PDF. Để khôi phục bản sao lưu máy tính đầy đủ gồm tài khoản và PDF, hãy chọn thư mục sao lưu khi thiết lập lần đầu."
   }
 }

@@ -42,6 +42,7 @@ test("record restore validates and previews a file, waits for confirmation, and 
     name: "Restore records",
     exact: true,
   });
+  await expect(section.getByText(/does not include PDF files/)).toBeVisible();
   const file = section.getByLabel("Workspace export file");
   await file.setInputFiles({
     name: "bad.json",

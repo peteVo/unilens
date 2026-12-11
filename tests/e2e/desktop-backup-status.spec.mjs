@@ -48,6 +48,8 @@ test("unavailable monitoring does not erase a verified backup; a failed manual a
     await expect(storage.getByText("Backups use disk space outside your workspace limit. Keep enough free space for another full backup.",{exact:true})).toBeVisible();
     const verified = panel.getByText(/Last verified local backup:/);
     await expect(verified).toContainText("09:00");
+    await expect(panel.getByText(/Latest daily backup:/)).toContainText("09:00");
+    await expect(panel.getByText(/Latest manual backup:/)).toHaveCount(0);
     async function refresh() {
       const read = page.waitForResponse(response => new URL(response.url()).pathname === "/local-status");
       await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await read;
@@ -65,6 +67,8 @@ test("unavailable monitoring does not erase a verified backup; a failed manual a
     fail = false; now += 5*60_000;
     await backup.click(); await expect(storage.getByRole("status")).toHaveText("Local backup verified.");
     await refresh(); await expect(verified).toContainText("09:10");
+    await expect(panel.getByText(/Latest daily backup:/)).toContainText("09:00");
+    await expect(panel.getByText(/Latest manual backup:/)).toContainText("09:10");
     await expect(panel.getByText(/The last backup attempt failed/)).toHaveCount(0);
     expect(writes).toEqual([before,now]); expect(workspaceCalls).toEqual([]);
     historical = true; await refresh();

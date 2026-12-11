@@ -40,6 +40,11 @@ export function Restore({
           "Choose a JSON export from UniLens or htwr-gobbler. Existing records are kept unchanged. Missing dates return as needing review; disconnected calendars must be reconnected. Passwords, recovery keys and feed credentials are not restored.",
         )}
       </p>
+      <p className="small muted">
+        {tx(
+          "This restores records into your current account only and does not include PDF files. To restore a full desktop backup with accounts and PDFs, choose a backup folder during first-run setup.",
+        )}
+      </p>
       <label>
         {tx("Workspace export file")}
         <input

@@ -2303,6 +2303,8 @@ const localStatusSchema = z.object({
   last_backup: z.string().datetime().nullable(),
   backup_failed: z.boolean(),
   last_backup_origin: z.enum(["verified_this_session", "recorded_on_disk"]).nullable().optional(),
+  last_daily_backup: z.string().datetime().nullable().optional(),
+  last_manual_backup: z.string().datetime().nullable().optional(),
   backup_history_issues: z.object({ daily: backupHistoryIssue, manual: backupHistoryIssue, legacy: backupHistoryIssue }).optional(),
   last_material_check: z.string().datetime().nullable().default(null),
   material_check_failed: z.boolean().default(false),
@@ -2416,6 +2418,8 @@ function LocalStatus() {
               date(status.last_backup))
           : tx("No automatic backup has been verified yet.")}
       </p>
+      {status?.desktop && status.last_daily_backup && <p>{tx("Latest daily backup: {0}", date(status.last_daily_backup))}</p>}
+      {status?.desktop && status.last_manual_backup && <p>{tx("Latest manual backup: {0}", date(status.last_manual_backup))}</p>}
       {issues?.daily && <p role="status" className="warning-text">{tx(issues.daily === "clock"
         ? "Daily backups are paused because a copy is dated in the future. Check your computer’s date and time. Backups in that folder are unchanged."
         : "Daily backups are paused because their folder could not be checked safely. Backups in that folder are unchanged.")}</p>}

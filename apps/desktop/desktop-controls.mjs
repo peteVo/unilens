@@ -8,16 +8,48 @@ const quotaGiB = new Set([1, 2, 4, 8]);
 const gibibyte = 1024 ** 3;
 
 const recoveryCopy = {
-  en: { cancel: "Cancel", import: "Import backup", date: "Recorded date", courses: "Courses", items: "Workspace items",
+  en: { cancel: "Cancel", import: "Import backup", source: "Backup type",
+    pools: { daily: "Daily backup (full workspace)", manual: "Manual backup (full workspace)", other: "Older or standalone backup (full workspace)" },
+    date: "Recorded date", accounts: "Local accounts", courses: "Courses", items: "Workspace items", pdfs: "Managed PDFs",
     message: "Import this backup into UniLens?", notice: "These details come from the backup manifest and have not yet been verified. This imports all local accounts.",
     legacy: "This older backup does not include a fingerprint for its secrets file." },
-  de: { cancel: "Abbrechen", import: "Sicherung importieren", date: "Aufgezeichnetes Datum", courses: "Kurse", items: "Arbeitsbereichseinträge",
+  de: { cancel: "Abbrechen", import: "Sicherung importieren", source: "Sicherungsart",
+    pools: { daily: "Tägliche Sicherung (vollständiger Arbeitsbereich)", manual: "Manuelle Sicherung (vollständiger Arbeitsbereich)", other: "Ältere oder eigenständige Sicherung (vollständiger Arbeitsbereich)" },
+    date: "Aufgezeichnetes Datum", accounts: "Lokale Konten", courses: "Kurse", items: "Arbeitsbereichseinträge", pdfs: "Verwaltete PDFs",
     message: "Diese Sicherung in UniLens importieren?", notice: "Diese Angaben stammen aus dem Sicherungsmanifest und wurden noch nicht geprüft. Alle lokalen Konten werden importiert.",
     legacy: "Diese ältere Sicherung enthält keinen Fingerabdruck für ihre Geheimnisdatei." },
-  vi: { cancel: "Hủy", import: "Nhập bản sao lưu", date: "Ngày được ghi", courses: "Khóa học", items: "Mục công việc",
+  vi: { cancel: "Hủy", import: "Nhập bản sao lưu", source: "Loại bản sao lưu",
+    pools: { daily: "Bản sao lưu hằng ngày (toàn bộ không gian làm việc)", manual: "Bản sao lưu thủ công (toàn bộ không gian làm việc)", other: "Bản sao lưu cũ hoặc độc lập (toàn bộ không gian làm việc)" },
+    date: "Ngày được ghi", accounts: "Tài khoản cục bộ", courses: "Khóa học", items: "Mục công việc", pdfs: "Tệp PDF được quản lý",
     message: "Nhập bản sao lưu này vào UniLens?", notice: "Các thông tin này lấy từ tệp kê khai và chưa được xác minh. Tất cả tài khoản cục bộ sẽ được nhập.",
     legacy: "Bản sao lưu cũ này không có dấu vân tay của tệp dữ liệu bí mật." },
 };
+
+async function readPoolKind(directory) {
+  const marker = path.join(path.dirname(directory), ".unilens-backup-pool");
+  try {
+    const info = await lstat(marker);
+    if (!info.isFile() || info.isSymbolicLink() || info.size < 1 || info.size > 64) return "other";
+    const fd = await open(marker, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      const opened = await fd.stat();
+      if (!opened.isFile() || opened.size !== info.size || opened.dev !== info.dev || opened.ino !== info.ino) return "other";
+      const bytes = Buffer.alloc(opened.size);
+      let offset = 0;
+      while (offset < bytes.length) {
+        const { bytesRead } = await fd.read(bytes, offset, bytes.length - offset, offset);
+        if (!bytesRead) return "other";
+        offset += bytesRead;
+      }
+      const text = bytes.toString("utf8");
+      if (text === "UniLens desktop backup pool v1: daily\n") return "daily";
+      if (text === "UniLens desktop backup pool v1: manual\n") return "manual";
+      return "other";
+    } finally { await fd.close(); }
+  } catch {
+    return "other";
+  }
+}
 
 export async function inspectSelectedBackup(directory) {
   const parent = await lstat(directory);
@@ -47,12 +79,23 @@ export async function inspectSelectedBackup(directory) {
     if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(date) ||
         !Number.isFinite(Date.parse(date)) || new Date(date).toISOString() !== date ||
         !positiveCount(manifest.counts?.courses) || !positiveCount(manifest.counts?.items)) throw Error("Invalid backup summary");
+    const hasUsers = Object.hasOwn(manifest.counts, "users");
+    if (hasUsers && !positiveCount(manifest.counts.users)) throw Error("Invalid backup summary");
+    const accounts = hasUsers ? manifest.counts.users : null;
+    const managed = manifest.managed_files;
+    if (managed !== undefined) {
+      if (!managed || typeof managed !== "object" || Array.isArray(managed) || Object.keys(managed).length > 10_000 ||
+          !Object.entries(managed).every(([h, n]) => /^[0-9a-f]{64}$/.test(h) && Number.isSafeInteger(n) && n > 0))
+        throw Error("Invalid backup metadata");
+    }
+    const managedFiles = managed ? Object.keys(managed).length : 0;
     const legacy = !Object.hasOwn(manifest, "manifest_version") && !Object.hasOwn(manifest, "secrets_file");
     const secrets = manifest.secrets_file;
     if (!legacy && (manifest.manifest_version !== 2 || !Number.isSafeInteger(secrets?.bytes) ||
         secrets.bytes < 1 || secrets.bytes > 8192 || typeof secrets.sha256 !== "string" ||
         !/^[0-9a-f]{64}$/.test(secrets.sha256))) throw Error("Invalid backup metadata");
-    return { date, courses: manifest.counts.courses, items: manifest.counts.items, legacy,
+    const pool = await readPoolKind(directory);
+    return { date, courses: manifest.counts.courses, items: manifest.counts.items, accounts, managedFiles, pool, legacy,
       digest: createHash("sha256").update(bytes).digest("hex") };
   } finally { await fd.close(); }
 }
@@ -115,8 +158,10 @@ export function registerDesktopControls({ ipcMain, dialog, app, window, server, 
       const { response } = await dialog.showMessageBox(window, {
         type: "question", noLink: true, buttons: [copy.cancel, copy.import], defaultId: 0, cancelId: 0,
         message: copy.message,
-        detail: [copy.notice, "", copy.date + ": " + date, copy.courses + ": " + number.format(preview.courses),
-          copy.items + ": " + number.format(preview.items), ...(preview.legacy ? ["", copy.legacy] : [])].join("\n"),
+        detail: [copy.notice, "", copy.source + ": " + copy.pools[preview.pool], copy.date + ": " + date,
+          ...(preview.accounts !== null ? [copy.accounts + ": " + number.format(preview.accounts)] : []),
+          copy.courses + ": " + number.format(preview.courses), copy.items + ": " + number.format(preview.items),
+          copy.pdfs + ": " + number.format(preview.managedFiles), ...(preview.legacy ? ["", copy.legacy] : [])].join("\n"),
       });
       if (response !== 1) return "cancelled";
       resumeWrites = await server.pauseWrites();

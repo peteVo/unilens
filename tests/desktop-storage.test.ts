@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -163,6 +163,81 @@ test("native backup summary is advisory; cancel stages nothing and confirmation 
       await expect(run(event)).resolves.toBe("failed");
       expect({ pause, importCalls }).toEqual({ pause: 0, importCalls: 1 });
       expect(await readdir(root)).toEqual(["manifest.json"]);
+    } finally { await close(); }
+  } finally { await rm(root, { force: true, recursive: true }); }
+});
+
+test("native backup summary identifies daily/manual/older pools, account and PDF counts, and rejects invalid metadata", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "unilens-pool-summary-"));
+  try {
+    const manualRoot = path.join(root, "manual");
+    const snap = path.join(manualRoot, "2026-12-10T12-00-00.000Z");
+    await mkdir(snap, { recursive: true });
+    await writeFile(path.join(manualRoot, ".unilens-backup-pool"), "UniLens desktop backup pool v1: manual\n");
+    const manifest = {
+      created_at: "2026-12-10T12:00:00.000Z",
+      counts: { users: 2, courses: 3, items: 9 },
+      managed_files: { ["a".repeat(64)]: 128, ["b".repeat(64)]: 256 },
+    };
+    await writeFile(path.join(snap, "manifest.json"), JSON.stringify(manifest));
+    expect(await inspectSelectedBackup(snap)).toMatchObject({
+      pool: "manual", accounts: 2, courses: 3, items: 9, managedFiles: 2, legacy: true,
+    });
+
+    await writeFile(path.join(manualRoot, ".unilens-backup-pool"), "UniLens desktop backup pool v1: daily\n");
+    expect((await inspectSelectedBackup(snap)).pool).toBe("daily");
+
+    if (process.platform !== "win32") {
+      await rm(path.join(manualRoot, ".unilens-backup-pool"));
+      const target = path.join(root, "decoy");
+      await writeFile(target, "UniLens desktop backup pool v1: manual\n");
+      await symlink(target, path.join(manualRoot, ".unilens-backup-pool"));
+      expect((await inspectSelectedBackup(snap)).pool).toBe("other");
+    }
+
+    for (const invalid of [
+      { ...manifest, counts: { ...manifest.counts, users: null } },
+      { ...manifest, counts: { ...manifest.counts, users: -1 } },
+      { ...manifest, counts: { ...manifest.counts, users: 1.5 } },
+      { ...manifest, managed_files: null },
+      { ...manifest, managed_files: [] },
+      { ...manifest, managed_files: { bad: 10 } },
+      { ...manifest, managed_files: { ["a".repeat(64)]: 0 } },
+    ]) {
+      await writeFile(path.join(snap, "manifest.json"), JSON.stringify(invalid));
+      await expect(inspectSelectedBackup(snap)).rejects.toThrow(/Invalid backup/);
+    }
+
+    // Confirmation dialog includes pool label, account count, PDF count, and never exposes paths.
+    await writeFile(path.join(snap, "manifest.json"), JSON.stringify(manifest));
+    await rm(path.join(manualRoot, ".unilens-backup-pool"), { force: true });
+    await writeFile(path.join(manualRoot, ".unilens-backup-pool"), "UniLens desktop backup pool v1: manual\n");
+    const frame = { url: "http://127.0.0.1:39120/" };
+    const webContents = { mainFrame: frame };
+    const ipc = new Map<string, (event: unknown) => Promise<string>>();
+    let detailSeen = "";
+    const close = registerDesktopControls({
+      ipcMain: { handle: (name: string, callback: (event: unknown) => Promise<string>) => ipc.set(name, callback), removeHandler: (name: string) => ipc.delete(name) },
+      dialog: {
+        showOpenDialog: async () => ({ canceled: false, filePaths: [snap] }),
+        showMessageBox: async (_window: unknown, options: { detail: string }) => {
+          detailSeen = options.detail;
+          return { response: 0 };
+        },
+      },
+      window: { isDestroyed: () => false, webContents },
+      server: { origin: "http://127.0.0.1:39120", pauseWrites: async () => () => {} },
+      db: { prepare: () => ({ first: async () => null }) },
+      preferences: { language: "en", storageGiB: 2 },
+      importedDirectory: path.join(root, "imported"), migrationsDir,
+      importLegacyWorkspace: async () => { throw Error("should not import on cancel"); },
+    } as Parameters<typeof registerDesktopControls>[0]);
+    try {
+      await expect(ipc.get("desktop:import")!({ sender: webContents, senderFrame: frame })).resolves.toBe("cancelled");
+      expect(detailSeen).toContain("Manual backup (full workspace)");
+      expect(detailSeen).toContain("Local accounts: 2");
+      expect(detailSeen).toContain("Managed PDFs: 2");
+      expect(detailSeen).not.toContain(root);
     } finally { await close(); }
   } finally { await rm(root, { force: true, recursive: true }); }
 });
