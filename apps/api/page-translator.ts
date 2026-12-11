@@ -11,8 +11,20 @@ const batchCharacters = 1200;
 const batchUnits = 12;
 const maxBatches = 8;
 const languageNames = { en: "English", de: "German", vi: "Vietnamese" };
-const notation = /[=∑∫√∞≈≠≤≥±×÷⋅∂∇]|\\(?:\(|\[|begin\{)|\$[^$\n]+\$/u;
+const notation = /[=∑∫√∞≈≠≤≥±×÷⋅∂∇∀∃∈∉⊂⊃∪∩→↔⇒⇔]|\\(?:\(|\[|begin\{)|\$[^$\n]+\$/u;
 const tableRule = /^[\s|+:\-=─━┌┐└┘├┤┬┴┼]+$/;
+
+export function isLayoutSensitiveTableRow(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (trimmed.includes("|") && trimmed.split("|").filter((cell) => cell.trim().length > 0).length >= 2) {
+    return true;
+  }
+  if (trimmed.includes("\t") && trimmed.split("\t").filter((cell) => cell.trim().length > 0).length >= 2) {
+    return true;
+  }
+  return trimmed.split(/ {3,}/).filter((cell) => cell.length > 0).length >= 3;
+}
 
 export type GlossaryEntry = { source_term: string; target_term: string };
 export type TranslationMemoryEntry = { target_text: string; uncertain: boolean };
@@ -61,6 +73,12 @@ export async function translateLibraryPage(
   for (const line of source.split(/(\r?\n)/)) {
     if (!line.trim() || notation.test(line) || tableRule.test(line)) {
       if (line.trim()) preserved = true;
+      pieces.push({ text: line });
+      continue;
+    }
+    if (isLayoutSensitiveTableRow(line)) {
+      preserved = true;
+      uncertain = true;
       pieces.push({ text: line });
       continue;
     }

@@ -102,3 +102,55 @@ test("rejects a provider reply with missing or reordered source units", async ()
   await expect(translateLibraryPage("fixture", "first\nsecond", "en", "de", signal()))
     .rejects.toThrow("Missing translation units");
 });
+
+test("preserves layout-sensitive table rows and logic notation verbatim and marks uncertainty", async () => {
+  const source = [
+    "Method | Time | Space",
+    "BFS\tO(V+E)\tO(V)",
+    "DFS   O(V+E)   O(V)",
+    "∀x ∈ ℝ → ∃y",
+    "Overview of  the lecture.",
+  ].join("\n");
+  const { submitted } = mockTranslator((units) =>
+    units.map((unit) => ({ ...unit, text: "Überblick über die Vorlesung.", uncertain: false })),
+  );
+  const result = await translateLibraryPage("fixture", source, "en", "de", signal());
+  expect(submitted).toEqual([[{ id: "1", text: "Overview of  the lecture." }]]);
+  expect(result).toEqual({
+    text: [
+      "Method | Time | Space",
+      "BFS\tO(V+E)\tO(V)",
+      "DFS   O(V+E)   O(V)",
+      "∀x ∈ ℝ → ∃y",
+      "Überblick über die Vorlesung.",
+    ].join("\n"),
+    partial: false,
+    preserved: true,
+    uncertain: true,
+  });
+
+  const tableOnly = "Column A | Column B\nAlpha\tBeta";
+  const { fetcher } = mockTranslator(() => []);
+  expect(await translateLibraryPage("fixture", tableOnly, "en", "de", signal())).toEqual({
+    text: tableOnly,
+    partial: false,
+    preserved: true,
+    uncertain: true,
+  });
+  expect(fetcher).not.toHaveBeenCalled();
+
+  const nonTableCases = "Overview |\nCol A   Col B\n|a| = |b|";
+  const { submitted: nonTableSubmitted } = mockTranslator((units) =>
+    units.map((unit) => ({ ...unit, text: unit.text, uncertain: false })),
+  );
+  expect(await translateLibraryPage("fixture", nonTableCases, "en", "de", signal())).toEqual({
+    text: nonTableCases,
+    partial: false,
+    preserved: true,
+    uncertain: false,
+  });
+  expect(nonTableSubmitted).toEqual([[
+    { id: "1", text: "Overview |" },
+    { id: "2", text: "Col A   Col B" },
+  ]]);
+});

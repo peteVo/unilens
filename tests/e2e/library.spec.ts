@@ -106,7 +106,7 @@ test("page translation preserves the original and uses the selected page and lan
   const requested: LibraryTranslationRequest = { page: 1, source_language: "en", target_language: "vi" };
   const requestedScan = { ...requested, page: 3 };
   const saved = {
-    status: "ready", text: "Nộp bài trước ngày 20.10.2026.\n\nx² + y² = 1", partial: true, uncertain: true, preserved: true,
+    status: "ready", text: "Nộp bài trước ngày 20.10.2026.\n\nMethod | Time | Space\n\nx² + y² = 1", partial: true, uncertain: true, preserved: true,
   } as const;
   const scanEnding = "Đây là dòng cuối của bản dịch từ ảnh quét.";
   const savedScan = {
@@ -306,6 +306,7 @@ test("page translation preserves the original and uses the selected page and lan
       expect(text[0]).toContain("Original page 1");
       expect(text[0]).toContain(revision);
       expect(text[0]).toContain("Nộp bài trước ngày 20.10.2026.");
+      expect(text[0]).toContain("Method | Time | Space");
       expect(text[0]).toContain("x² + y² = 1");
       expect(text[0]).toContain("Some source text or notation was preserved.");
       expect(text[1]).toContain("Original page 3");
