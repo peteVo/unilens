@@ -107,10 +107,16 @@ export function validateGroundedCompletion<T extends { id: string; text: string 
     if (!previous) byId.set(c.id, { ...source, quote });
   }
   const citations = [...byId.values()];
-  const markers = new Set([...result.answer.matchAll(/\[(\d+)\]/g)].map((m) => m[1]));
+  const numericRefs = result.answer.match(/\[\s*\d+(?:\s*[,;–—-]\s*\d+)*\s*\]/g) ?? [];
+  const markers = new Set<string>();
+  for (const ref of numericRefs) {
+    const bare = ref.match(/^\[(\d+)\]$/);
+    if (!bare || !byId.has(bare[1])) throw new Error("Invalid references");
+    markers.add(bare[1]);
+  }
   // Evidence cards must reflect precisely the inline sources, not other
   // retrieved passages that the completion added to its metadata.
-  if (!markers.size || markers.size !== byId.size || [...markers].some((id) => !byId.has(id)) ||
+  if (!markers.size || markers.size !== byId.size ||
       !/[\p{L}\p{N}]/u.test(result.answer.replace(/\[\d+\]/g, "")))
     throw new Error("Invalid references");
   return { answer: result.answer, supported: true, citations };

@@ -23,7 +23,7 @@ Read [GOAL.md](GOAL.md), [AGENTS.md](AGENTS.md), [orchestration](docs/ORCHESTRAT
 
 ## Offline study additions
 
-The [M46–M50 roadmap](docs/OFFLINE_STUDY_ROADMAP.md) tracks the new Overdue filter, recovery-choice guidance, loss-aware PDF export, exact reference checks, and offline phone-preview clarity. These development changes do not reopen deferred release signing, clean-device checks or live integrations, and do not change the selected test downloads.
+The [M46–M50 roadmap](docs/OFFLINE_STUDY_ROADMAP.md) tracks the Overdue filter (including dismissed/Berlin-day/320px wrapping checks), recovery-choice guidance (`e27f0b7`: pool convention, PDF/account counts, daily/manual timestamps, record-only restore clarity), loss-aware PDF export (`8107f84`: conservative table-row and logic-notation fallback), exact reference checks & no-AI fallback, and offline phone-preview clarity. These development changes do not reopen deferred release signing, clean-device checks or live integrations, and do not change the selected test downloads.
 
 ## Remaining acceptance outside disposable local testing
 

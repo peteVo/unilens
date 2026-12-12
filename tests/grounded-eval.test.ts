@@ -1,6 +1,11 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import path from "node:path";
+import { SignJWT } from "jose";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { answerGrounded } from "../apps/api/assistant";
+import { app } from "../apps/api/index";
+import { hash } from "../apps/api/security";
 import type { GroundedProvider } from "../apps/api/grounded-provider";
+import { openD1Database } from "../apps/desktop/d1-adapter.mjs";
 import { selectPassages, type Passage } from "../packages/core/materials";
 import {
   calibrationCourse,
@@ -21,6 +26,9 @@ const noAnswer = { answer: "", supported: false, citations: [] };
 
 beforeEach(() => {
   complete.mockReset().mockRejectedValue(new Error("Unexpected provider call"));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 function providerResult(
@@ -152,6 +160,10 @@ test("rejects extra or conflicting citation cards and references without an answ
   for (const body of [
     providerResult(`${answer} [${first.id}]`, [{ id: first.id }, { id: second.id }]),
     providerResult(`[${first.id}].`, [{ id: first.id }]),
+    providerResult(`${answer} [${first.id}] and [${first.id}, 99]`, [{ id: first.id }]),
+    providerResult(`${answer} [${first.id}] [${first.id}-9]`, [{ id: first.id }]),
+    providerResult(`${answer} [ ${first.id} ]`, [{ id: first.id }]),
+    providerResult(`${answer} [${first.id}] [99]`, [{ id: first.id }]),
   ]) {
     complete.mockResolvedValueOnce(body);
     await expect(answerGrounded(provider, question, "en", passages)).rejects.toThrow("Invalid references");
@@ -192,4 +204,85 @@ test("surfaces provider outage and timeout and forwards the caller signal", asyn
     { name: "TimeoutError" },
   );
   expect(complete.mock.calls.map(([, callerSignal]) => callerSignal)).toEqual([signal, signal]);
+});
+
+test("no-AI fallback serves schedule answers and abstains cleanly without external network calls", async () => {
+  const migrationsDir = path.resolve("migrations");
+  const db = openD1Database(":memory:", { migrationsDir }) as unknown as D1Database & { close(): void };
+  const sessionSecret = "m49-no-ai-fallback-session-secret-0123456789abcdef";
+  const feedSecret = "m49-no-ai-fallback-feed-secret-0123456789abcdef";
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const courseId = "22222222-2222-4222-8222-222222222222";
+  try {
+    await db.batch([
+      db.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES (?,?,'h','s','2026-10-01T00:00:00Z')")
+        .bind(userId, "fallback@example.test"),
+      db.prepare("INSERT INTO courses(id,user_id,name,code,color) VALUES (?,?,?,?,?)")
+        .bind(courseId, userId, "Linear Algebra", "LINALG", "sage"),
+      db.prepare(
+        `INSERT INTO items(id,user_id,course_id,title,kind,starts_at,all_day,status,verification)
+         VALUES ('assign-1',?,?,'Problem Set 1','assignment','2099-06-15T18:00:00Z',0,'open','confirmed')`,
+      ).bind(userId, courseId),
+      db.prepare(
+        `INSERT INTO materials(id,user_id,course_id,name,source_url,pages,content_hash,created_at)
+         VALUES ('mat-1',?,?,'Eigenvalues Lecture','',?,'hash-mat-1','2026-10-01T00:00:00Z')`,
+      ).bind(userId, courseId, JSON.stringify([{ page: 1, text: "An eigenvector satisfies Av = lambda v." }])),
+    ]);
+    const jwt = await new SignJWT({})
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(userId)
+      .setExpirationTime("2h")
+      .sign(new TextEncoder().encode(sessionSecret));
+    await db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,'2099-01-01T00:00:00Z')")
+      .bind(await hash(jwt), userId).run();
+    const cookie = `session=${jwt}`;
+    const networkFetch = vi.fn(async () => {
+      throw new Error("Unexpected external fetch");
+    });
+    vi.stubGlobal("fetch", networkFetch);
+    const call = (p: string, init: RequestInit = {}) =>
+      app.fetch(
+        new Request(`http://localhost${p}`, {
+          ...init,
+          headers: { Origin: "http://localhost", Cookie: cookie, ...(init.headers ?? {}) },
+        }),
+        { DB: db, APP_ORIGIN: "http://localhost", SESSION_SECRET: sessionSecret, FEED_SECRET: feedSecret } as never,
+      );
+
+    const statusRes = await call("/api/assistant/status");
+    expect(statusRes.status).toBe(200);
+    expect(await statusRes.json()).toEqual({ ready: false });
+
+    const schedRes = await call("/api/assistant/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ course_id: courseId, question: "When is the next assignment due?", language: "en" }),
+    });
+    expect(schedRes.status).toBe(200);
+    expect(await schedRes.json()).toMatchObject({
+      answer: "",
+      supported: true,
+      citations: [],
+      calendar: { kind: "assignment", item: { title: "Problem Set 1" } },
+    });
+
+    const ungroundedRes = await call("/api/assistant/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ course_id: courseId, question: "What is the quantum gravity formula?", language: "en" }),
+    });
+    expect(ungroundedRes.status).toBe(200);
+    expect(await ungroundedRes.json()).toEqual({ answer: "", supported: false, citations: [] });
+
+    const matchedRes = await call("/api/assistant/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ course_id: courseId, question: "What does an eigenvector satisfy?", language: "en" }),
+    });
+    expect(matchedRes.status).toBe(503);
+    expect(await matchedRes.json()).toMatchObject({ error: expect.stringMatching(/Local AI is not ready/) });
+    expect(networkFetch).not.toHaveBeenCalled();
+  } finally {
+    db.close();
+  }
 });

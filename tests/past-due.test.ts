@@ -8,6 +8,7 @@ it("shows only confirmed, open assignments strictly past the cutoff", () => {
   expect(isConfirmedPastDue(assignment, new Date(assignment.starts_at))).toBe(false);
   expect(isConfirmedPastDue({...assignment, kind:"exam"}, now)).toBe(false);
   expect(isConfirmedPastDue({...assignment, status:"done"}, now)).toBe(false);
+  expect(isConfirmedPastDue({...assignment, status:"dismissed"}, now)).toBe(false);
   expect(isConfirmedPastDue({...assignment, verification:"needs_review"}, now)).toBe(false);
 });
 it("treats a date-only assignment as past due only after its full Berlin civil day, including DST changes", () => {
