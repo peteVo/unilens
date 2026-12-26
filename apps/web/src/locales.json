@@ -4813,6 +4813,18 @@
     "de": "UniLens verschlüsselt das Token und zeigt es nicht erneut an.",
     "vi": "UniLens mã hóa mã truy cập và sẽ không hiển thị lại."
   },
+  "Selected Moodle permissions": {
+    "de": "Ausgewählte Moodle-Berechtigungen",
+    "vi": "Quyền Moodle đã chọn"
+  },
+  "Course calendar events": {
+    "de": "Kurstermine",
+    "vi": "Sự kiện lịch khóa học"
+  },
+  "Assignment deadlines": {
+    "de": "Abgabefristen",
+    "vi": "Hạn nộp bài tập"
+  },
   "Include course calendar events": {
     "de": "Kurskalendertermine einbeziehen",
     "vi": "Bao gồm sự kiện lịch khóa học"

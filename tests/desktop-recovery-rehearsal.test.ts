@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -28,6 +28,7 @@ function inspect(file: string) {
       history,
       accounts: db.prepare("SELECT id FROM users ORDER BY id").all(),
       courses: db.prepare("SELECT id,user_id,name FROM courses ORDER BY id").all(),
+      deadlines: db.prepare("SELECT id,user_id,course_id,title,starts_at,status FROM items ORDER BY id").all(),
       changes: db.prepare("SELECT id,user_id,created_at FROM changes ORDER BY id").all(),
       order: hasOrder ? db.prepare("SELECT seq,change_id FROM device_change_order ORDER BY seq").all() : null,
       connector: db.prepare("SELECT id,endpoint_enc FROM university_connectors").get(),
@@ -58,6 +59,7 @@ test("recovers a verified pre-sequence workspace into a clean current profile af
       await source.batch([
         source.prepare("INSERT INTO users(id,email,password_hash,salt,created_at) VALUES ('u','fixture@example.test','fixture','salt',?)").bind(date),
         source.prepare("INSERT INTO courses(id,user_id,name,code,color) VALUES ('c','u','Pre-upgrade title','FIX','sage')"),
+        source.prepare("INSERT INTO items(id,user_id,course_id,title,kind,starts_at,status,verification) VALUES ('due','u','c','Fixture deadline','assignment',?,'open','confirmed')").bind(date),
         ...["change-b", "change-a"].map(id => source.prepare(
           "INSERT INTO changes(id,user_id,title,kind,created_at) VALUES (?,'u','Fixture change','added',?)",
         ).bind(id, date)),
@@ -74,12 +76,16 @@ test("recovers a verified pre-sequence workspace into a clean current profile af
     expect(names).toHaveLength(1);
     const backup = path.join(backups, names[0]);
     const manifest = await verifyBackup(backup);
-    expect(manifest.counts).toMatchObject({ users: 1, courses: 1, changes: 2, university_connectors: 1 });
+    const linked = path.join(root, "linked-snapshot");
+    await symlink(backup, linked, "junction");
+    await expect(importLegacyWorkspace(linked, trial, { migrationsDir })).rejects.toThrow(/backup directory/i);
+    expect(manifest.counts).toMatchObject({ users: 1, courses: 1, items: 1, changes: 2, university_connectors: 1 });
     expect(manifest.counts).not.toHaveProperty("device_change_order");
     const baseline = inspect(database(old));
     expect(baseline.history).toEqual(prefix);
     expect(baseline.accounts).toEqual([{ id: "u" }]);
     expect(baseline.courses).toEqual([{ id: "c", user_id: "u", name: "Pre-upgrade title" }]);
+    expect(baseline.deadlines).toEqual([{ id: "due", user_id: "u", course_id: "c", title: "Fixture deadline", starts_at: date, status: "open" }]);
     expect(baseline.changes).toEqual(["change-a", "change-b"].map(id => ({ id, user_id: "u", created_at: date })));
     expect(baseline.connector?.id).toBe("connector");
     expect(baseline.consistency).toEqual({ integrity_check: "ok" });
@@ -103,6 +109,7 @@ test("recovers a verified pre-sequence workspace into a clean current profile af
     const failed = "9999_fixture_failed_upgrade.sql";
     await writeFile(path.join(trialSql, failed), `
       CREATE TABLE fixture_incomplete_upgrade(id TEXT);
+      UPDATE items SET course_id=NULL, status='dismissed' WHERE id='due';
       UPDATE courses SET name='Must roll back' WHERE id='c';
       INSERT INTO courses(id,user_id,name,code,color) VALUES ('c','u','Duplicate key','','sage');
     `);

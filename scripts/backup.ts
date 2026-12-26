@@ -64,6 +64,11 @@ function pathExistsNoFollow(target: string) {
   }
 }
 
+export function assertBackupDirectory(directory: string) {
+  const info = fs.lstatSync(path.resolve(directory));
+  assert(info.isDirectory() && !info.isSymbolicLink(), "Backup directory must not be a link");
+}
+
 function assertRegularFileNoFollow(target: string) {
   const info = fs.lstatSync(target);
   assert(info.isFile() && !info.isSymbolicLink(), "Backup entry must be a regular file");
@@ -212,6 +217,7 @@ export function createDesktopBackup(
 }
 
 export async function verifyBackup(directory: string) {
+  assertBackupDirectory(directory);
   const manifestPath = path.join(directory, "manifest.json");
   const file = path.join(directory, "workspace.sqlite");
   const secretsPath = path.join(directory, "secrets.json");
@@ -299,6 +305,7 @@ export async function createBackup(
   { managedFilesDir, desktopManifest }: { managedFilesDir?: string; desktopManifest?: boolean } = {},
 ) {
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  assertBackupDirectory(root);
   const name = now.toISOString().replaceAll(":", "-");
   const directory = path.join(root, ".pending-" + name);
   fs.mkdirSync(directory, { mode: 0o700 });

@@ -95,6 +95,10 @@ function parseScopes(raw: string): string[] {
   }
 }
 
+// "partial" also describes a successful read of the deliberately limited scopes.
+// Keep the existing persisted summary format readable across upgrades.
+const moodleGapPrefix = "Read-only Moodle API sync completed with ";
+
 function presentConnector(row: ConnectorRow) {
   const scopes = parseScopes(row.scopes);
   return {
@@ -109,6 +113,8 @@ function presentConnector(row: ConnectorRow) {
     last_sync_at: row.last_sync_at,
     last_status: row.last_status,
     last_note: row.last_note,
+    sync_gaps: row.kind === "moodle_api" && row.last_status === "partial" &&
+      row.last_note?.startsWith(moodleGapPrefix) === true,
     coverage: connectorCoverageStatus(row.kind, scopes, row.last_sync_at, row.revoked_at),
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -294,9 +300,18 @@ universityConnectors.post("/:id/sync", async (c) => {
   const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(20_000)]);
   const now = new Date().toISOString();
 
+  // Decryption and previous upstream reads can yield to a disconnect. Check
+  // immediately before each dispatch as well as guarding the final write batch.
+  const stillConsented = () => db.prepare(
+    `SELECT 1 FROM university_connectors
+     WHERE id=? AND user_id=? AND revoked_at IS NULL AND endpoint_enc IS NOT NULL`,
+  ).bind(id, user).first();
+  const revoked = () => c.json({ error: "This connector was revoked while syncing." }, 409);
+
   try {
     if (row.kind === "ics_calendar" && secret.kind === "ics_calendar") {
       const cleanUrl = validateConnectorUrl(secret.endpoint_url, row.institution_id, "ics_calendar");
+      if (!await stillConsented()) return revoked();
       const text = await fetchBoundedText(fetcher, cleanUrl, { method: "GET" }, signal);
       const events = parseCalendar(text);
       const sourceId = `connector-ics-${id}`;
@@ -352,7 +367,7 @@ universityConnectors.post("/:id/sync", async (c) => {
       ]);
       const updated = result.results[0];
       if (!updated) {
-        return c.json({ error: "This connector was revoked while syncing." }, 409);
+        return revoked();
       }
       return c.json({
         connector: presentConnector(updated),
@@ -430,6 +445,7 @@ universityConnectors.post("/:id/sync", async (c) => {
             body.set("options[ignorehidden]", "1");
           }
         }
+        if (!await stillConsented()) return revoked();
         try {
           attempted.push(wsfunction);
           const text = await fetchBoundedText(
@@ -521,7 +537,7 @@ universityConnectors.post("/:id/sync", async (c) => {
       const status = failedScopes === scopes.length ? "error" : "partial";
       const warningCount = assignmentWarnings + calendarWarnings;
       const note = failedScopes > 0 || warningCount > 0
-        ? `Read-only Moodle API sync completed with ${failedScopes} failed scope(s) and ${warningCount} upstream warning(s). Submissions, registration and grades are never accessed.`
+        ? `${moodleGapPrefix}${failedScopes} failed scope(s) and ${warningCount} upstream warning(s). Submissions, registration and grades are never accessed.`
         : "Read-only Moodle API sync completed. Submissions, registration and grades remain outside connector scope.";
       const prepareMoodleItems = (rows: MoodleWorkspaceItem[]) => db.prepare(
           `INSERT INTO items
@@ -582,7 +598,7 @@ universityConnectors.post("/:id/sync", async (c) => {
       ]);
       const updated = result.results[0];
       if (!updated) {
-        return c.json({ error: "This connector was revoked while syncing." }, 409);
+        return revoked();
       }
 
       return c.json({

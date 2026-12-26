@@ -2,6 +2,14 @@
 
 Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is from commit `4761daa`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48414836910), [exact checks](https://github.com/peteVo/unilens/actions/runs/48414838314), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
 
+## Holiday readiness branch
+
+D019 (4c7bdf3) checks connector consent before each request. D020 (738c353) rejects linked backup roots at creation, verification and legacy import. The same-writer review verified tenant isolation and atomic SQLite rollback. Independent review remains open.
+
+From master `4e4cbda`, the branch exposes selected Moodle permissions (`d20c2c1`), preserves measured ELF types in partial BOM output (`acf663c`), checks deadline rollback and clean recovery (`c479ed2`), and simulates overnight reminders across two tabs (`9c60d21`). The Sources card (`d111650`) also retains gap warnings after reload. See PLANS.md for synthetic evidence. The selected candidate above predates these changes.
+
+Next evidence requires reviewed connector networking, packaged component and license mappings for expanded inventory, and physical long-session and assistive-technology checks. Keep live access disabled.
+
 ## Current milestone status
 
 Hosted or synthetic evidence is not the same as physical, real-user or production acceptance. The [historical audit](docs/ROADMAP_AUDIT.md#december-9-milestone-re-audit) remains a snapshot of the earlier baseline.

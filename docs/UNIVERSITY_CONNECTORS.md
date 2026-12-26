@@ -2,6 +2,15 @@
 
 UniLens treats university data integration as **read-only, consent-gated, transparent, and revocable**.
 
+## Checking a synthetic Moodle connection
+
+Live sync is disabled. Use the synthetic browser journey in `tests/e2e/university-journey.spec.ts` to exercise **Sources → University connections**. Never enter real university credentials in the fixture.
+
+1. Choose Moodle and consent to identity and enrolled courses. Calendar events and assignment deadlines are separate opt-ins.
+2. Save and review the selected permissions on the connection card. Saving makes no upstream request.
+3. Choose **Sync Moodle**. A missing scope response or upstream warning leaves a gap notice on the card across reloads. A successful retry clears it. Courses and deadlines from previous imports remain available.
+4. Choose **Disconnect** to revoke access and erase stored credentials. Imported records remain in the workspace.
+
 ## Supported Connector Types
 
 1. **Generic & Institution HTTPS Calendar Feeds (`ics_calendar`)**

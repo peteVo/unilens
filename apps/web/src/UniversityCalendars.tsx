@@ -5,8 +5,10 @@ type Connector = {
   id: string;
   kind: string;
   label: string;
+  scopes?: string[];
   last_sync_at: string | null;
   last_status: string;
+  sync_gaps?: boolean;
   coverage: { stale: boolean; revoked: boolean };
 };
 const supported = (row: Connector) => row.kind === "ics_calendar" || row.kind === "moodle_api";
@@ -200,9 +202,17 @@ export function UniversityCalendars({ api, refreshWorkspace }: {
         <article className="source-detail" key={row.id} aria-label={row.label}>
           <div>
             <h3 tabIndex={-1}>{row.label}</h3>
+            {row.kind === "moodle_api" && !row.coverage.revoked && row.scopes && (
+              <p>{tx("Selected Moodle permissions")} · {[
+                row.scopes.includes("core_enrol_get_users_courses") && tx("Courses"),
+                row.scopes.includes("core_calendar_get_calendar_events") && tx("Course calendar events"),
+                row.scopes.includes("mod_assign_get_assignments") && tx("Assignment deadlines"),
+              ].filter(Boolean).join(" · ")}</p>
+            )}
             <p>{tx(row.coverage.revoked ? (row.kind === "moodle_api" ? "Moodle connection revoked" : "Calendar connection revoked")
               : row.last_status === "error" ? (row.kind === "moodle_api"
                 ? "Moodle sync failed. Earlier imports are retained." : "Calendar check failed. Earlier imports are retained.")
+              : row.sync_gaps ? "Moodle sync completed with gaps. Some selected information could not be checked."
               : !row.last_sync_at ? "Never synced"
               : row.kind === "moodle_api" ? (row.coverage.stale ? "Moodle information may be outdated." : "Moodle information was checked.")
               : row.coverage.stale ? "Calendar information may be outdated."

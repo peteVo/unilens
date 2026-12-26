@@ -657,3 +657,43 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### 2026-12-09 — M33 callable offline update preparation
 
 - Explicit consent, disposable verified backup recovery, independent recovered-identity check and cleanup must precede validation of signed staged bytes and replay recording. Thirteen focused cases passed on integrated omarchy master. No offered executable, retained scratch path, production updater wiring or installed-version change.
+
+### M32 Show saved Moodle permissions and verify both course imports (from 4e4cbda)
+
+Verified origin/master 4e4cbda, feat/cross-platform-mvp ancestor, no open PRs. pnpm install --frozen-lockfile and pnpm build passed. pnpm exec vitest run tests/{connectors,language,backup,desktop-recovery-rehearsal,managed-index-process-recovery,desktop-reminder-receipts,desktop-backup-pools,desktop-backup-history,reminders,backend-bundle-inventory,renderer-bundle-inventory}.test.ts --maxWorkers=2 passed 23/23. GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts university-journey university-calendars task-edit-keyboard pdf-reader-keyboard reminder-resume passed 13/13. Temporary override used /usr/bin/chromium and python3 -m http.server 5198 --bind 127.0.0.1 --directory dist because local-server alone needs Wrangler. Journey routes API to real app and SQLite with synthetic upstream. Other UI fixtures include mocks.
+
+### M36 Retain verified ELF types in partial CycloneDX output (from d20c2c1)
+
+for file in tests/manual/test_candidate_bom.py tests/{candidate-evidence,candidate-deb-inventory,candidate-nsis-inventory,selected-linux-pair-inventory,pdfjs-notices-inventory}.test.py; do python3 -B "$file"; done passed 4+5+4+7+3+5 = 28 synthetic checks.
+
+### M37 Verify course deadlines survive migration rollback and restore (from acf663c)
+
+pnpm exec vitest run tests/desktop-recovery-rehearsal.test.ts tests/desktop-backup-pools.test.ts tests/backup.test.ts --maxWorkers=2 passed 5/5.
+
+### M38 Check overnight reminder delivery across simultaneous tabs (from c479ed2)
+
+GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts reminder-resume --repeat-each=2 passed 2/2 with system Chromium and the M32 override. Prior 13-test run also covered PDF focus and Tasks keyboard and semester filters.
+
+### M32, M37 and M38 follow-up from 9c60d21
+
+- D008 now distinguishes the existing persisted gap summary from normal limited coverage. A calendar 503 leaves a warning through reload. Two clean retries clear it without duplicating either course item. The warning-only case is covered by the API fixture. No schema or credential changes.
+- After typing the new snapshot assertion, `pnpm build` passed. `GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts university-journey university-calendars` passed 6/6 on the final UI. See M32 above for the temporary static Chromium override.
+- `GOBBLER_TEST_PORT=5199 REUSE_SERVER=1 pnpm exec playwright test -c holiday.config.ts --output=/tmp/rollover course-archive course-terms desktop-first-run-recovery desktop-backup-status` passed 10/10 with intercepted fixture routes and webServer disabled. Includes EN/DE/VI archive and term controls.
+- `pnpm db:migrate` applied through 0031 locally. Initial Wrangler startup returned 503 without synthetic secrets. After generating disposable secrets as in CI, `CLOUDFLARE_CF_FETCH_ENABLED=false pnpm exec playwright test -c local-check.config.ts --output=/tmp/recovery2 'e2e/recovery.spec.ts' 'e2e/restore.spec.ts'` passed 3/3. Temporary system Chromium config ran local-server and `pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 --var APP_ORIGIN:http://127.0.0.1:5173` after build. Sign-in recovery used local D1. Restore UI used intercepted fixtures including keyboard retry at 320px.
+- Full `pnpm exec vitest run --maxWorkers=2` passed 71 files, 305 tests and one Windows-only skip. First run caught misplaced candidate handoff evidence, corrected above. Concurrent browser load caused a later 5-second PDF case timeout. Isolated full rerun passed unchanged in 33.11 seconds.
+- Publication check after d111650. GitHub rejected private commit email before creating any remote ref. Recreated unpublished commits with the existing public no-reply identity. Corrected checkpoint links and documented optional ELF evidence. `pnpm exec vitest run tests/candidate-docs.test.ts` passed 5/5 and `python3 -B tests/manual/test_candidate_bom.py` passed 4/4.
+
+### D012 local review from e615884, connector requests
+
+- A synthetic disconnect during enrollment still produced three upstream requests instead of two. Rechecking account and consent before dispatch now stops the assignment call with 409. This does not cancel a request already dispatched. No default or live transport changes.
+- Cross-account sync returned 404 before any upstream call. A synthetic SQLite item failure rolled back courses, sources and items together. The API marked the attempt failed without exposing the storage message. No changes to partial-scope handling.
+- Before fixes, `pnpm exec vitest run tests/connectors.test.ts tests/backup.test.ts` had 5 passing and 2 failing. After both fixes, `pnpm exec vitest run tests/{connectors,backup,desktop-recovery-rehearsal,desktop-storage,desktop-backup-pools,desktop-backup-history}.test.ts --maxWorkers=2` passed 22/22. This is a same-writer review. Independent internal and external review remain open.
+
+### D012 local review, backup boundaries after 4c7bdf3
+
+- The local writer followed a linked backup directory in the synthetic fixture. Creation, verification and legacy import now reject a linked final directory including junctions. The desktop preview and pool guards already checked their roots. This does not address concurrent filesystem replacement or arbitrary ancestor links.
+- `pnpm build` passed. `pnpm exec vitest run --maxWorkers=2` passed 307 tests in 71 files with one Windows-only skip. `cd apps/desktop && node --test native.test.mjs` passed 8/8. `GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c .d12.config.ts university-journey university-calendars desktop-backup-status desktop-first-run-recovery` passed 10/10 using the temporary M32 static-server/system Chromium override. Real UI and local SQLite connector journey with synthetic Moodle. Desktop IPC fixtures do not establish installed recovery.
+
+### D012 package metadata at 738c353
+
+The offline command in docs/LOCAL_DEPENDENCY_INVENTORY.md reproduced all 101 rows and the recorded TSV hash. `git diff 4761daa HEAD -- package.json apps/desktop/package.json pnpm-lock.yaml` was empty. The inventory ledger lists the selected artifact IDs and missing attribution evidence. Verified file samples do not establish complete component coverage.
