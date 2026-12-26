@@ -4,7 +4,7 @@ Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer
 
 ## Holiday readiness branch
 
-From master `4e4cbda`, the branch exposes selected Moodle permissions (`d20c2c1`), preserves measured ELF types in partial BOM output (`acf663c`), checks deadline rollback and clean recovery (`c479ed2`), and simulates overnight reminders across two tabs (`9c60d21`). The Sources card now also retains gap warnings after reload. See PLANS.md for synthetic evidence. The selected candidate above predates these changes.
+From master `4e4cbda`, the branch exposes selected Moodle permissions (`d20c2c1`), preserves measured ELF types in partial BOM output (`acf663c`), checks deadline rollback and clean recovery (`c479ed2`), and simulates overnight reminders across two tabs (`9c60d21`). The Sources card (`d111650`) also retains gap warnings after reload. See PLANS.md for synthetic evidence. The selected candidate above predates these changes.
 
 Next evidence requires reviewed connector networking, pinned package bytes for expanded inventory, and physical long-session and assistive-technology checks. Keep live access disabled.
 

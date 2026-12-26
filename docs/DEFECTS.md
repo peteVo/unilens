@@ -41,4 +41,4 @@ Lead owns this file. For each new reproducible defect, record ID, severity, affe
 
 **M38 Check overnight reminder delivery across simultaneous tabs** The previous clock stopped the first morning. Two renderers waking together after a second quiet period produced one new simulated alert and two total SQLite receipts.
 
-**D008 follow-up on Linux Chromium at c8cfd9a.** A partial Moodle request followed by Sources reload lost the warning because both limited coverage and a failed optional request use the partial status. The API now derives a flag from its existing sanitized summary. The rendered card retains the warning until a clean retry. Live access remains disabled.
+**D008 follow-up on Linux Chromium at 9c60d21.** A partial Moodle request followed by Sources reload lost the warning because both limited coverage and a failed optional request use the partial status. The API now derives a flag from its existing sanitized summary. The rendered card retains the warning until a clean retry. Live access remains disabled.
