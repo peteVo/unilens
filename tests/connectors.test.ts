@@ -216,6 +216,7 @@ describe("M23 university integration framework", () => {
         summary: { read_only: boolean; failed_scopes: number; counts: Record<string, number> };
       };
       expect(synced.connector.last_status).toBe("partial");
+      expect(synced.connector).toMatchObject({ sync_gaps: true });
       expect(synced.connector.coverage.stale).toBe(false);
       expect(synced.summary.read_only).toBe(true);
       expect(synced.summary.failed_scopes).toBe(0);

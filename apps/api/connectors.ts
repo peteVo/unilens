@@ -95,6 +95,10 @@ function parseScopes(raw: string): string[] {
   }
 }
 
+// "partial" also describes a successful read of the deliberately limited scopes.
+// Keep the existing persisted summary format readable across upgrades.
+const moodleGapPrefix = "Read-only Moodle API sync completed with ";
+
 function presentConnector(row: ConnectorRow) {
   const scopes = parseScopes(row.scopes);
   return {
@@ -109,6 +113,8 @@ function presentConnector(row: ConnectorRow) {
     last_sync_at: row.last_sync_at,
     last_status: row.last_status,
     last_note: row.last_note,
+    sync_gaps: row.kind === "moodle_api" && row.last_status === "partial" &&
+      row.last_note?.startsWith(moodleGapPrefix) === true,
     coverage: connectorCoverageStatus(row.kind, scopes, row.last_sync_at, row.revoked_at),
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -521,7 +527,7 @@ universityConnectors.post("/:id/sync", async (c) => {
       const status = failedScopes === scopes.length ? "error" : "partial";
       const warningCount = assignmentWarnings + calendarWarnings;
       const note = failedScopes > 0 || warningCount > 0
-        ? `Read-only Moodle API sync completed with ${failedScopes} failed scope(s) and ${warningCount} upstream warning(s). Submissions, registration and grades are never accessed.`
+        ? `${moodleGapPrefix}${failedScopes} failed scope(s) and ${warningCount} upstream warning(s). Submissions, registration and grades are never accessed.`
         : "Read-only Moodle API sync completed. Submissions, registration and grades remain outside connector scope.";
       const prepareMoodleItems = (rows: MoodleWorkspaceItem[]) => db.prepare(
           `INSERT INTO items

@@ -1,14 +1,12 @@
 # UniLens — current handoff
 
-**M38 Check overnight reminder delivery across simultaneous tabs** Virtual time, synthetic snapshot and notification sink. Physical wake, OS delivery and resource soak remain external. Continue recovery UI.
-
-**M37 Verify course deadlines survive migration rollback and restore** Synthetic older WAL database recovered. Real-user recovery remains external. Continue M38 reminder testing.
-
-**M36 Retain verified ELF types in partial CycloneDX output** Partial inventory accepts earlier reports without ELF types. No selected binary remeasurement. Continue recovery.
-
-**M32 Show saved Moodle permissions and verify both course imports** Mapping and optional setup already existed. Verified both together and exposed selected permissions. Continue M36 native inventory.
-
 Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is from commit `4761daa`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48414836910), [exact checks](https://github.com/peteVo/unilens/actions/runs/48414838314), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
+
+## Holiday readiness branch
+
+From master `4e4cbda`, the branch exposes selected Moodle permissions (`d20c2c1`), preserves measured ELF types in partial BOM output (`acf663c`), checks deadline rollback and clean recovery (`c479ed2`), and simulates overnight reminders across two tabs (`9c60d21`). The Sources card now also retains gap warnings after reload. See PLANS.md for synthetic evidence. The selected candidate above predates these changes.
+
+Next evidence requires reviewed connector networking, pinned package bytes for expanded inventory, and physical long-session and assistive-technology checks. Keep live access disabled.
 
 ## Current milestone status
 

@@ -673,3 +673,11 @@ pnpm exec vitest run tests/desktop-recovery-rehearsal.test.ts tests/desktop-back
 ### M38 Check overnight reminder delivery across simultaneous tabs (from c479ed2)
 
 GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts reminder-resume --repeat-each=2 passed 2/2 with system Chromium and the M32 override. Prior 13-test run also covered PDF focus and Tasks keyboard and semester filters.
+
+### M32, M37 and M38 follow-up from 9c60d21
+
+- D008 now distinguishes the existing persisted gap summary from normal limited coverage. A calendar 503 leaves a warning through reload. Two clean retries clear it without duplicating either course item. The warning-only case is covered by the API fixture. No schema or credential changes.
+- After typing the new snapshot assertion, `pnpm build` passed. `GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts university-journey university-calendars` passed 6/6 on the final UI. See M32 above for the temporary static Chromium override.
+- `GOBBLER_TEST_PORT=5199 REUSE_SERVER=1 pnpm exec playwright test -c holiday.config.ts --output=/tmp/rollover course-archive course-terms desktop-first-run-recovery desktop-backup-status` passed 10/10 with intercepted fixture routes and webServer disabled. Includes EN/DE/VI archive and term controls.
+- `pnpm db:migrate` applied through 0031 locally. Initial Wrangler startup returned 503 without synthetic secrets. After generating disposable secrets as in CI, `CLOUDFLARE_CF_FETCH_ENABLED=false pnpm exec playwright test -c local-check.config.ts --output=/tmp/recovery2 'e2e/recovery.spec.ts' 'e2e/restore.spec.ts'` passed 3/3. Temporary system Chromium config ran local-server and `pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 --var APP_ORIGIN:http://127.0.0.1:5173` after build. Sign-in recovery used local D1. Restore UI used intercepted fixtures including keyboard retry at 320px.
+- Full `pnpm exec vitest run --maxWorkers=2` passed 71 files, 305 tests and one Windows-only skip. First run caught misplaced candidate handoff evidence, corrected above. Concurrent browser load caused a later 5-second PDF case timeout. Isolated full rerun passed unchanged in 33.11 seconds.
