@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm } 
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
-import { checkDesktopBackupSecrets, verifyBackup } from "../../scripts/backup";
+import { assertBackupDirectory, checkDesktopBackupSecrets, verifyBackup } from "../../scripts/backup";
 import { openD1Database } from "./d1-adapter.mjs";
 import { databaseSizeOrZero, desktopFilesDirName, managedSha256Pattern } from "./managed-files";
 
@@ -140,6 +140,7 @@ export async function importLegacyWorkspace(
 ) {
   if (!Number.isSafeInteger(maxDatabaseBytes) || maxDatabaseBytes < 1)
     throw new RangeError("Invalid database import limit");
+  assertBackupDirectory(source);
   const target = path.resolve(destination);
   await requireUnusedDestination(target);
   const parent = path.dirname(target);

@@ -61,6 +61,15 @@ test("online backups restore data and feed credentials, reject corruption and re
     for (const migration of migrations.filter((name) => name >= "0011_" && name < "0012_"))
       db.exec(fs.readFileSync("migrations/" + migration, "utf8"));
     expect(await verifyBackup(legacyCopy)).toEqual(previous);
+    const redirected = path.join(root, "redirected");
+    const linked = path.join(root, "linked");
+    fs.mkdirSync(redirected);
+    fs.symlinkSync(redirected, linked, "junction");
+    await expect(createBackup(file, linked, secrets)).rejects.toThrow(/backup directory/i);
+    expect(fs.readdirSync(redirected)).toEqual([]);
+    const linkedCopy = path.join(root, "linked-copy");
+    fs.symlinkSync(legacyCopy, linkedCopy, "junction");
+    await expect(verifyBackup(linkedCopy)).rejects.toThrow(/backup directory/i);
     const pdf = fs.readFileSync("tests/fixtures/exercise.pdf");
     const hash = createHash("sha256").update(pdf).digest("hex");
     db.prepare(

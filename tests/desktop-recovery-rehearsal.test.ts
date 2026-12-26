@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -76,6 +76,9 @@ test("recovers a verified pre-sequence workspace into a clean current profile af
     expect(names).toHaveLength(1);
     const backup = path.join(backups, names[0]);
     const manifest = await verifyBackup(backup);
+    const linked = path.join(root, "linked-snapshot");
+    await symlink(backup, linked, "junction");
+    await expect(importLegacyWorkspace(linked, trial, { migrationsDir })).rejects.toThrow(/backup directory/i);
     expect(manifest.counts).toMatchObject({ users: 1, courses: 1, items: 1, changes: 2, university_connectors: 1 });
     expect(manifest.counts).not.toHaveProperty("device_change_order");
     const baseline = inspect(database(old));

@@ -4,7 +4,7 @@ Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer
 
 ## Holiday readiness branch
 
-D019 now checks connector consent before each request. The same-writer review verified tenant isolation and atomic SQLite rollback. Independent review remains open.
+D019 (4c7bdf3) checks connector consent before each request. D020 rejects linked backup roots at creation, verification and legacy import. The same-writer review verified tenant isolation and atomic SQLite rollback. Independent review remains open.
 
 From master `4e4cbda`, the branch exposes selected Moodle permissions (`d20c2c1`), preserves measured ELF types in partial BOM output (`acf663c`), checks deadline rollback and clean recovery (`c479ed2`), and simulates overnight reminders across two tabs (`9c60d21`). The Sources card (`d111650`) also retains gap warnings after reload. See PLANS.md for synthetic evidence. The selected candidate above predates these changes.
 
