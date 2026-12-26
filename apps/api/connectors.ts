@@ -300,9 +300,18 @@ universityConnectors.post("/:id/sync", async (c) => {
   const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(20_000)]);
   const now = new Date().toISOString();
 
+  // Decryption and previous upstream reads can yield to a disconnect. Check
+  // immediately before each dispatch as well as guarding the final write batch.
+  const stillConsented = () => db.prepare(
+    `SELECT 1 FROM university_connectors
+     WHERE id=? AND user_id=? AND revoked_at IS NULL AND endpoint_enc IS NOT NULL`,
+  ).bind(id, user).first();
+  const revoked = () => c.json({ error: "This connector was revoked while syncing." }, 409);
+
   try {
     if (row.kind === "ics_calendar" && secret.kind === "ics_calendar") {
       const cleanUrl = validateConnectorUrl(secret.endpoint_url, row.institution_id, "ics_calendar");
+      if (!await stillConsented()) return revoked();
       const text = await fetchBoundedText(fetcher, cleanUrl, { method: "GET" }, signal);
       const events = parseCalendar(text);
       const sourceId = `connector-ics-${id}`;
@@ -358,7 +367,7 @@ universityConnectors.post("/:id/sync", async (c) => {
       ]);
       const updated = result.results[0];
       if (!updated) {
-        return c.json({ error: "This connector was revoked while syncing." }, 409);
+        return revoked();
       }
       return c.json({
         connector: presentConnector(updated),
@@ -436,6 +445,7 @@ universityConnectors.post("/:id/sync", async (c) => {
             body.set("options[ignorehidden]", "1");
           }
         }
+        if (!await stillConsented()) return revoked();
         try {
           attempted.push(wsfunction);
           const text = await fetchBoundedText(
@@ -588,7 +598,7 @@ universityConnectors.post("/:id/sync", async (c) => {
       ]);
       const updated = result.results[0];
       if (!updated) {
-        return c.json({ error: "This connector was revoked while syncing." }, 409);
+        return revoked();
       }
 
       return c.json({

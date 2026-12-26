@@ -502,3 +502,55 @@ describe("M32 Moodle course import", () => {
     } finally { db.close(); }
   });
 });
+
+describe("Moodle sync boundaries", () => {
+  for (const scenario of ["revoked during enrollment", "item write fails"]) {
+    it(scenario, async () => {
+      const db = openTestDb();
+      try {
+        await seedUsers(db);
+        const scopes = ["core_webservice_get_site_info", "core_enrol_get_users_courses", "mod_assign_get_assignments"];
+        const calls: string[] = [];
+        let id = "";
+        const fetcher: ConnectorFetch = async (_, init) => {
+          const method = new URLSearchParams(String(init.body)).get("wsfunction")!;
+          calls.push(method);
+          if (method === scopes[0]) return Response.json({ userid: 24 });
+          if (method === scopes[1]) {
+            if (scenario === "revoked during enrollment")
+              await api.fetch(`/api/connectors/${id}/revoke`, { method: "POST" });
+            return Response.json([{ id: 12, fullname: "Fixture course" }]);
+          }
+          return Response.json({ courses: [{ id: 12, assignments: [
+            { id: 71, name: "Fixture exercise", duedate: 1797000000 },
+          ] }], warnings: [] });
+        };
+        const api = createConnectorApp(db, { fetcher });
+        const created = await api.fetch("/api/connectors", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            institution_id: "generic-moodle-api", kind: "moodle_api", label: "Fixture",
+            endpoint_url: "https://moodle.example.test/webservice/rest/server.php",
+            api_token: "synthetic-token-never-used-with-network", scopes, consent: true,
+          }),
+        });
+        expect(created.status).toBe(201);
+        id = (await created.json() as { id: string }).id;
+        const sync = (client: typeof api) => client.fetch(`/api/connectors/${id}/sync`, { method: "POST" });
+        expect((await sync(createConnectorApp(db, { user: userB, fetcher }))).status).toBe(404);
+        expect(calls).toEqual([]);
+        const revoked = scenario === "revoked during enrollment";
+        if (!revoked) await db.prepare(`CREATE TRIGGER fixture_failure BEFORE INSERT ON items
+          BEGIN SELECT RAISE(ABORT,'synthetic storage failure'); END`).run();
+        const result = await sync(api);
+        expect(result.status).toBe(revoked ? 409 : 502);
+        expect(await result.text()).not.toContain("synthetic storage failure");
+        expect(calls).toEqual(revoked ? scopes.slice(0, 2) : scopes);
+        for (const table of ["courses", "sources", "items"])
+          expect(await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first("n")).toBe(0);
+        expect(await db.prepare("SELECT last_status FROM university_connectors WHERE id=?").bind(id).first("last_status"))
+          .toBe(revoked ? "revoked" : "error");
+      } finally { db.close(); }
+    });
+  }
+});
