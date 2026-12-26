@@ -100,6 +100,7 @@ def prop(name, value):
 def export(index, report, target):
     artifact = source_identity(index, report, target)
     size, sha = measure(artifact)
+    elf_types = {}
     if target == "linux-deb-x64":
         require(report["debSha256"] == sha)
         files = measures(report["measuredPackageFiles"], "component", LINUX)
@@ -108,6 +109,12 @@ def export(index, report, target):
             rows = measures(native["files"], "name", NATIVE, False)
             require(rows.pop("unilens", None) == files["installed-runtime-executable"])
             files.update(rows)
+            for row in native["files"]:
+                if "elfType" in row:
+                    require(row["elfType"] in ("ET_EXEC", "ET_DYN"))
+                    # The DEB verifier measures the runtime twice. Keep one component.
+                    name = "installed-runtime-executable" if row["name"] == "unilens" else row["name"]
+                    elf_types[name] = row["elfType"]
         scope = "selected packaged regular files"
     else:
         require(report["repository"] == index["repository"] and type(report["attempt"]) is int and report["attempt"] == 1)
@@ -126,7 +133,8 @@ def export(index, report, target):
                                     prop("artifact-bytes", size)]},
         "components": [{"type": "file", "bom-ref": "observed-file:" + name, "name": name,
                         "hashes": [{"alg": "SHA-256", "content": checksum}],
-                        "properties": [prop("bytes", count)]} for name, (count, checksum) in sorted(files.items())],
+                        "properties": [prop("bytes", count)] + (
+                            [prop("elf-type", elf_types[name])] if name in elf_types else [])} for name, (count, checksum) in sorted(files.items())],
         "compositions": [{"aggregate": "incomplete", "assemblies": [root]}],
     }
 

@@ -55,6 +55,19 @@ class CandidateBom(unittest.TestCase):
         with self.assertRaises(ValueError):
             m["export"](i, a, target)
 
+    def test_native_header_evidence_is_scoped_and_allowlisted(self):
+        target = "linux-deb-x64"
+        index, report = evidence(target)
+        helper, runtime = report["nativePayload"]["files"]
+        helper["elfType"], runtime["elfType"] = "ET_EXEC", "ET_DYN"
+        components = m["export"](index, report, target)["components"]
+        observed = {c["name"]: p["value"] for c in components for p in c["properties"]
+                    if p["name"] == "unilens:evidence:elf-type"}
+        self.assertEqual(observed, {"installed-runtime-executable": "ET_DYN", "chrome-sandbox": "ET_EXEC"})
+        helper["elfType"] = "/private/path"
+        with self.assertRaises(ValueError):
+            m["export"](index, report, target)
+
     def test_inputs_require_pins_and_unique_json_fields(self):
         with tempfile.TemporaryDirectory() as d:
             f = pathlib.Path(d) / "in.json"

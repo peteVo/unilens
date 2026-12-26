@@ -661,3 +661,7 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### M32 Show saved Moodle permissions and verify both course imports (from 4e4cbda)
 
 Verified origin/master 4e4cbda, feat/cross-platform-mvp ancestor, no open PRs. pnpm install --frozen-lockfile and pnpm build passed. pnpm exec vitest run tests/{connectors,language,backup,desktop-recovery-rehearsal,managed-index-process-recovery,desktop-reminder-receipts,desktop-backup-pools,desktop-backup-history,reminders,backend-bundle-inventory,renderer-bundle-inventory}.test.ts --maxWorkers=2 passed 23/23. GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts university-journey university-calendars task-edit-keyboard pdf-reader-keyboard reminder-resume passed 13/13. Temporary override used /usr/bin/chromium and python3 -m http.server 5198 --bind 127.0.0.1 --directory dist because local-server alone needs Wrangler. Journey routes API to real app and SQLite with synthetic upstream. Other UI fixtures include mocks.
+
+### M36 Retain verified ELF types in partial CycloneDX output (from d20c2c1)
+
+for file in tests/manual/test_candidate_bom.py tests/{candidate-evidence,candidate-deb-inventory,candidate-nsis-inventory,selected-linux-pair-inventory,pdfjs-notices-inventory}.test.py; do python3 -B "$file"; done passed 4+5+4+7+3+5 = 28 synthetic checks.
