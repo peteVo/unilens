@@ -669,3 +669,7 @@ for file in tests/manual/test_candidate_bom.py tests/{candidate-evidence,candida
 ### M37 Verify course deadlines survive migration rollback and restore (from acf663c)
 
 pnpm exec vitest run tests/desktop-recovery-rehearsal.test.ts tests/desktop-backup-pools.test.ts tests/backup.test.ts --maxWorkers=2 passed 5/5.
+
+### M38 Check overnight reminder delivery across simultaneous tabs (from c479ed2)
+
+GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts reminder-resume --repeat-each=2 passed 2/2 with system Chromium and the M32 override. Prior 13-test run also covered PDF focus and Tasks keyboard and semester filters.

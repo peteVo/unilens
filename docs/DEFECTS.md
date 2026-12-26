@@ -38,3 +38,5 @@ Lead owns this file. For each new reproducible defect, record ID, severity, affe
 **M36 Retain verified ELF types in partial CycloneDX output** The file exporter dropped measured ELF types. Allowlisted evidence now follows the deduplicated runtime and helpers. ET_DYN alone cannot establish linkage. Full release inventory remains open.
 
 **M37 Verify course deadlines survive migration rollback and restore** The failed upgrade fixture lacked deadlines. SQLite rollback now checks that a detached and dismissed item regains its course and open status. Clean restore checks its owner, date and title too.
+
+**M38 Check overnight reminder delivery across simultaneous tabs** The previous clock stopped the first morning. Two renderers waking together after a second quiet period produced one new simulated alert and two total SQLite receipts.

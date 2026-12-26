@@ -18,7 +18,8 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     id, source_id:null, last_verified:null,
   });
   const upcoming = task("upcoming", "After quiet hours", "06:30"), expired = task("expired", "Expired while quiet", "05:50");
-  const data: Snapshot = { courses:[{id:"c",name:"Synthetic",code:"SYN",color:"sage"}], items:[upcoming, expired], changes:[], sources:[],
+  const tomorrow = { ...task("tomorrow", "Second morning", "06:30"), starts_at:"2026-12-11T06:30:00.000Z" };
+  const data: Snapshot = { courses:[{id:"c",name:"Synthetic",code:"SYN",color:"sage"}], items:[upcoming, expired, tomorrow], changes:[], sources:[],
     preferences:{...defaultPreferences, reminders:true, quiet_start:22, quiet_end:7, reminder_hours:6} };
   const expectedTag = `reminded:${email}:${upcoming.id}:${upcoming.starts_at}`;
   const scratch = await mkdtemp(path.join(os.tmpdir(), "unilens-reminder-resume-"));
@@ -170,6 +171,19 @@ test("foreground reminders catch up once after quiet hours without replaying exp
     await context.clock.setFixedTime(at("06:45"));
     await focusCheck(page);
     expect(events).toEqual([{ origin:a, tag:expectedTag }]);
+    // A renderer left open overnight and another tab resume together after quiet hours.
+    await context.clock.setFixedTime(new Date("2026-12-11T05:55:00Z"));
+    const other = await mounted(b);
+    await Promise.all([focusCheck(page), focusCheck(other)]);
+    expect(events).toHaveLength(1);
+    await context.clock.setFixedTime(new Date("2026-12-11T06:01:00Z"));
+    await Promise.all([focusCheck(page), focusCheck(other)]);
+    await expect.poll(() => events).toEqual([
+      { origin:a, tag:expectedTag },
+      { origin:b, tag:`reminded:${email}:${tomorrow.id}:${tomorrow.starts_at}` },
+    ]);
+    expect(await receipts()).toHaveLength(2);
+    await other.close();
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("remind")))).toEqual([]);
   } finally {
     finishClaim?.(); await context.unrouteAll({behavior:"wait"}); db.close(); await rm(scratch,{recursive:true,force:true});
