@@ -665,3 +665,7 @@ Verified origin/master 4e4cbda, feat/cross-platform-mvp ancestor, no open PRs. p
 ### M36 Retain verified ELF types in partial CycloneDX output (from d20c2c1)
 
 for file in tests/manual/test_candidate_bom.py tests/{candidate-evidence,candidate-deb-inventory,candidate-nsis-inventory,selected-linux-pair-inventory,pdfjs-notices-inventory}.test.py; do python3 -B "$file"; done passed 4+5+4+7+3+5 = 28 synthetic checks.
+
+### M37 Verify course deadlines survive migration rollback and restore (from acf663c)
+
+pnpm exec vitest run tests/desktop-recovery-rehearsal.test.ts tests/desktop-backup-pools.test.ts tests/backup.test.ts --maxWorkers=2 passed 5/5.

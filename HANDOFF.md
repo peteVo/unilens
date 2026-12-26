@@ -1,5 +1,7 @@
 # UniLens — current handoff
 
+**M37 Verify course deadlines survive migration rollback and restore** Synthetic older WAL database recovered. Real-user recovery remains external. Continue M38 reminder testing.
+
 **M36 Retain verified ELF types in partial CycloneDX output** Partial inventory accepts earlier reports without ELF types. No selected binary remeasurement. Continue recovery.
 
 **M32 Show saved Moodle permissions and verify both course imports** Mapping and optional setup already existed. Verified both together and exposed selected permissions. Continue M36 native inventory.

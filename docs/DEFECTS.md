@@ -36,3 +36,5 @@ Lead owns this file. For each new reproducible defect, record ID, severity, affe
 **M32 Show saved Moodle permissions and verify both course imports** D008. Saved cards omitted the chosen read scopes. Active cards now list selections in EN/DE/VI. Duplicate and unowned events, assignment linkage, revocation and reload checked. Live networking remains open.
 
 **M36 Retain verified ELF types in partial CycloneDX output** The file exporter dropped measured ELF types. Allowlisted evidence now follows the deduplicated runtime and helpers. ET_DYN alone cannot establish linkage. Full release inventory remains open.
+
+**M37 Verify course deadlines survive migration rollback and restore** The failed upgrade fixture lacked deadlines. SQLite rollback now checks that a detached and dismissed item regains its course and open status. Clean restore checks its owner, date and title too.
