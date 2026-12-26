@@ -693,3 +693,7 @@ GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts reminder-r
 
 - The local writer followed a linked backup directory in the synthetic fixture. Creation, verification and legacy import now reject a linked final directory including junctions. The desktop preview and pool guards already checked their roots. This does not address concurrent filesystem replacement or arbitrary ancestor links.
 - `pnpm build` passed. `pnpm exec vitest run --maxWorkers=2` passed 307 tests in 71 files with one Windows-only skip. `cd apps/desktop && node --test native.test.mjs` passed 8/8. `GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c .d12.config.ts university-journey university-calendars desktop-backup-status desktop-first-run-recovery` passed 10/10 using the temporary M32 static-server/system Chromium override. Real UI and local SQLite connector journey with synthetic Moodle. Desktop IPC fixtures do not establish installed recovery.
+
+### D012 package metadata at 738c353
+
+The offline command in docs/LOCAL_DEPENDENCY_INVENTORY.md reproduced all 101 rows and the recorded TSV hash. `git diff 4761daa HEAD -- package.json apps/desktop/package.json pnpm-lock.yaml` was empty. The inventory ledger lists the selected artifact IDs and missing attribution evidence. Verified file samples do not establish complete component coverage.
