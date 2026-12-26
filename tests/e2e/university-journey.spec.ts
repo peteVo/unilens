@@ -67,6 +67,12 @@ test("Moodle consent imports enrolled coursework once; revoking clears credentia
       case "core_enrol_get_users_courses":
         expect(params.get("userid")).toBe("24");
         return Response.json([{ id: 12, fullname: course, shortname: "MAP" }]);
+      case "core_calendar_get_calendar_events": {
+        expect(params.get("events[courseids][0]")).toBe("12");
+        const event = { id: 21, name: "Mapping seminar", courseid: 12, groupid: 0,
+          visible: 1, eventtype: "course", timestart: Date.UTC(2099, 3, 9, 12) / 1000, timeduration: 900 };
+        return Response.json({ events: [event, event, { ...event, id: 22, courseid: 99, name: "Unowned seminar" }] });
+      }
       case "mod_assign_get_assignments":
         expect(params.get("courseids[0]")).toBe("12");
         return Response.json({ courses: [{ id: 12, assignments: [
@@ -85,6 +91,9 @@ test("Moodle consent imports enrolled coursework once; revoking clears credentia
     const secret = panel.getByLabel("Personal read-only Moodle token");
     await expect(secret).toHaveAttribute("type", "password");
     await secret.fill(token);
+    const calendar = panel.getByLabel("Include course calendar events");
+    await expect(calendar).not.toBeChecked();
+    await calendar.check();
     await panel.getByLabel("Include assignment deadlines").check();
     const save = panel.getByRole("button", { name: "Save Moodle connection" });
     await save.click();
@@ -94,6 +103,7 @@ test("Moodle consent imports enrolled coursework once; revoking clears credentia
     await save.click();
     const card = panel.getByRole("article", { name: "Fixture Moodle" });
     await expect(card).toContainText("Never synced");
+    await expect(card).toContainText("Courses · Course calendar events · Assignment deadlines");
     await expect(secret).toHaveValue("");
     expect(calls).toEqual([]);
 
@@ -105,9 +115,17 @@ test("Moodle consent imports enrolled coursework once; revoking clears credentia
       await expect(panel.getByRole("status")).toContainText("Moodle synced.");
       await expect(sync).toBeEnabled();
     }
-    const scopes = ["core_webservice_get_site_info", "core_enrol_get_users_courses", "mod_assign_get_assignments"];
+    const scopes = ["core_webservice_get_site_info", "core_enrol_get_users_courses", "core_calendar_get_calendar_events", "mod_assign_get_assignments"];
     expect(calls).toEqual([...scopes, ...scopes]);
     const verifyRecords = async () => {
+      const data = await page.evaluate(async () => (await fetch("/api/data")).json());
+      expect(data.courses).toHaveLength(1);
+      expect(data.items).toHaveLength(2);
+      const course_id = data.courses[0].id;
+      expect(data.items).toMatchObject([
+        { title: "Mapping seminar", course_id, ends_at: "2099-04-09T12:15:00.000Z" },
+        { title: assignment, course_id },
+      ]);
       await go(page, "My courses");
       await expect(page.getByRole("heading", { name: course, exact: true })).toBeVisible();
       await go(page, /^Tasks & deadlines\b/);
@@ -127,6 +145,7 @@ test("Moodle consent imports enrolled coursework once; revoking clears credentia
     page.once("dialog", dialog => dialog.accept());
     await card.getByRole("button", { name: "Disconnect" }).click();
     await expect(card).toContainText("Moodle connection revoked");
+    await expect(card).not.toContainText("Selected Moodle permissions");
     await expect(sync).toHaveCount(0);
     const revoked = await page.evaluate(async () => (await fetch("/api/connectors")).json());
     expect(revoked).toMatchObject({ connectors: [{ has_credentials: false, last_status: "revoked" }] });

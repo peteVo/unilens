@@ -1,5 +1,7 @@
 # UniLens — current handoff
 
+**M32 Show saved Moodle permissions and verify both course imports** Mapping and optional setup already existed. Verified both together and exposed selected permissions. Continue M36 native inventory.
+
 Updated: **2026-12-09**. Verify Git state before resuming and preserve any newer work. The selected unsigned 0.2.0 package is from commit `4761daa`: [candidate run](https://github.com/peteVo/unilens/actions/runs/48414836910), [exact checks](https://github.com/peteVo/unilens/actions/runs/48414838314), and [verified download evidence](docs/CANDIDATE_EVIDENCE.md).
 
 ## Current milestone status

@@ -657,3 +657,7 @@ Phase I (M0–M9) historical session entries are preserved in [docs/history/PHAS
 ### 2026-12-09 — M33 callable offline update preparation
 
 - Explicit consent, disposable verified backup recovery, independent recovered-identity check and cleanup must precede validation of signed staged bytes and replay recording. Thirteen focused cases passed on integrated omarchy master. No offered executable, retained scratch path, production updater wiring or installed-version change.
+
+### M32 Show saved Moodle permissions and verify both course imports (from 4e4cbda)
+
+Verified origin/master 4e4cbda, feat/cross-platform-mvp ancestor, no open PRs. pnpm install --frozen-lockfile and pnpm build passed. pnpm exec vitest run tests/{connectors,language,backup,desktop-recovery-rehearsal,managed-index-process-recovery,desktop-reminder-receipts,desktop-backup-pools,desktop-backup-history,reminders,backend-bundle-inventory,renderer-bundle-inventory}.test.ts --maxWorkers=2 passed 23/23. GOBBLER_TEST_PORT=5198 pnpm exec playwright test -c holiday.config.ts university-journey university-calendars task-edit-keyboard pdf-reader-keyboard reminder-resume passed 13/13. Temporary override used /usr/bin/chromium and python3 -m http.server 5198 --bind 127.0.0.1 --directory dist because local-server alone needs Wrangler. Journey routes API to real app and SQLite with synthetic upstream. Other UI fixtures include mocks.
